@@ -26,15 +26,23 @@ class Lowest(unittest.TestCase):
         got = bor.lowest(faces, np.array([[-5.0, 0.5], [5.0, 0.5], [50.0, 0.0]]), np.full(3, 200.0))
         np.testing.assert_allclose(got, [3.0, 5.0, np.inf])
 
-    def test_an_upright_face_is_over_nothing(self):
-        wall = np.array([[[0, -5, 200], [0, 5, 200], [0, 5, 210]]], float)
-        self.assertEqual(bor.lowest(wall, np.array([[0.0, 0.0]]), np.array([200.0])).tolist(), [np.inf])
+    def test_a_wall_across_the_track(self):
+        def wall(z0, z1, x=1.0):
+            a, b, c, d = (x, -5, z0), (x, 5, z0), (x, 5, z1), (x, -5, z1)
+            return np.array([[a, b, c], [a, c, d]], float)
+        at, to, rail = np.array([[0.0, 0.5], [2.0, 0.5]]), np.array([[2.0, 0.5], [4.0, 0.5]]), np.full(2, 200.0)
+        self.assertEqual(bor.lowest(wall(202.6, 210), at, rail).tolist(), [np.inf, np.inf])
+        # (a partition cut at the lintel's height hangs over it, one from the floor stands in it, a threshold is neither)
+        for z0, z1, got in ((202.6, 210.0, 2.6), (199.0, 210.0, 0.0), (199.0, 200.1, np.inf)):
+            np.testing.assert_allclose(bor.crossed(wall(z0, z1), at, to, rail), [got, np.inf])
+        self.assertEqual(bor.crossed(wall(199, 210)[:, :, [1, 0, 2]], at, to, rail).tolist(), [np.inf, np.inf])  # (along it)
 
 
 class Samples(unittest.TestCase):
     def test_the_axis_and_both_sides_on_the_rails_own_height(self):
         tracks = types.SimpleNamespace(E={0: {"p": [(0.0, 0.0), (10.0, 0.0)], "z": [200.0, 201.0]}})
-        P, Z = bor.samples(tracks)
+        P, Z, Q = bor.samples(tracks)
+        np.testing.assert_allclose(Q[:5] - P[:5], [[2.0, 0.0]] * 5)
         self.assertEqual(len(P), 18)
         self.assertEqual(sorted(set(np.round(P[:, 1], 3).tolist())), [-bor.SIDE, 0.0, bor.SIDE])
         np.testing.assert_allclose(Z, 200.0 + P[:, 0] / 10)
@@ -59,15 +67,17 @@ class Faults(unittest.TestCase):
     def test_a_known_place_may_not_grow(self):
         rows = self.rows(205.0)
         at, n, _ = rows[0]
-        self.assertEqual(bor.faults(rows, {"a": (tuple(at), n, "why")}), [])
-        self.assertIn("are known (why)", bor.faults(rows, {"a": (tuple(at), n - 1, "why")})[0])
-        self.assertEqual(len(bor.faults(rows, {"a": (tuple(at + 500), n, "why")})), 1)
+        self.assertEqual(bor.faults(rows, {"a": (tuple(at), n, 1.7, "why")}), [])
+        self.assertEqual(len(bor.faults(rows, {"a": (tuple(at), n, 2.0, "why")})), 1)            # (come lower)
+        self.assertEqual(len(bor.faults(rows * 2, {"a": (tuple(at), n, 1.7, "why")})), 1)        # (a second place by it)
+        self.assertIn("are known (why)", bor.faults(rows, {"a": (tuple(at), n - 1, 1.7, "why")})[0])
+        self.assertEqual(len(bor.faults(rows, {"a": (tuple(at + 500), n, 1.7, "why")})), 1)
 
 
 class Built(unittest.TestCase):
     @unittest.skipUnless(os.path.exists(os.path.join(bor.ROOT, "data", "tiles.json")), "no data/tiles.json")
     def test_no_building_of_the_built_tiles_stands_in_a_trams_way(self):
-        self.assertEqual(bor.faults(bor.places(*bor.measure())), [])
+        self.assertEqual(bor.check()[3], [])
 
 
 if __name__ == "__main__":

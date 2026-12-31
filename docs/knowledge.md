@@ -4659,10 +4659,11 @@ Review these when realism matters; most move into the build in M2.
   cut out: the trams' space along a track whose axis runs 1 m or more inside the footprint, and OSM's streets tagged
   `tunnel=building_passage`, as high as their `maxheight`. 22 of the 59 needed no cut. A roof over a track
   stays whole where it hangs lower than the wire (a depot's eaves). A depot's doors have one lintel, 5 m over the rails
-  before them, and a pier where two tracks lie 4.5 m or more apart, else a slim one every second track; the ceiling inside lies
-  5 m over the highest rail, since the rails as built climb up to 3.3 m in there (Žižkov, #732), and
-  `tools/bench/buildings_over_rails.py` holds every building's lowest face over the rails to 3.2 m (photographs of
-  Strašnice, Pankrác and Hloubětín; the tracks inside lie 3.2 m apart). Six were models of buildings that are no
+  before them, and a pier where two tracks lie 4.5 m or more apart, else a slim one every second track (photographs of
+  Strašnice, Pankrác and Hloubětín; the tracks inside lie 3.2 m apart). The ceiling inside lies 5 m over the highest rail,
+  since the rails as built climb up to 3.3 m in there (Žižkov, #732), or is the roof where that is lower, and a partition
+  over the tracks is cut up to it. `tools/bench/buildings_over_rails.py` holds what stands over or across the rails to
+  3.2 m, but for three low roofs of the models' own. Six were models of buildings that are no
   more: OSM knows none there and the survey (DTM ZPS `Budova`) neither. A track runs through four, their roof under the
   wire (two at (-1577, 2712) by Podbaba, one in the workshops, one at the Hloubětín depot); two reached into the trams'
   space (by Liboc's station, and in Poděbradská). A building's own yard or walkers' passage stays closed. The walls are set back to the

@@ -185,6 +185,21 @@ class Buildings(unittest.TestCase):
         self.assertGreater(inside(lining, -40, -39.9, -8, 7, 200.0 + tp.DOOR, 203.3 + tp.DOOR), 0)
         self.assertEqual(inside(lining, -39.4, 38.5, -7.0, 6.0, 199.5, 203.3 + tp.DOOR - 0.1), 0)
 
+    def test_a_halls_partition_is_open_to_the_ceiling_and_its_sides_end_under_a_sloping_roof(self):
+        """Žižkov's inner wall hung 2.6 m over the last tracks, cut at the doors' lintel; the room's sides, level for 2 m
+        each, stood up to 0.5 m through the roof."""
+        climb = [(e, [(-100.0, y), (-40.0, y), (30.0, y), (39.0, y)], [200.0, 200.0, 203.3, 203.3], [5.5] * 4) for e, y in enumerate((-3.2, 1.8))]
+        P = box(-40, -11, 40, 9, 197.5, 212.0)
+        P[:, 2] = np.where(P[:, 2] > 200, 209.0 - 0.3 * P[:, 1], P[:, 2])     # (a roof from 212.3 down to 206.3 m)
+        wall = [(30.0, -11.0, 197.5), (30.0, 9.0, 197.5), (30.0, 9.0, 206.3), (30.0, -11.0, 212.3)]
+        P = np.concatenate([P, np.array([wall[i] for i in (0, 1, 2, 0, 2, 3)])])
+        out, lining, what = Openings(tb.Tracks(climb), (), lambda xs, ys: np.full(len(xs), 200.0)).one(P)
+        self.assertEqual(what["kinds"], ["track"])
+        self.assertEqual(inside(out, 29.9, 30.1, -4.4, 3.0, 199.5, 207.0), 0)
+        self.assertGreater(inside(out, 29.9, 30.1, -10.9, -6.0, 199.5, 207.0), 0)    # (beside the tracks it stays)
+        self.assertGreater(inside(out, -40.1, -39.9, -4.4, 3.0, 205.1, 207.0), 0)     # (and the front over its doors)
+        self.assertLess(float((lining[:, 2] - (209.0 - 0.3 * lining[:, 1])).max()), 0.02)
+
     def test_what_lies_over_or_under_the_tracks_level_is_not_touched(self):
         for z0, z1 in ((206.0, 215.0), (190.0, 199.0)):
             self.assertIsNone(openings().one(box(-10, -8, 10, 8, z0, z1))[2])

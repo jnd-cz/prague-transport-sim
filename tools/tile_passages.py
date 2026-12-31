@@ -69,7 +69,7 @@ WALK_WIDE, WALK_HIGH = 2.0, 2.6
 UPRIGHT = 0.02     # a face whose normal rises less is a wall: cut along its run, not in plan
 FLAT = 0.12        # m: a wall's faces lie this near one plane (the model's corners are rounded to 5 cm)
 GRID = 0.05        # m: the tile files' step (data/city.geo.json buildings.q)
-INTO = 0.2         # m: a wall may end this far inside an opening, a recess's INTO_RECESS, where the grid suits it better
+INTO = 0.2         # m: a wall may end this far inside an opening, a recess's or a hall's INTO_RECESS, where the grid suits it better
 INTO_RECESS = 0.1
 UNDER = 3.5        # m: a wall reaching less than this under an opening's floor has only its foundation there
 TINY = 1e-3        # m2: a piece smaller than this is none
@@ -83,6 +83,10 @@ BY_FACT = 4.0      # m: a walkers' passage this near one was looked at with it, 
 IN_FACT = 1.0      # m past a fact's passage: a way that runs in it is the fact's
 CANOPY_OVER = 4.3  # m from a model's sunk foot (tools/tile_objects.py SINK) to the canopy's underside, or it is none
 STEP = 2.0         # m: a lining's side is asked for the roof over it this often
+FINE = 0.25        # m: and this often where the roof breaks over it
+SLIT = 0.5         # m: a gap this narrow in a hall's plan is a wall inside it, not its edge
+FRONT = 1.0        # m in from a hall's outer walls: a wall further in is a partition, open up to the ceiling
+SLAB = 0.5         # m: a partition is cut in steps this high, each under its roof
 
 
 def passage_ways(ways, xy):
@@ -341,11 +345,63 @@ class Roof:
         return shapely.union_all([shapely.Polygon(p[:, :2]).buffer(0.01, quad_segs=1) for p in parts if len(p)])
 
 
+def unslit(plan):
+    """A hall's plan (its roof's) without the slits its inner walls leave in it."""
+    return shapely.union(plan, plan.buffer(SLIT / 2, join_style="mitre").buffer(-SLIT / 2, join_style="mitre"))
+
+
+def partitions(T, region, z1, high, plan, roof):
+    """A hall's walls T without what hangs over its tracks between the doors' lintel z1 and its ceiling `high`: across
+    the last tracks of Žižkov's a wall of the model hung 2.6 m over the rails. Its outer walls (FRONT) stay, and what
+    stands in the roof itself: a wall is cut SLAB by SLAB, each as far as the roof is over it on both sides."""
+    room, cuts = region.intersection(unslit(plan).buffer(-FRONT)), 0
+    for z in np.arange(z1, high - 0.05, SLAB):
+        top = min(z + SLAB, high)
+        under = room.intersection(unslit(roof.over(top)).buffer(-0.3))
+        if not under.is_empty:
+            T, n = take_out(T, under, z, top, INTO_RECESS, True)
+            cuts += n
+    return T, cuts
+
+
+def sides(q, roof, z0, z1):
+    """The upright pieces along the line q (n, 2) from z0 up to z1 or the roof where that is lower: (a, b, the top at a,
+    at b). Under a sloping roof the top slopes with it, in pieces of FINE where it breaks."""
+    def tops(a, b, at):
+        return np.clip(roof.at(a + np.asarray(at)[:, None] * (b - a)), z0, z1)
+    out = []
+    for a, b in zip(q[:-1], q[1:]):
+        size = math.dist(a, b)
+        if size < 1e-9:
+            continue
+        hair = min(0.01 / size, 0.1)   # (at a roof's own edge both of its sides answer)
+        at = np.array([hair, 0.25, 0.5, 0.75, 1 - hair])
+        z = tops(a, b, at)
+        pieces = [(0.0, 1.0, z[0], z[-1])]
+        if np.abs(z - np.interp(at, at[[0, -1]], z[[0, -1]])).max() > 0.02:
+            cut = np.linspace(0, 1, math.ceil(size / FINE) + 1)
+            pieces = []
+            for u, v in zip(cut[:-1], cut[1:]):
+                w = tops(a, b, [u + (v - u) * 0.02, (u + v) / 2, v - (v - u) * 0.02])
+                pieces.append((u, v, w[0], w[2]) if abs(w[1] - (w[0] + w[2]) / 2) < 0.02 else (u, v, w.min(), w.min()))
+        for u, v, za, zb in pieces:
+            c, d, last = a + u * (b - a), a + v * (b - a), out[-1] if out else None
+            # (a straight side under one height is one piece)
+            if last and abs(za - zb) < 1e-3 and abs(last[2] - last[3]) < 1e-3 and abs(last[3] - za) < 1e-3 and math.dist(last[1], c) < 1e-6:
+                e, f = last[1] - last[0], d - c
+                if e @ f > (1 - 1e-9) * np.hypot(*e) * np.hypot(*f):
+                    out[-1] = (last[0], d, last[2], last[3])
+                    continue
+            out.append((c, d, float(za), float(zb)))
+    return out
+
+
 def lining(region, z0, z1, plan, roof, high=None, cover=True):
     """An opening's side walls and ceiling inside a model: the edge of `region` within its `plan`, up to z1 or the roof
     where that is lower, and the region's part under the model at z1. The faces look into the opening. `high`: the room
     behind a hall's doors goes on over their lintel z1 to there, closed over the doors too; `cover`: with the ceiling."""
     if high is not None and high > z1 + TINY:
+        plan = unslit(plan)
         room = region.intersection(plan.buffer(-0.04))
         return np.concatenate([lining(region, z0, z1, plan, roof, cover=False), lining(room, z1, high, plan, roof)])
     out = []
@@ -356,23 +412,18 @@ def lining(region, z0, z1, plan, roof, high=None, cover=True):
                 q = shapely.get_coordinates(g)
                 if g.geom_type != "LineString" or g.length < 0.02:
                     continue
-                top = np.clip(roof.at((q[1:] + q[:-1]) / 2), z0, z1)
-                # (a straight side under one height is one piece)
-                run = np.diff(q, axis=0)
-                run = run / np.maximum(np.hypot(*run.T), 1e-9)[:, None]
-                ends = [0] + [i for i in range(1, len(top)) if abs(top[i] - top[i - 1]) > 1e-3 or run[i] @ run[i - 1] < 1 - 1e-9] + [len(top)]
-                q, top = q[ends], top[ends[:-1]]
-                mid = (q[1:] + q[:-1]) / 2
-                for a, b, m, z in zip(q[:-1], q[1:], mid, top):
+                for a, b, za, zb in sides(q, roof, z0, z1):
                     size = math.dist(a, b)
-                    if size < TINY or z <= z0:
+                    if size < TINY or max(za, zb) <= z0:
                         continue
                     n = np.array([-(b - a)[1], (b - a)[0], 0.0]) / size
-                    if not region.contains(shapely.Point(m + n[:2] * 0.02)):
+                    if not region.contains(shapely.Point((a + b) / 2 + n[:2] * 0.02)):
                         n = -n
-                    wall = np.array([[*a, z0], [*b, z0], [*b, z], [*a, z]])
+                    wall = np.array([[*a, z0], [*b, z0], [*b, zb], [*a, za]])
                     for t in (wall[[0, 1, 2]], wall[[0, 2, 3]]):
-                        out.append(t if np.cross(t[1] - t[0], t[2] - t[0]) @ n > 0 else t[::-1])
+                        up = np.cross(t[1] - t[0], t[2] - t[0]) @ n
+                        if abs(up) > 1e-9:
+                            out.append(t if up > 0 else t[::-1])
     if not cover:
         return np.array(out).reshape(-1, 3, 3)
     under = region.intersection(roof.over(z1)).intersection(plan.buffer(-0.01))   # (footprint() is that much wider)
@@ -662,10 +713,14 @@ class Openings:
             return none, [], self._said(P, ["gone"], inside, 0)
         roof = Roof(P.reshape(-1, 3, 3))
         own, did = T, []
-        for i, (kind, region, z0, z1, _, _) in enumerate(spaces):
-            own, n = take_out(own, region, z0, z1, INTO_RECESS if kind == "beside" else INTO, kind == "track")
+        for i, (kind, region, z0, z1, _, high) in enumerate(spaces):
+            # (a hall's doors leave the trams no more than their own width: a post INTO inside one stood 1.17 m off the axis)
+            own, n = take_out(own, region, z0, z1, INTO_RECESS if kind == "beside" or high is not None else INTO, kind == "track")
             if not n:
                 continue
+            if high is not None and high > z1:
+                own, more_cut = partitions(own, region, z1, high, plan, roof)
+                n += more_cut
             cuts += n
             did.append(i)
             kinds.append(kind)
