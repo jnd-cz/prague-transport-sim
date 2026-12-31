@@ -669,6 +669,66 @@ class Tool(unittest.TestCase):
         self.assertEqual(T.onto_rails(L, P, frames, (tl, shapely.STRtree(tl)), levels=([-1], {"bridges": [[]], "tunnels": [[]]})), 0)
         self.assertEqual(L["off"][0], -30)
 
+    def test_a_path_is_judged_as_the_file_holds_it(self):
+        """A quarter turn of 6 m radius has no kink on the page's points, whatever it was fitted on (#1505)."""
+        import junction_paths as jp
+        k = 6 * 0.5523
+        q = T.as_written(np.array([0.0, 0]), np.array([6.0, 6]), [round(k * 10), 0, 0, round(-k * 10), 1])
+        self.assertEqual(jp.shape_faults(*jp.evenly(q)), set())
+        self.assertTrue(np.allclose(q[-1], [6, 6]))
+        self.assertTrue(np.allclose(np.hypot(q[:, 0], q[:, 1] - 6), 6, atol=0.05))
+        kn = [(np.array([0.0, 0]), None, np.array([2.0, 0])), (np.array([6.0, 1]), np.array([2.0, 0]), np.array([2.0, 0])),
+              (np.array([12.0, 0]), np.array([2.0, 0]), None)]
+        q = T.as_written(np.array([0.0, 0]), np.array([12.0, 0]), [20, 0, -20, 0, 1], kn)
+        self.assertAlmostEqual(float(q[:, 1].max()), 1.0, places=2)
+
+    def test_a_path_over_an_island_is_led_round_it(self):
+        """An island 4 m by 2 m between two lanes in line: the path passes it with a car's width clear and turns no tighter than a
+        car can; one the road leaves no room for keeps its curve (#1505)."""
+        import junction_paths as jp
+        import shapely
+
+        class Ground:
+            cell, sq = 300.0, {(i, j) for i in (-1, 0) for j in (-1, 0)}
+            wide = 10.0
+
+            def at(self, x, y):
+                return np.where((np.abs(y) < self.wide) & ~((np.abs(x) < 2) & (np.abs(y) < 1)), 1, 0).astype(np.uint8)
+        none = np.zeros(0)
+        st = (np.zeros(0, dtype=object), none.astype(int), none, none.reshape(0, 2), shapely.STRtree([]), none.astype(int))
+        east = np.array([1.0, 0.0])
+
+        def led(ground):
+            p0, p1 = np.array([-15.0, 0.0]), np.array([15.0, 0.0])
+            lines = [T.bezier(p0, east, p1, east, 10, 10)]
+            knots, n = T.ways_round([(0, p0, east, p1, east, 10, 10, "shift")], lines, [(0, 1)], None, st, ground)
+            return knots, n, lines[0]
+        knots, n, q = led(Ground())
+        self.assertEqual((sorted(knots), n["led round, no fault left"]), ([0], 1))
+        self.assertEqual(jp.check([q], Ground())[0], {})
+        self.assertGreaterEqual(jp.sharpest(q), T.R_MIN)
+        np.testing.assert_allclose((q[0], q[-1]), ((-15, 0), (15, 0)), atol=1e-6)
+        tight = Ground()
+        tight.wide = 1.5
+        knots, n, q = led(tight)
+        self.assertEqual((knots, sum(v for k, v in n.items() if k.startswith("left"))), ({}, 1))
+        self.assertEqual(float(np.abs(q[:, 1]).max()), 0.0)
+
+    def test_a_way_round_is_nowhere_worse_than_the_curve_before(self):
+        x = np.linspace(-15, 15, 61)
+        straight, eased = np.stack([x, 0 * x], axis=1), np.stack([x, 1.5 * np.exp(-(x / 7) ** 2)], axis=1)
+        corner = np.array([[-15.0, 0], [0, 0], [0, 15]])
+        over = {"middle over a sidewalk"}
+        self.assertIsNone(T.worse_way(straight, eased, over, set(), 5, 0))
+        self.assertIsNone(T.worse_way(straight, eased, over, {"side over a sidewalk"}, 5, 2))
+        self.assertEqual(T.worse_way(straight, eased, over, over, 5, 6), "further over a kerb")
+        self.assertEqual(T.worse_way(straight, eased, set(), over, 0, 1), "further over a kerb")
+        self.assertEqual(T.worse_way(straight, corner, over, set(), 5, 0), "a turn too sharp")
+        self.assertIsNone(T.worse_way(corner, corner, over, set(), 5, 0))        # (as sharp as it was)
+        self.assertEqual(T.worse_way(straight, eased, over, {"detour"}, 5, 0), "too long a way")
+        self.assertIsNone(T.worse_way(straight, eased, over, {"s-bend"}, 5, 0))
+        self.assertEqual(T.worse_way(straight, eased, over, {"s-bend", *over}, 5, 2), "out and back, and no kerb the less")
+
     def test_a_way_back_runs_round_the_island_s_end(self):
         # a lane ending heading south at the origin, the next lane 8.75 m east heading north, 1 m further back: the way
         # back run on 19 m past the further end turns on a half circle of half the gap, its tip no tighter
