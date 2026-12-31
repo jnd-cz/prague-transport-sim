@@ -138,7 +138,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `junction_picture.py` (-P -E): A junction area on the orthophoto (#33): which of today's controllers tools/junction_plan.py takes as one junction, and
 - `junction_plan.py` (-P -E): One controller per junction area (#33): the areas, their conflicts, intergreens and stages, worked out from the city's
 - `junction_review.py` (-P -E): Which of OSM's road nodes are one junction, on the orthophoto (#16): the cards that calibrate tools/street_graph.py's
-- `junction_setts.py` (-P -E): The setts of a junction as one area: over its tracks and what lies between them, asphalt that is asphalt left out (#1407).
+- `junction_setts.py` (-P -E): The setts of a junction as one area: over its tracks and what lies between them, aspha… · docs/world-build.md › The city's steps
 - `junctions.py` (-P -E): The city's signalled junctions as their controllers read them (#33): per controller its signal groups and the
 - `kerbs.py` (-P -E): Kerbs for the surveyed street areas (#21): one height becomes two. · docs/review.md › Review mode
 - `lamp_reading.py` (-P -E): The street lamps within 150 m of a tram track read from the orthophoto: which stand, their form, height and family (#1542).
@@ -282,6 +282,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `track_cover.py` (-P -E): Whether the city's track can be seen (#1407): its rails as the page draws them over the tiles'… · docs/world-build.md › Tile layers
 - `track_curve.py` (-P -E): The drawn track in plan as smooth curves through the surveyed points, continuous in direction at every node (#204).
 - `track_decks.py` (-P -E): Level-aware ZPS surface checks and deck fallback; offsets come only from truth facts.
+- `track_frame.py` (-P -E): The tracks' frame, one for the whole net: whose bed a place is and where on that track, (d, s) m across and along (#1407).
 - `track_graph.py` (-P -E): The city's track graph as a built file (#715 step 1; docs/decisions/2026-11-29-city-data-model.md §1, §2, §6).
 - `track_heights.py` (-P -E): Height priority for #20: numeric DI, matched archive, surveyed deck + truth fact (#106).
 - `track_look.py` (-P -E, browser): Pictures of the track in the road from the cab and from the kerb, one variant beside another, by day, in the wet and at ni…
@@ -289,6 +290,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `track_marks.py` (-P -E): A mark between two points on the track, as stretches of the city's graph (#715;
 - `track_moves.py` (-I): What a track rebuild moved (#20): route-keyed layers of two builds of a line, compared by position.
 - `track_paths.py` (-P -E): The track round an edge of the city's graph as a path in the direction trams run (#715; · docs/world-build.md › Tiles and survey
+- `track_pattern.py` (-P -E): The track pattern in a tile's ground: its borders as edges of the triangles, and each triangle's place on… · DATA.md › Publishing
 - `track_plates.py` (-P -E): The driver's signs that are not speed plates, each where a rule or a fact puts it on the city's tracks (#1521).
 - `track_profile.py` (-P -E): Vertical track profile: the smallest change to the selected rail heights that keeps every… · docs/world-build.md › The step cache
 - `track_sources.py` (-P -E): Where a line's track did not come from DI (#20, #237). · docs/review.md › Working with answers
@@ -411,6 +413,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `track_deviation.py` (-P -E): How far a line's drawn tracks lie from DI's own records, where DI has the track (#237):
 - `track_fit.py` (-P -E): The curve fit alone, on a line's tracks or the whole network, without a build (#237):
 - `track_holes.py` (-P -E): Holes in a line's drawn tracks (#237): python -P -E tools/bench/track_holes.py [--lines 9,17,22,23,37]
+- `track_tiles.py` (-P -E, browser): What the track pattern in the tiles' ground (tools/track_pattern.py, #1407) costs and saves the page, tile by tile: the p…
 - `track_topology.py` (-P -E): DI's network graph against OSM's track graph, junction by junction (#237):
 - `tram_models.js` (page): The timetable's modern trams drawn alone (#1520), for tools/tram_models.py and tools/test_tram_models.py: sheets from
 - `u3.js` (page): Dev check (not part of the game): cars turning across our track in front of the tram (PLAN U3). · docs/testing.md › Lints

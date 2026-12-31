@@ -47,12 +47,13 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 import geo  # noqa: E402
 
-FORMAT = 4   # (2: the survey's footings, the platforms' stop points and the pits' fills by place, #1044's proof;
+FORMAT = 5   # (2: the survey's footings, the platforms' stop points and the pits' fills by place, #1044's proof;
             # 3: an edge's stretch within a tile's reach, _Stretches, for the tiles and the platforms' rails;
-            # 4: the shelters and the posted headroom by place, the street file's survey log in no key, #1208)
+            # 4: the shelters and the posted headroom by place, the street file's survey log in no key, #1208;
+            # 5: the tracks' frame, each edge's run and s with its stretch, the junctions' areas by place, #1407)
 REACH = 200.0   # m round a tile: what its ground reads (tools/city_ground.py BLOCK_MARGIN)
 EDGE_FILES = ("city.heights.json", "city.styles.json", "city.beds.json", "city.decks.json", "city.structures.json",
-              "city.crosslevel.json", "city.cant.json", "city.speeds.json")
+              "city.crosslevel.json", "city.cant.json", "city.speeds.json", "city.trackframe.json")
 OTHER_FILES = ("city.dtm.json", "city.zps.json", "city.platforms.json", "city.streets.json", "city.geo.json", "ipr.fills.json")
 BINARY = ("city.streets.bin", "city.bld.bin")
 PLACED = tuple(f"data/{n}" for n in ("city.graph.json", *EDGE_FILES, *OTHER_FILES, *BINARY)) + ("reports/city-coverage.json",)
@@ -63,7 +64,8 @@ NOT_GROUND = ("data/MANIFEST.json",)
 # (records with a place that sat in every tile's `fields` whole: one shelter or one posted clearance changed made
 # every tile and every street square stale, #1208. Placed by their outline: the shelters among the survey's areas, the
 # headroom among the edges)
-PLACED_FIELDS = {"city.dtm.json": ("shelters", "areas", "ring"), "city.structures.json": ("headroom", "edges", "p")}
+PLACED_FIELDS = {"city.dtm.json": ("shelters", "areas", "ring"), "city.structures.json": ("headroom", "edges", "p"),
+                 "city.trackframe.json": ("areas", "areas", "p")}
 # (a file's fields of no ground or street: the street file's `survey`, which areas took the lidar, a log of the whole
 # city read by no build: in every key, a change of the survey anywhere made every tile and square stale, #1208)
 NOT_KEYED = {"city.streets.json": ("survey",)}

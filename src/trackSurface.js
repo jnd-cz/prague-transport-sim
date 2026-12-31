@@ -683,6 +683,8 @@ export async function dressTracks(tiles, tracks, graph, objects, sky) {
       times.vertices += m.layer.length;
     },
     dress(m, box) {
+      // (the index says that every tile has the pattern and this one has not: its beds in their colours alone)
+      if (!frame) { const n = m.pos.length / 3; return { ...m, track: new Float32Array(2 * n), layer: new Uint8Array(n).fill(NONE), rails: new Float32Array(4 * n) }; }
       const t = performance.now(), near = reach(m, box), out = dressBed(near.areas.length ? cutAtAreas(m, box, near) : m, box, frame, layerOf);
       for (let i = 0; i < out.layer.length; i++) if (own[out.layer[i]]) out.col.set(own[out.layer[i]], 3 * i);
       times.dress += performance.now() - t;

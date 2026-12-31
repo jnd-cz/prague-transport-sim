@@ -305,16 +305,6 @@ def area2(P):
     return (P[1][0] - P[0][0]) * (P[2][1] - P[0][1]) - (P[2][0] - P[0][0]) * (P[1][1] - P[0][1])
 
 
-def sides(F, tris):
-    """{side (low id, high id): the triangles of `tris`, or None for all, that have it}"""
-    out = {}
-    for t in tris:
-        a, b, c = F[t].tolist()
-        for v, w in ((a, b), (b, c), (c, a)):
-            out.setdefault((v, w) if v < w else (w, v), []).append(t)
-    return out
-
-
 def with_side(F, keys):
     """The triangles that have one of the sides `keys` [(low, high)]: {triangle: ...} by index, ascending."""
     if not keys:
@@ -584,6 +574,23 @@ def in_place_order(V, F):
     return V, F[o], o
 
 
+def bent(M, place, pat, t, run):
+    """The sides (two vertices each) of triangles t that leave the frame of their run by more than BEND at their middle."""
+    if not len(t):
+        return np.zeros((0, 2), np.int64)
+    E = np.concatenate([M.F[t][:, [0, 1]], M.F[t][:, [1, 2]], M.F[t][:, [2, 0]]])
+    E = np.unique(np.column_stack([np.sort(E, 1), np.tile(run, 3)]), axis=0)
+    # (over half a metre: a shorter one leaves it by less)
+    E = E[((M.V[E[:, 0], :2] - M.V[E[:, 1], :2]) ** 2).sum(1) > (0.5 * gm.Q) ** 2]
+    if not len(E):
+        return np.zeros((0, 2), np.int64)
+    a, b = place(M.V, E[:, 0], E[:, 2]), place(M.V, E[:, 1], E[:, 2])
+    m = (M.V[E[:, 0]] + M.V[E[:, 1]]) / 2 / gm.Q
+    q = np.column_stack(pat.frame.place(m[:, 0], m[:, 1], E[:, 2]))
+    # (across alone: s jumps where two of the line's sides are as near, by more the farther off, and an even course over it is the better)
+    return E[np.abs(q - (a + b) / 2)[:, 0] > BEND][:, :2]
+
+
 def cut(V, F, cls, draw, area, pat, log=print):
     """The mesh with the pattern's borders as sides of its triangles: (V, F, cls, draw, area, kind (n, 4): mode, run, two rails (-1 none); zeros where there is no
     pattern), over the pattern's box. The heights are the mesh's. The corners and triangles are first put in the order of where they lie, so theirs in the mesh changes
@@ -604,17 +611,7 @@ def cut(V, F, cls, draw, area, pat, log=print):
     n = len(M.F)
     for _ in range(6):     # (a side that leaves its track's frame, halved)
         t = np.flatnonzero(lab >= 0)
-        run = np.where(lab[t] >= IN_AREA, lab[t] - IN_AREA, lab[t] >> 1)
-        E = np.concatenate([M.F[t][:, [0, 1]], M.F[t][:, [1, 2]], M.F[t][:, [2, 0]]])
-        E, k = np.unique(np.column_stack([np.sort(E, 1), np.tile(run, 3)]), axis=0, return_index=True)
-        E = E[(M.V[E[:, 0], :2] != M.V[E[:, 1], :2]).any(1)]
-        a, b = place(M.V, E[:, 0], E[:, 2]), place(M.V, E[:, 1], E[:, 2])
-        m = (M.V[E[:, 0]] + M.V[E[:, 1]]) / 2 / gm.Q
-        q = np.column_stack(pat.frame.place(m[:, 0], m[:, 1], E[:, 2]))
-        long = np.sqrt(((M.V[E[:, 0], :2] - M.V[E[:, 1], :2]) ** 2).sum(1)) / gm.Q > 0.5
-        # (across alone: s jumps where two of the line's sides are as near, by more the farther off, and an even course over it is the better)
-        off = np.abs(q - (a + b) / 2)[:, 0]
-        bad = E[(off > BEND) & long][:, :2]
+        bad = bent(M, place, pat, t, np.where(lab[t] >= IN_AREA, lab[t] - IN_AREA, lab[t] >> 1))
         if not len(bad):
             break
         lab = lab[halve(M, {tuple(p) for p in bad.tolist()})]
@@ -634,7 +631,12 @@ def cut(V, F, cls, draw, area, pat, log=print):
         for k, q in zip(t.tolist(), near):
             for i, (r, _) in enumerate(q[:2]):
                 kind[k, 2 + i] = r
-        if not many:
+        # (a rail of another track than the rows': its place is that track's)
+        of = np.repeat(t, 2)
+        rail = kind[t, 2:].ravel()
+        other = (rail >= 0) & (rail >> 1 != kind[of, 1])
+        bad = {tuple(p) for p in bent(M, place, pat, of[other], rail[other] >> 1).tolist()} if turn < 7 else set()
+        if not many and not bad:
             break
         m = t[many]
         c = M.V[M.F[m]].mean(1)[:, :2] / gm.Q
@@ -643,11 +645,11 @@ def cut(V, F, cls, draw, area, pat, log=print):
         L = np.sqrt(((P - np.roll(P, -1, 1)) ** 2).sum(2))
         e = L.argmax(1)
         far = L.max(1) > PIECE
-        if turn == 7 or not far.any():
+        if turn == 7 or not (far.any() or bad):
             break
         i = np.arange(len(m))
         S = np.sort(np.column_stack([M.F[m][i, e], M.F[m][i, (e + 1) % 3]]), 1)[far]
-        lab = lab[halve(M, {tuple(p) for p in S.tolist()})]
+        lab = lab[halve(M, bad | {tuple(p) for p in S.tolist()})]
     log(f"  track pattern: {bends} triangles more where a track bends, {len(M.F) - n} at crossing rails; {int((kind[:, 0] > 0).sum())} with a pattern")
     of = M.of
     return M.V, M.F, np.asarray(cls)[of], np.asarray(draw, object)[of], np.asarray(area, object)[of], kind
@@ -821,7 +823,7 @@ def read(blob, layout):
 
 
 def add(blob, layout, V, F, cls, kind, frame):
-    """A tile's blob and layout (ground_mesh.encode) with the section after them; read back and compared."""
+    """A tile's blob and layout (ground_mesh.encode) with the section after them."""
     more, about = section(blob, layout, V, F, cls, kind, frame)
     lay = {**layout, "track": about, "sections": [*layout["sections"], len(more)]}
     return blob + more, lay

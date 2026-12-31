@@ -8,7 +8,7 @@
     python -P -E tools/track_look.py --rails --out reports/1407/look    # the rails' light on pictures already taken: a head's
                                     # against the bed inside it, left / right, RAILS_AT m ahead (no browser)
 
-With `bed=1` a run also says how the tracks' frames meet over the whole city (run.json `frames`): the rows of two
+With `bed=1`, where the page makes the frames itself (tiles without the track pattern), a run also says how the tracks' frames meet over the whole city (run.json `frames`): the rows of two
 neighbouring tracks' beds against each other, and what lies stretched.
 
 One page load a variant (the city's review page, `?line=city&review`, its own server on a free port), the same cameras
@@ -99,6 +99,7 @@ CAMERA = """async ([view, yaw, x, y]) => {
 # metre of s is stretched against the track's own length.
 FRAMES = """() => {
   // (inside a junction's area the rows are cut at the rails on purpose, and near() draws nothing: such places are counted, not measured)
+  if (!window.groundTiles.trackSurface.frame) return null; // (the tiles hold the pattern: tools/test_track_frame.py)
   const { frame: f, junctions } = window.groundTiles.trackSurface, inArea = { rows: 0, switches: 0 }, apart = {}, switches = {}, stretch = [], ROW = { panels: 6, ballast: 4 / 6, grass: 4, 'setts, junction': 4 / 21, 'setts, street': 4 / 22 };
   let cross = 0, long = 0, other = 0;
   const share = (a, q) => { a.sort((u, v) => u - v); return +(a[Math.min(a.length - 1, Math.floor(q * a.length))] ?? 0).toFixed(3); };
