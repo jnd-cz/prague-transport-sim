@@ -3,7 +3,7 @@
 The lamps of the city's archive within 150 m of a tram track, read place by place from IPR Praha's orthophotos. Tool: `tools/lamp_reading.py`. What each reader is
 told: [lamp-reading.md](lamp-reading.md). The method and the words are those of [support-reading-2026-12.md](support-reading-2026-12.md) (#1511).
 **State on 25 December 2026: tier 1, the 10,372 lamps within 20 m of a track, is read and checked: fit for a build under the rules below. Of tier 2 the first quarter is read, tier 3 is not.**
-**29 December: tier 2 is read whole up to 80 m from the track, 9,552 lamps, not yet checked blind; past 80 m 5,349 of 7,605 are read (31 December). Tier 1's 261 lamps called gone in deep shade are read again: 39 stay gone (below).**
+**29 December: tier 2 is read whole up to 80 m from the track, 9,552 lamps, not yet checked blind; past 80 m 6,079 of 7,605 are read (31 December). Tier 1's 261 lamps called gone in deep shade are read again: 39 stay gone (below).**
 
 **30 December: 282 lamps read as gone stand where another level lies over or under the street, which the photo cannot show. They count as `?` now (below, "Another level"). Gone are 1,850, and 383 more stand on another point.**
 
@@ -154,20 +154,20 @@ small globes without a shadow, thin posts taken for signs, and feet under a crow
 
 Also learnt: posts of about 1 m by a path are bollard lamps, which the check had refused; globes side by side at the top throw one shadow, so `two` is again rather too few.
 
-### 80 to 150 m, where the photo is at hand
+### 80 to 150 m, so far
 
-Read on 31 December, records only. The band's order was made anew first: the places all three pictures of which lay here whole came into batches 446 to 481 (3,239 lamps and 217 controls), the others, which lack 1,787 tiles, into 482 to 506. No tile was
-fetched. With the first quarter's 2,110 that is 5,349 of the band's 7,605 lamps; **2,256 are left.**
+Read on 31 December, records only. The band's order was made anew first: the places all three pictures of which lay here whole came into batches 446 to 481 (3,239 lamps and 217 controls), the others, which lacked 1,787 tiles, into 482 to 506. The maintainer
+then had those tiles fetched, and 482 to 489 were read before the morning's end. With the first quarter's 2,110 that is 6,079 of the band's 7,605 lamps; **1,526 are left** (490 to 506, and the second reader's 5050 to 5053).
 
-| | lamps | | form of the 3,997 that stand | lamps |
+| | lamps | | form of the 4,546 that stand | lamps |
 |---|---|---|---|---|
-| stand at the archive's point | 3,882 | | luminaire on the top, no arm | 2,188 |
-| stand 1 to 6 m off | 115 | | one luminaire on an arm | 1,254 |
-| gone, the lamp stands on another point | 50 | | two luminaires | 244 |
-| **gone** | **409 (8 %)** | | three or more / hung on a wire / wall | 44 / 43 / 21 |
-| cannot be told | 893 (17 %) | | cannot be told | 203 |
+| stand at the archive's point | 4,410 | | luminaire on the top, no arm | 2,399 |
+| stand 1 to 6 m off | 136 | | one luminaire on an arm | 1,490 |
+| gone, the lamp stands on another point | 53 | | two luminaires | 282 |
+| **gone** | **455 (7 %)** | | hung on a wire / three or more / wall | 64 / 49 / 27 |
+| cannot be told | 1,025 (17 %) | | cannot be told | 235 |
 
-2,181 are street lamps, 1,666 park lamps, 51 historic. 2,533 have a height, 401 of them rough. 46 more were read as gone and are off the list, because another level lies there (next section); they are among those that cannot be told.
+2,553 are street lamps, 1,835 park lamps, 54 historic. 2,809 have a height, 426 of them rough. 48 more were read as gone and are off the list, because another level lies there (next section); they are among those that cannot be told.
 
 | two readers, batches 446 to 481 | the same |
 |---|---|
@@ -176,10 +176,10 @@ fetched. With the first quarter's 2,110 that is 5,349 of the band's 7,605 lamps;
 | height | 0.21 m apart in the middle, 0.60 at 90 % |
 | bare control places called a lamp there | 1 of 217 |
 
-**All 409 gone lamps have a second, blind reading** (batches 5047 to 5049 and 5054 to 5059, where places that stand are mixed among them): **317 are gone for both, at 53 the second cannot tell, at 39 it sees a lamp.** At a few of the 39 both saw the lamp in
+**The 409 gone lamps of all but the last eight batches have a second, blind reading** (batches 5047 to 5049 and 5054 to 5059, where places that stand are mixed among them): **317 are gone for both, at 53 the second cannot tell, at 39 it sees a lamp.** At a few of the 39 both saw the lamp in
 April and not in August; others are garden lights under 1 m, sign posts and lamps hung on a wire. The row's `readers` has both words: a removal list should take the 317. Nearer the track most gone lamps have one reader only (818 of tier 1's 995, 612 of tier 2's 710 up to 80 m).
 
-One record (24014) keeps the check's flag: a column of 18 m by its shadow, looked at twice.
+The 46 gone lamps of batches 482 to 489 have one reader so far. Two records (24014, 19307) keep the check's flag: columns of 18 and 16 m by their shadows, looked at twice.
 
 ## Another level: not readable from above
 
@@ -281,7 +281,7 @@ The plan has 5,058 windows in 106 batches: 96 of the pilot, 1,330 of streets OSM
 
 The bar was 85 % in light. Two readers alone missed it, so the third reading was added; the pilot is measured on the windows that led to it. About 6 of 155 counted finds were false (my own look), nearly all a tram's mast without a lamp; the instructions were made stricter on masts afterwards. That went too far (readers left out masts that carry a lamp) and was taken back after batch 32.
 
-**The waves so far.** Hidden windows in every batch say how many known lamps the readers find again; the bar is 85 % in light, and a wave below it stops the next.
+**The waves.** Hidden windows in every batch say how many known lamps the readers find again; the bar is 85 % in light, and a wave below it stops the next.
 
 | batches | windows | count | open | known lamps in light | in shade | on a sample of finds, my own look |
 |---|---:|---:|---:|---:|---:|---|
@@ -289,18 +289,25 @@ The bar was 85 % in light. Two readers alone missed it, so the third reading was
 | 3 to 17: lit streets | 675 | 554 | 125 | **33 of 42 (79 %)** | 20 of 25 | 36 of 40 plain |
 | 18 to 32: lit streets | 675 | 550 | 76 | 30 of 35 (86 %) | 16 of 22 | 37 of 40 plain |
 | 82 to 92: rebuilt streets | 495 | 136 | 58 | **21 of 32 (66 %)** | 10 of 15 | about 30 of 40 plain |
-| all | 1,845 | 1,240 | 259 | 188 of 229 (82 %) | 74 of 102 | |
+| 33 to 49: streets without a "lit" tag | 765 | 513 | 130 | 40 of 46 (87 %) | 21 of 28 | about 37 of 40 plain |
+| 50 to 65: the same | 720 | 480 | 90 | **33 of 41 (80 %)** | 23 of 33 | about 18 of 20 plain |
+| 66 to 81: lit paths | 720 | 562 | 157 | **27 of 35 (77 %)** | 27 of 34 | about 24 of 30 plain |
+| 93 to 106: OSM's lamps the archive lacks | 600 | 698 | 126 | **18 of 25 (72 %)** | 23 of 34 | about 28 of 30 plain |
+| **all, each lamp once** | 4,746 | **3,225** | 651 | 306 of 376 (81 %) | 168 of 231 (73 %) | |
 
-**What was missed in light**, 41 lamps: 24 nobody marked, most of them under a crown or among a junction's signals; 10 were marked and the third reader could not tell; 5 he denied; 2 have their foot read 2.5 to 4 m off. At the overhead line's poles 22 of 34 are found, elsewhere 166 of 195 (85 %).
+**The maintainer had it go on although the third wave was under the bar** (31 December), and it was read to its end that morning. The rows count each wave by itself; 268 finds of two waves are one lamp, seen from windows of two sets. Three of the last four waves are under the 85 % too: **the search finds about four of
+five lamps in light and three of four in shade, so the 3,225 are not all that is missing.**
+
+**What was missed in light**, 70 lamps: 40 nobody marked, most of them under a crown or among a junction's signals; 15 were marked and the third reader could not tell; 10 he denied; 4 have their foot read 2.5 to 4 m off; 1 other. At the overhead line's poles 39 of 57 are found, elsewhere 267 of 319 (84 %).
 In the rebuilt streets 5 of the 11 were marked and left open. "In light" is said of the whole window, so a lamp under a tree in the sun is among them. What is missed leaves a gap; it makes no wrong lamp.
 
-**A second look at the open places (31 December) settles little.** A fourth reader at high effort had 258 of the 259 on the closer sheets, with 36 unsettled marks of the hidden windows and 42 settled places mixed in: a lamp at 27, nothing at 53, 178 stay open. With it 194 of 229 known lamps in light
+**A second look at the open places (31 December) settles little.** A fourth reader at high effort had 258 of the 259 on the closer sheets, with 36 unsettled marks of the hidden windows and 42 settled places mixed in: a lamp at 27, nothing at 53, 178 stay open. With it 194 of the first three waves' 229 known lamps in light
 would be found (85 %), but 8 of the 27 are doubtful to my eye (bare masts, a round sign, a bin). None is counted. More effort on the same three pictures is no way over the bar.
 
 **The overhead line's poles.** False finds were mostly a tram's mast without a lamp. A find within 2 m of one of the 9,666 poles in the built features, or one a reader calls a mast without telling its form, counts only where the third reader makes out the luminaire.
-Rebuilt streets are the weakest set: new masts at the building sites are on no list, and about 10 of 40 finds there I could not confirm.
+Paths and rebuilt streets are the weakest sets: along paths about 6 of 30 finds may be a bare mast, a bin or a post; new masts at the building sites are on no list, and about 10 of 40 finds there I could not confirm.
 
-**By kind**, of 1,240: 931 on columns, 201 on wires, 31 on masts, 7 on walls, 70 not told; height known for 690.
+**By kind**, of 3,225: 2,761 on columns, 244 on wires, 44 on masts, 17 on walls, 159 not told; height known for 1,987. 305 stand within 20 m of a track, 366 to 80 m, 541 to 150 m, 2,013 farther out.
 
 **The archive has no class for a lamp on a wire.** None of its point codes lies at the first 90 found: the old streets' hanging lamps are missing as a kind, not one by one. Their place is the blob's on the photo, so it leans: 1 to 3 m off is likely.
 
