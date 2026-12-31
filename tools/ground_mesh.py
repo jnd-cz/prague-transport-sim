@@ -1868,10 +1868,10 @@ def off_the_floor(deck, x, y, tx, ty, z, own, lidar):
     outline takes the deck's own top. Within 1-2 m of the edge the raster's own cells are half the floor's, so the lidar is
     also asked FLOOR_CLEAR out from it: the road by the same passage, (-627, -600), surveyed at 193.0 m, has 191.1 m at
     itself and 193.2 m from a metre out on. What it has there counts where it is the survey's height within FLOOR_SAME, a
-    metre further out too: it can be a wall's top or, by (-3477, -5365), its face. And none is raised where the lidar a step on, out from the
-    deck or into the triangle, is nearer the height it has, or has nothing. The triangles that meet at one corner of one
-    street decide together, and one across the deck's edge goes with them: raised by one and left by the next, the street
-    would tear there."""
+    metre further out too: it can be a wall's top or, by (-3477, -5365), its face. And none is raised where the lidar a
+    step on, out from the deck or into the triangle, is nearer the height it has, or has nothing. The triangles that meet at one corner
+    decide together, of neighbouring areas too where the survey has them within FLOOR_SAME (a kerb), and one across the
+    deck's edge goes with them: raised by one and left by the next, the street would tear there."""
     x, y, tx, ty, own = (np.asarray(v, float) for v in (x, y, tx, ty, own))
     z = np.array(z, float)
     up = np.zeros(len(z), bool)
@@ -1889,9 +1889,14 @@ def off_the_floor(deck, x, y, tx, ty, z, own, lidar):
         with np.errstate(invalid="ignore"):
             level = (np.abs(far - own[k[i]]) <= FLOOR_SAME) & (np.abs(on - own[k[i]]) <= FLOOR_SAME)
         zl[i[level]] = np.fmax(zl[i[level]], far[level])
-    # (one corner of one street, however many of its triangles meet there: what holds for one of them holds for all, or
-    # the street would tear at it)
-    same = np.unique(np.round(np.column_stack([x[k], y[k], own[k]]), 3), axis=0, return_inverse=True)[1].ravel()
+    # (one corner of the street, however many triangles meet there, a road's and its sidewalk's a kerb apart too: what
+    # holds for one of them holds for all, or the street would tear at it; a surveyed step there is two corners)
+    qx, qy = np.round(x[k], 3), np.round(y[k], 3)
+    o = np.lexsort((own[k], qy, qx))
+    with np.errstate(invalid="ignore"):
+        new = (np.diff(qx[o]) != 0) | (np.diff(qy[o]) != 0) | ~(np.diff(own[k[o]]) <= FLOOR_SAME)
+    same = np.empty(len(k), int)
+    same[o] = np.r_[0, np.cumsum(new)]
     most = np.full(len(k), -np.inf)
     off = ~shapely.contains_xy(deck, tx[k], ty[k])
     np.maximum.at(most, same[off], np.where(np.isnan(zl), -np.inf, zl)[off])

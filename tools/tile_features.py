@@ -49,7 +49,8 @@ may lie on the deck or on the street under it. Where the deck stands more than D
 `deck`) where data/truth.json's `deckPoints` says so, or where under the deck is the water or no surveyed surface
 (`open`: 792; src/terrain.js deckOver's rule for a line's own world, #1138); where the survey has a street under the
 deck too (`street`: 1,246) it keeps the ground's until the review set by rule and sample (tools/deck_points_review.py)
-calibrates a rule for it. Each decision is counted by the record's group (GROUPS).
+calibrates a rule for it. An answer that says `deck` holds under a lower deck too (#1638). Each decision is counted by
+the record's group (GROUPS).
 
 **A shelter's stop by name** (#1058): `name`, the timetable's name of its `stop` (data/city.stops.json), beside it,
 for the name on its fascia (src/platforms.js buildShelters): a tile has no line's platforms to look it up in.

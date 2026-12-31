@@ -35,9 +35,9 @@ tools/test_street_over_decks.py runs it. Exit 1 where one fails.
 STEP m within BESIDE m of the upper surfaces, what is drawn on a surveyed level-0 street or track (a railway's yard has
 rules of its own) SUNK m or more under both the survey's own surface there and IPR's raster. Not where the raster 1, 2 or
 3 m further out from the deck is nearer the drawn height: at a wall's foot both climb the wall. And its opposite, humps:
-SUNK m or more over the raster at all three. A rule that raises streets may not make more of them. The street surface is one level a place, and ran down to the floor over some
-4 m (tools/ground_mesh.py off_the_floor). What only the survey has higher is not counted: by many decks its outline
-takes the deck's own top. What is left has other causes too: 16 m from the decks there are as many m2 a metre out as
+SUNK m or more over the raster at all three. A rule that raises streets should not make more of them. The street
+surface is one level a place, and ran down to the floor over some 4 m (tools/ground_mesh.py off_the_floor). What only
+the survey has higher is not counted: by many decks its outline takes the deck's own top. What is left has other causes too: 16 m from the decks there are as many m2 a metre out as
 the city has anywhere. A measure, exit 0."""
 import argparse
 import collections

@@ -1406,6 +1406,10 @@ class BesideAStrip(unittest.TestCase):
         two = gm.off_the_floor(deck, np.full(3, 11.5), np.full(3, 10.0), np.array([11.5, 10.6, 10.6]), np.array([12.0, 10.4, 10.4]),
                                np.full(3, 188.0), np.array([191.0, 191.0, 192.0]), square)
         self.assertEqual(two[1].tolist(), [False, False, True])
+        # (a road and its sidewalk a kerb apart are one street there)
+        kerb = gm.off_the_floor(deck, np.full(2, 11.5), np.full(2, 10.0), np.array([11.5, 10.6]), np.array([12.0, 10.4]),
+                                np.full(2, 188.0), np.array([191.0, 191.1]), square)
+        self.assertFalse(kerb[1].any())
         # (the triangle across the deck's edge, its centre under the deck, takes the height of the corner outside with it)
         across = gm.off_the_floor(deck, np.full(2, 10.4), np.full(2, 10.0), np.array([11.0, 9.6]), np.full(2, 10.0), np.array([190.0, 188.0]),
                                   np.full(2, 193.3), lidar)

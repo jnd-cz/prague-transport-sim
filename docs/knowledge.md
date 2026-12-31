@@ -2175,8 +2175,9 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     wall's foot, (-624, -646), at 189.1 m, has 190.9 m by its outline and 192.9 m in the wall's cells, and the far kerb
     of the low walk across the underpass's mouth by line 17, (-2490, -7875), has the street behind it in both. (Into the
     triangle back towards the deck the lidar is asked only 2 m or more off it: nearer, its cells can be the floor's.)
-    What stops one triangle at a corner stops all of that street there, and one across the deck's edge goes with the
-    corner outside it, or the street would tear: decided one by one, 227 corners by the decks tore anew.
+    What stops one triangle at a corner stops all that meet there, a road's and its sidewalk's a kerb apart too, and one
+    across the deck's edge goes with the corner outside it, or the street would tear: decided one by one, 227 corners
+    by the decks tore anew. Only areas the survey has more than 0.3 m apart there decide for themselves: a step.
     Under a deck both are wrong too: by the railway's edge at Hlavní nádraží, (1291, -226), the walk's outline and the
     raster run up its wall. `street_over_decks.py --beside` counts what lies 0.4 m or more under both, and the humps,
     what lies that much over the lidar 1, 2 and 3 m further out: 626 m2 at 113 places and 4,331 m2 before the rule,
