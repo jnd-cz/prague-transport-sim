@@ -4,8 +4,10 @@ and nothing a first reader or a detector found, and the comparison of what comes
 tools/railway_marks.py; what the re-read found: docs/research/railway-reading-2026-12.md.
 
     python -P -E tools/railway_blind.py --package DIR --seed N [--times 3] [--but FILE]   # DIR must be empty; the key stays in reports/railway-reading/blind/
+    python -P -E tools/railway_blind.py --package DIR --of FILE                           # not a sample: {"track": [n], "yard": [n], "yellow": [n]}, batches in the file's order
     python -P -E tools/railway_blind.py --check DIR/read/R-P01.json                       # a reader's file held to the rules (all the readers run)
     python -P -E tools/railway_blind.py --compare DIR [--differ FILE]                     # against the first reading, per class; each difference a line of JSON
+    python -P -E tools/railway_blind.py --confirm DIR [DIR ...] [--third DIR]             # the first reading's weak records: what second readers say, and a third of both
     python -P -E tools/railway_blind.py --pack DIR FILE                                   # the answers, the plan and the key in one file
 
 **The sample** is `times` the numbers of railway_reading.BLIND, of the pictures neither the calibration nor the second reader had. The yellow plates are
@@ -125,7 +127,13 @@ def spots(marks, but, rnd):
     return out
 
 
-def package(folder, seed, times, but, out=R.OUT, log=print):
+def key_of(folder, out=R.OUT):
+    """Where the key of a folder's package is: the first sample's is key.json, a package of named pictures has its folder's name."""
+    own = os.path.join(out, "blind", os.path.basename(os.path.abspath(folder)) + ".key.json")
+    return own if os.path.exists(own) else os.path.join(out, "blind", "key.json")
+
+
+def package(folder, seed, times, but, out=R.OUT, log=print, of=None):
     if os.path.exists(folder) and os.listdir(folder):
         raise SystemExit(f"railway_blind: {folder} is not empty")
     at = lambda *k: os.path.join(folder, *k)   # noqa: E731
@@ -133,20 +141,22 @@ def package(folder, seed, times, but, out=R.OUT, log=print):
         os.makedirs(at(k), exist_ok=True)
     plan, held = SR.load(os.path.join(out, "plan.json")), SR.load(os.path.join(out, "draws.json"))
     by, first = {p["n"]: p for p in plan["pictures"]}, SR.reader("A", out)
-    drawn = R.sample(plan, held, set(first), seed, times)
+    drawn = R.sample(plan, held, set(first), seed, times) if of is None else {k: [n for n in v if n in first] for k, v in of.items() if v}
     rnd = random.Random(f"{seed} marks")
-    drawn["yellow"] = sorted(n for which, k in YELLOW.items() for n in rnd.sample([n for n in drawn[which] if n not in but.get("pictures", ())], k))
-    marks, where = SR.load(os.path.join(out, "marks.json"))["markers"], {tuple(q["at"]): q for q in SR.load(os.path.join(out, "marks", "spots.json"))}
-    chosen = spots(marks, but.get("spots", ()), rnd)
-    made = M.as_pictures([where[tuple(m["due"])] for m in chosen], SHEETS)
-    drawn["marks"] = [p["n"] for p in made]
-    M.draw(made, folder)
-    for which in R.SETS:
-        for n in drawn[which]:
-            for end in ("", ".other"):
-                if os.path.exists(p := os.path.join(out, f"{n:04d}{end}.jpg")):
-                    shutil.copyfile(p, at(f"{n:04d}{end}.jpg"))
-    SR.save(at("plan.json"), {"pictures": [bare(by[n]) for which in R.SETS for n in drawn[which]] + [bare(p) for p in made]})
+    chosen, made = [], []
+    if of is None:
+        drawn["yellow"] = sorted(n for which, k in YELLOW.items() for n in rnd.sample([n for n in drawn[which] if n not in but.get("pictures", ())], k))
+        marks, where = SR.load(os.path.join(out, "marks.json"))["markers"], {tuple(q["at"]): q for q in SR.load(os.path.join(out, "marks", "spots.json"))}
+        chosen = spots(marks, but.get("spots", ()), rnd)
+        made = M.as_pictures([where[tuple(m["due"])] for m in chosen], SHEETS)
+        drawn["marks"] = [p["n"] for p in made]
+        M.draw(made, folder)
+    ours = sorted({n for which, ns in drawn.items() if which != "marks" for n in ns})
+    for n in ours:
+        for end in ("", ".other"):
+            if os.path.exists(p := os.path.join(out, f"{n:04d}{end}.jpg")):
+                shutil.copyfile(p, at(f"{n:04d}{end}.jpg"))
+    SR.save(at("plan.json"), {"pictures": [bare(by[n]) for n in ours] + [bare(p) for p in made]})
     with open(os.path.join(ROOT, "docs", "research", "railway-reading.md"), encoding="utf-8") as f:
         texts = {"railways.md": brief(f.read()), "yellow.md": YELLOW_BRIEF, "markers.md": MARKS_BRIEF}
     for name, text in texts.items():
@@ -156,7 +166,7 @@ def package(folder, seed, times, but, out=R.OUT, log=print):
     for which, ns in drawn.items():
         names, doc = [], {"yellow": "yellow.md", "marks": "markers.md"}.get(which, "railways.md")
         for i in range(0, len(ns), BATCH[which]):
-            name, them = f"{NAMES[which]}{i // BATCH[which] + 1:02d}", ns[i:i + BATCH[which]]
+            name, them = f"{NAMES[which]}{i // BATCH[which] + 1:02d}", sorted(ns[i:i + BATCH[which]])
             batches[name] = {"set": which, "pictures": them}
             names.append(name)
             with open(at("tasks", f"R-{name}.md"), "w", encoding="utf-8") as f:
@@ -166,9 +176,9 @@ def package(folder, seed, times, but, out=R.OUT, log=print):
         table.append(f"| R-{names[0]} to R-{names[-1]} | {SET.get(which, {'yellow': 'E (yellow plates, on pictures of T and Y)', 'marks': 'K (fouling point markers)'}.get(which))} | {len(ns)} | `{doc}` |")
     SR.save(at("batches.json"), batches)
     with open(at("README.md"), "w", encoding="utf-8") as f:
-        f.write(README.format(pictures=sum(len(drawn[w]) for w in R.SETS), sheets=len(made), seed=seed, times=times, tasks=len(batches), folder=folder, root=ROOT, table="\n".join(table)))
+        f.write(README.format(pictures=len(ours), sheets=len(made), seed=seed, times=times, tasks=len(batches), folder=folder, root=ROOT, table="\n".join(table)))
     os.makedirs(os.path.join(out, "blind"), exist_ok=True)
-    SR.save(os.path.join(out, "blind", "key.json"), {"seed": seed, "times": times, "but": but, "drawn": drawn, "sheets": made, "markers": chosen})
+    SR.save(os.path.join(out, "blind", "key.json" if of is None else os.path.basename(folder) + ".key.json"), {"seed": seed, "times": times, "but": but, "drawn": drawn, "sheets": made, "markers": chosen})
     log(f"{folder}: {', '.join(f'{k} {len(v)}' for k, v in drawn.items())}; {len(batches)} tasks")
     return drawn
 
@@ -213,9 +223,9 @@ def answers(folder, which):
     return {r["n"]: r for p in sorted(glob.glob(os.path.join(folder, "read", "R-*.json"))) if batches[os.path.basename(p)[2:-5]]["set"] in which for r in SR.load(p)["pictures"]}
 
 
-def first_reading(out=R.OUT):
-    """The first reader's records, with the signals of the second pass where the first did not ask for them."""
-    got, seen = SR.reader("A", out), SR.reader("S", out)
+def first_reading(out=R.OUT, who=("A", "S")):
+    """A reader's records (the first's), with the signals of the second pass where the first did not ask for them."""
+    got, seen = (SR.reader(k, out) for k in who)
     for n, r in seen.items():
         for k, x in r["rows"].items():
             if n in got and "signals" not in got[n]["rows"][k]:
@@ -241,7 +251,7 @@ def things(x):
 def compare(folder, out=R.OUT, log=print):
     """The blind answers against the first reading: the fields of railway_reading.agree, then per thing whether the other has it, by how sure its reader was;
     the plates and the markers against what is kept of them. The differences, each with its place."""
-    plan, key = SR.load(os.path.join(out, "plan.json")), SR.load(os.path.join(out, "blind", "key.json"))
+    plan, key = SR.load(os.path.join(out, "plan.json")), SR.load(key_of(folder, out))
     first, blind = first_reading(out), answers(folder, R.SETS)
     result = {"fields": R.agree(first, blind, plan, log=log)}
     n, differ, by = defaultdict(Counter), [], {p["n"]: p for p in plan["pictures"]}
@@ -314,10 +324,74 @@ def compare(folder, out=R.OUT, log=print):
     return result, differ
 
 
+def weak(x):
+    """What of a row no build takes on one reader's word: [(class, record, its place)]: beds read `low`, dwarf signals and signals read `low`."""
+    return ([("bed", t, (0.0, t[0])) for t in x["tracks"] if t[3] == "low"]
+            + [("dwarf" if q[0] == "dwarf" else "signal low", q, tuple(q[1:3])) for q in x.get("signals", ()) if q[0] == "dwarf" or q[5] == "low"])
+
+
+def again(kind, q, at, row):
+    """Whether another reader's row has a weak record too: True, False, or None where that reader could not say. Of a bed: the same word at the same track;
+    of a signal: a foot at the same spot."""
+    if row is None or row["q"] == "unreadable":
+        return None
+    if kind == "bed":
+        near = min((t for t in row["tracks"] if abs(t[0] - q[0]) <= 2.0), key=lambda t: abs(t[0] - q[0]), default=None)
+        return None if near is None or "?" in (near[1], q[1]) else near[1] == q[1]
+    return any(math.dist(at, s[1:3]) <= R.SAME_SIGNAL for s in row.get("signals", ()))
+
+
+def confirmed(second, third=None, out=R.OUT, log=print):
+    """Each weak record of the first reading with what a second reader says of it, and how far two who agree can be trusted: by the third readers alone.
+    `second`, `third`: folders of this tool's; the first reading's own second reader (B) counts as a second one."""
+    first, other = first_reading(out), first_reading(out, ("B", "U"))
+    for folder in second:
+        other.update(answers(folder, R.ROWED))
+    last, plan = answers(third, R.ROWED) if third else {}, {p["n"]: p for p in SR.load(os.path.join(out, "plan.json"))["pictures"]}
+    n, m, rows = defaultdict(Counter), defaultdict(Counter), []
+    for num, a in sorted(first.items()):
+        p = plan[num]
+        if p["set"] not in R.ROWED:
+            continue
+        for k, v in zip("abcdef", TR.views(p)):
+            if a["rows"][k]["q"] == "unreadable":
+                continue
+            for kind, q, at in weak(a["rows"][k]):
+                two = again(kind, q, at, other[num]["rows"][k]) if num in other else None
+                name = f"{p['set']}: {kind}"
+                n[name]["nobody asked" if num not in other else {True: "confirmed", False: "contradicted", None: "open"}[two]] += 1
+                rows.append({"what": kind, "set": p["set"], "picture": num, "row": k, "at": R.located(v, at), "first": q, "confirmed": two})
+                if num in last and two is not None:
+                    three = again(kind, q, at, last[num]["rows"][k])
+                    m[f"{name}, {'two agree' if two else 'two differ'}"][three] += 1
+                    rows[-1]["third"] = three
+    for k, c in sorted(n.items()):
+        log(f"{k}: {dict(c)}")
+    for k, c in sorted(m.items()):
+        log(f"  {k}: the third has the first's {c[True]} of {c[True] + c[False]}, could not say {c[None]}")
+    return n, m, rows
+
+
+def plates_seen(folder, out=R.OUT, log=print):
+    """Each plate only one flight shows, on the pictures a reader of plates had: whether there is one to the reader."""
+    plan, plates = {p["n"]: p for p in SR.load(os.path.join(out, "plan.json"))["pictures"]}, SR.load(os.path.join(out, "marks", "plates.json"))
+    rows, n = [], defaultdict(Counter)
+    for num, r in sorted(answers(folder, ("yellow",)).items()):
+        for k, v in zip("abcdef", TR.views(plan[num])):
+            mine, seen = [q for q in plates.get(str(num), ()) if q["row"] == k], [q for q in r["rows"][k]["yellow"] if q[2] != "other"]
+            hit = {i for i, *_ in SR.pairs([tuple(float(c) for c in v.uv(*q["at"])) for q in mine], [q[:2] for q in seen], SAME_PLATE)}
+            for i, q in enumerate(mine):
+                n[f"plates, {'both flights' if q['flights'] == 'both' else 'one flight'}"][i in hit] += 1
+                rows.append({"what": "plate", "picture": num, "row": k, "at": q["at"], "flights": q["flights"], "confirmed": i in hit})
+    for k, c in sorted(n.items()):
+        log(f"{k}: the reader sees {c[True]} of {c[True] + c[False]}")
+    return n, rows
+
+
 def pack(folder, path, out=R.OUT):
     """The answers with the folder's plan, tasks' batches, seal and runs, the key, and the comparison."""
     doc = {"read": {os.path.basename(p): SR.load(p) for p in sorted(glob.glob(os.path.join(folder, "read", "*.json")))}, "plan": SR.load(os.path.join(folder, "plan.json")),
-           "batches": SR.load(os.path.join(folder, "batches.json")), "key": SR.load(os.path.join(out, "blind", "key.json"))}
+           "batches": SR.load(os.path.join(folder, "batches.json")), "key": SR.load(key_of(folder, out))}
     for name in ("runs.json", "sealed.txt"):
         if os.path.exists(p := os.path.join(folder, name)):
             with open(p, encoding="utf-8") as f:
@@ -330,18 +404,21 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--package", metavar="DIR")
     ap.add_argument("--seed", type=int)
+    ap.add_argument("--of", metavar="FILE", help="--package: these pictures and no sample")
     ap.add_argument("--times", type=int, default=3)
     ap.add_argument("--but", metavar="FILE")
     ap.add_argument("--check", metavar="FILE")
     ap.add_argument("--compare", metavar="DIR")
     ap.add_argument("--differ", metavar="FILE")
+    ap.add_argument("--confirm", nargs="+", metavar="DIR", help="what second readers say of the first reading's weak records, and of the plates of one flight")
+    ap.add_argument("--third", metavar="DIR", help="--confirm: the third readers' folder")
     ap.add_argument("--pack", nargs=2, metavar=("DIR", "FILE"))
     ap.add_argument("--out", default=R.OUT)
     a = ap.parse_args(argv)
     if a.package:
-        if a.seed is None:
+        if a.seed is None and not a.of:
             ap.error("--package needs a --seed fixed before the sample is seen")
-        package(os.path.abspath(a.package), a.seed, a.times, SR.load(a.but) if a.but else {}, a.out)
+        package(os.path.abspath(a.package), a.seed, a.times, SR.load(a.but) if a.but else {}, a.out, of=SR.load(a.of) if a.of else None)
     if a.check:
         return 1 if check(a.check) else 0
     if a.compare:
@@ -350,6 +427,10 @@ def main(argv=None):
             import json
             with SR.replacing(a.differ, "w", encoding="utf-8") as f:
                 f.write("".join(json.dumps(q, ensure_ascii=False) + "\n" for q in differ))
+    if a.confirm:
+        confirmed(a.confirm, a.third, a.out)
+        for folder in a.confirm:
+            plates_seen(folder, a.out)
     if a.pack:
         print(f"{a.pack[1]}: {pack(a.pack[0], a.pack[1], a.out)} bytes")
     return 0

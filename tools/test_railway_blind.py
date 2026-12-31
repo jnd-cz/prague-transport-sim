@@ -76,6 +76,23 @@ class Answers(unittest.TestCase):
         got = B.things({**ROW, "supports": [["portal", None, None, 30.0, -7.0, "medium"], ["mast", 0.4, 5.0, "high"]], "signals": [["dwarf", 20.0, 2.0, None, "?", "low"]]})
         self.assertEqual(got, {"supports": [[30.0, -7.0, "portal", "medium"]], "signals": [[20.0, 2.0, "dwarf", "low"]]})
 
+    def test_again(self):
+        bed = lambda word, sure="high": {**ROW, "tracks": [[0.3, word, "used", sure]]}   # noqa: E731
+        one = {**ROW, "tracks": [[0.0, "wood", "used", "low"], [5.0, "concrete", "used", "high"]], "signals": [["dwarf", 10.0, 2.0, 0, "?", "medium"], ["mast", 30.0, 2.0, 0, "?", "high"], ["mast", 50.0, 2.0, 0, "?", "low"]]}
+        got = B.weak(one)
+        self.assertEqual([k for k, _, _ in got], ["bed", "dwarf", "signal low"])
+        for row, say in ((bed("wood"), True), (bed("concrete"), False), (bed("?"), None), ({**bed("wood"), "q": "unreadable"}, None), ({**ROW, "tracks": []}, None), (None, None)):
+            self.assertIs(B.again(*got[0], row), say)
+        self.assertIs(B.again(*got[1], {**ROW, "signals": [["mast", 10.4, 2.2, 0, "?", "low"]]}), True)       # (a foot there, whatever it is called)
+        self.assertIs(B.again(*got[1], ROW), False)
+
+    def test_key_of(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, "blind"))
+            self.assertEqual(os.path.basename(B.key_of("/x/second", tmp)), "key.json")
+            open(os.path.join(tmp, "blind", "second.key.json"), "w").close()
+            self.assertEqual(os.path.basename(B.key_of("/x/second", tmp)), "second.key.json")
+
     def test_sample(self):
         plan = {"pictures": [{"n": first + i, "set": which} for which, first in R.SETS.items() for i in range(90)]}
         held = {which: {"calibration": [first], "second": [first + 1]} for which, first in R.SETS.items()}
