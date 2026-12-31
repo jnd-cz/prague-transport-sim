@@ -36,6 +36,19 @@ def digest(path):
     return h.hexdigest()
 
 
+def unpublished(root, name):
+    """Whether data/`name` was built here: neither the file origin/main publishes nor the one of the commit this branch left
+    main at (a checkout from before main's last batch holds that one; not HEAD's: a batch's own branch names the new file
+    before main has it). None: it is not here, or no published manifest of main is."""
+    path = Path(root) / 'data' / name
+    try:
+        told = {manifest(root, ref)['files'][name]['sha256']
+                for ref in ('origin/main', git(root, 'merge-base', 'HEAD', 'origin/main'))}
+        return digest(path) not in told
+    except (ValueError, KeyError, OSError):
+        return None
+
+
 def data_name(name):
     """A name the manifest may give a published file: a file in data/, or one in data/tiles/ (the city's tiles,
     #1149), never a path that leaves data/."""

@@ -261,16 +261,8 @@ class Command(unittest.TestCase):
 class City(unittest.TestCase):
     def test_no_more_paths_over_a_kerb_than_published(self):
         """data/city.lanes.json built anew here, not published yet, against main's published file."""
-        import data_reference
-        root = jp.ROOT
-        path = os.path.join(root, "data", "city.lanes.json")
-        try:    # (that of the commit this branch left main at too: a checkout from before main's last batch holds an older one.
-            # Not HEAD's: a batch's own branch names the new file before main has it)
-            told = {data_reference.manifest(root, ref)["files"]["city.lanes.json"]["sha256"]
-                    for ref in ("origin/main", data_reference.git(root, "merge-base", "HEAD", "origin/main"))}
-        except (ValueError, KeyError, OSError):
-            self.skipTest("no published manifest of main here")
-        if not os.path.exists(path) or data_reference.digest(path) in told:
+        import data_reference   # (tools/test_all.py `MEASURES` asks the same, for the memory this takes)
+        if not data_reference.unpublished(jp.ROOT, "city.lanes.json"):
             self.skipTest("data/city.lanes.json is a published one, or not here")
         self.assertEqual(jp.main([]), 0)
 
