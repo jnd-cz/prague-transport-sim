@@ -25,7 +25,7 @@
 // track. The distant signals hang alike. The entry signal stands low by the rail, the marker on the wire. Not as the line
 // game: no kerb is looked for (the city's ride has no kerb line), nor a structure the span hangs under (the line game's
 // `under`), and a board on a platform is not moved off it (the build's places do not step off platforms yet: #1057).
-// With `?gfx=signs` (#1521) the boards, the contact and radio signs and the number plates are src/signPlates.js's instead
+// But for `?gfx=nosigns` (#1521) the boards, the contact and radio signs and the number plates are src/signPlates.js's instead
 // (`plates`), in two draw calls: a record it takes over is `plated`, and `face` is what its plate shows.
 import * as THREE from 'three';
 import { settle, still } from './settle.js';
@@ -88,7 +88,7 @@ export class CityTrackSigns {
     this.group = still(new THREE.Group());
     this.recs = []; // { id, kind, edge, m, dir, x, y, make }
     this.drawn = new Map(); // id -> its model
-    this.plates = null; // (src/signPlates.js, with its switch)
+    this.plates = null; // (src/signPlates.js, but for gfx=nosigns)
     const add = (id, kind, at, dir, make, after = false, face = null) => {
       if (!at) return;
       const [x, y] = graph.pointAlong(at[0], 0, at[1]);

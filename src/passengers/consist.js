@@ -121,7 +121,7 @@ export function createConsist(layout, { cars, crush, rand, onDepart = null }) {
       if (!car) { i++; continue; }
       const door = only ? only.door : car.k === b.car ? b.door : null;
       const at = b.x != null ? { x: b.x - (car.k - b.car) * b.pitch, z: b.z } : null;
-      car.c.enqueue(1, null, door, { waitForPlace: true, extra: { tag: b.tag, stands: b.stands, runner: b.car != null && !b.soft, who: b.who, person: b.person, spot: b.spot ?? null, approach: b.approach ?? undefined, ...at } });
+      car.c.enqueue(1, null, door, { waitForPlace: true, extra: { tag: b.tag, stands: b.stands, runner: b.car != null && !b.soft, who: b.who, person: b.person, spot: b.spot ?? null, approach: b.approach ?? undefined, shutOn: b.shutOn, ...at } });
       platform.splice(i, 1);
     }
   }
@@ -137,7 +137,7 @@ export function createConsist(layout, { cars, crush, rand, onDepart = null }) {
       if (car === to) continue;
       for (const a of car.c.abandon()) {
         if (a.counted) car.flight--;
-        to.c.enqueue(1, null, only.door, { waitForPlace: true, extra: { tag: a.tag, stands: a.stands, runner: a.runner, who: a.who, person: passengerPerson(car.k, a), from: a.id, spot: a.spot ?? null, approach: a.approach,
+        to.c.enqueue(1, null, only.door, { waitForPlace: true, extra: { tag: a.tag, stands: a.stands, runner: a.runner, who: a.who, person: passengerPerson(car.k, a), from: a.id, spot: a.spot ?? null, approach: a.approach, shutOn: a.shutOn,
           x: a.x - (car.k - to.k) * only.spacing, y: a.y, z: a.z, heading: a.heading, distanceMetres: a.distanceMetres } });
       }
     }
@@ -169,9 +169,10 @@ export function createConsist(layout, { cars, crush, rand, onDepart = null }) {
     // they were (src/game.js: their figure walks on as the boarder, src/passengerView.js; queued at once, so that it does in the
     // same step); for one of the stop's crowd (#249) the door near them (soft), where they stand (x, z in that car's frame; pitch: m
     // between the cars' middles) and their place in the crowd (spot: src/platformRules.js crowdPlaces, the figure drawn there)
-    // (#942: approach, m/s: one who walked or ran in goes on to the steps at their own pace, a runner at their run)
-    board(n, tag, { car = null, door = null, who = null, person = null, soft = false, x = null, z = null, spot = null, pitch = 0, approach = null } = {}) {
-      for (let i = 0; i < n; i++) platform.push({ tag, car, door, who, person, soft, x, z, spot, pitch, approach, stands: stands() });
+    // (#942: approach, m/s: one who walked or ran in goes on to the steps at their own pace, a runner at their run; shutOn: the doors
+    // were closed on them on their way already, charged once a person, src/game.js _closeDoors, #1652)
+    board(n, tag, { car = null, door = null, who = null, person = null, soft = false, x = null, z = null, spot = null, pitch = 0, approach = null, shutOn = false } = {}) {
+      for (let i = 0; i < n; i++) platform.push({ tag, car, door, who, person, soft, x, z, spot, pitch, approach, shutOn, stands: stands() });
       if (who) assign();
     },
     // n of those aboard and not yet leaving alight: the nearest to a door in the whole set by walking, the counted ones first

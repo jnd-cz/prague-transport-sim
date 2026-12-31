@@ -58,6 +58,26 @@ export const WALK_V = [1.2, 0.3], RUN_V = [3.4, 0.6], RUN_IF = 2, RUN_HOPE = 8, 
 // passable, and goes on at their own pace: with nobody at the door straight to the step foot (src/passengers/boarding-state.js)
 export const JOIN_D = 2.5;
 
+// The doors set moving (g: this page's game, or the city's ride, src/rideGame.js), each from where it stands (#1652: before, every
+// movement began at its far end, so doors reversed on their way jumped). `front`: opening, the front door alone (Dveře I): the
+// others then finish closing. The movement lasts (doorTimer, s) until the last of them is where it goes
+export function doorsMove(g, state, front = false) {
+  const from = { front: g.frontDoorOpenness, others: g.otherDoorsOpenness };
+  const open = (x) => (1 - x) * DOOR_OPEN_TIME, shut = (x) => x * DOOR_CLOSE_TIME;
+  from.secs = state === 'closing' ? Math.max(shut(from.front), shut(from.others)) : Math.max(open(from.front), front ? shut(from.others) : open(from.others));
+  g.doorFrom = from;
+  g.doorState = state;
+  g.doorTimer = from.secs;
+}
+
+// how far the front door (first), or the others, are open now, 0..1: at rest those doorState works, moving on from where they were
+export function doorShare(g, first) {
+  const works = first || !g.frontOnly, from = g.doorFrom;
+  if (g.doorState === 'open' || g.doorState === 'closed' || !from) return works && g.doorState !== 'closed' ? 1 : 0;
+  const x = first ? from.front : from.others, secs = from.secs - g.doorTimer;
+  return works && g.doorState === 'opening' ? Math.min(1, x + secs / DOOR_OPEN_TIME) : Math.max(0, x - secs / DOOR_CLOSE_TIME);
+}
+
 export class Game {
   constructor(data, route, tram, audio, opts) {
     this.data = data;
@@ -79,10 +99,9 @@ export class Game {
     this.clock = this.trip[opts.startStop] - (opts.lead ?? 40);
     this.doorState = 'open';
     this.doorTimer = 0;
-    // (Dveře I, #249: the doors doorState works are the first car's front door alone, the others shut; frontAhead: the others
-    // opening after it, it open meanwhile)
+    this.doorFrom = null; // (the movement they are in: doorsMove)
+    // (Dveře I, #249: the doors doorState works are the first car's front door alone, the others shut)
     this.frontOnly = false;
-    this.frontAhead = false;
     this.ironWait = null; // (the driver with the switch iron waiting for the front door, crowbar)
     this.doorsMovingFlag = false;
     this.overspeedAcc = 0;
@@ -984,22 +1003,19 @@ export class Game {
   nextLimitChange(lim = this.limits) { return bindsFirst(this.limitsAhead(lim)); }
 
   get doorsClosed() { return this.doorState === 'closed'; }
-  // how far the doors are open, 0..1 (the drawn doors follow it): those doorState works
-  get doorOpenness() {
-    const d = this.doorState;
-    return d === 'open' ? 1 : d === 'closed' ? 0 : d === 'opening' ? 1 - this.doorTimer / DOOR_OPEN_TIME : this.doorTimer / DOOR_CLOSE_TIME;
-  }
-  // (Dveře I, #249) the first car's front door, by the driver (the cab's view of it, the switch iron), and the others, 0..1
-  get frontDoorOpenness() { return this.frontAhead ? 1 : this.doorOpenness; }
-  get otherDoorsOpenness() { return this.frontOnly ? 0 : this.doorOpenness; }
+  // how far the doors are open, 0..1 (the drawn doors follow it): the first car's front door, by the driver (Dveře I, #249; the
+  // cab's view of it, the switch iron), and the others
+  get frontDoorOpenness() { return doorShare(this, true); }
+  get otherDoorsOpenness() { return doorShare(this, false); }
 
   // the doors the passengers may cross now (src/passengers/consist.js update), the tram standing at the stop (at): open: all (true),
   // none, or with the front door alone per car its doors; passable from DOOR_PASSABLE open (#942); opening: likewise the doors on
   // their way open and not yet passable (those alighting walk to the landing meanwhile)
   _paxDoors(at) {
     if (!at) return { open: false, opening: false };
-    if (this.doorState === 'open' || (this.doorState === 'opening' && this.doorOpenness >= DOOR_PASSABLE)) return { open: this.frontOnly ? FRONT_ONLY : true, opening: false };
-    return { open: this.frontAhead ? FRONT_ONLY : false, opening: this.doorState === 'opening' ? (this.frontOnly ? FRONT_ONLY : true) : false };
+    const opening = this.doorState === 'opening', pass = (x) => this.doorState === 'open' || (opening && x >= DOOR_PASSABLE), front = pass(this.frontDoorOpenness);
+    if (this.frontOnly ? front : pass(this.otherDoorsOpenness)) return { open: this.frontOnly ? FRONT_ONLY : true, opening: false };
+    return { open: front ? FRONT_ONLY : false, opening: opening && (this.frontOnly ? FRONT_ONLY : true) };
   }
   // (#942) the stop's exchange done as far as the doors are concerned: served, and the doorway clear (everyone boarding past the
   // leaves' line, everyone alighting past it outward; src/passengers/consist.js clear). The doors may close (the autopilot, the
@@ -1040,12 +1056,8 @@ export class Game {
       if (d > 0 && d < 200) this.msg(t('msg.notAtPlatform', { go: Math.round(st.zone[0] - this.tram.s), d: Math.round(d) }), 'warn', 5);
       else if (d >= 200) this.msg(t('msg.noPlatform'), 'warn');
     }
-    // (from the front door alone to all of them: the others open, it stays open; one still opening goes on with them)
-    this.frontAhead = !front && this.frontOnly && this.doorState === 'open';
-    if (this.doorState !== 'opening') {
-      this.doorState = 'opening';
-      this.doorTimer = DOOR_OPEN_TIME;
-    }
+    // (from the front door alone to all of them: the others open, it stays open, or goes on opening from where it is)
+    doorsMove(this, 'opening', front);
     this.pax.onlyDoor(front ? 'Front' : null, CAR_PITCH); // (the cars' middles as drawn, src/models.js placeConsist)
     if (front !== this.frontOnly) {
       this.frontOnly = front;
@@ -1060,12 +1072,10 @@ export class Game {
   }
 
   _closeDoors() {
-    this.frontAhead = false;
     // (the front door alone shut: nobody goes to it any more; those at it wait there. frontOnly stays until the next opening, which
     // door is drawn closing and where those walking in go meanwhile)
     if (this.frontOnly) this.pax.onlyDoor(null);
-    this.doorState = 'closing';
-    this.doorTimer = DOOR_CLOSE_TIME;
+    doorsMove(this, 'closing');
     this.audio.emit('door.buzzer');
     this.audio.emit('door.close');
     // (those on the entry steps finish the climb; those at the doors not yet on them wait there and get on when the doors open
@@ -1317,7 +1327,7 @@ export class Game {
   _updateDoors(dt) {
     if (this.doorState === 'opening' || this.doorState === 'closing') {
       this.doorTimer -= dt;
-      if (this.doorTimer <= 0) { this.doorState = this.doorState === 'opening' ? 'open' : 'closed'; this.frontAhead = false; }
+      if (this.doorTimer <= 0) { this.doorState = this.doorState === 'opening' ? 'open' : 'closed'; }
     }
     // (the driver with the switch iron waiting for the front door: out once it is open; it shut again, or the tram moving: not)
     const w = this.ironWait;
