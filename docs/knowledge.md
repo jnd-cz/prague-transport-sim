@@ -2585,7 +2585,8 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   track by itself with the flight of April 2024 beside those of 2026). 26 settle, 7 as built and 19 otherwise. Of the rest most are smooth paving, which
   nobody can name for sure: asphalt and slabs without visible joints look alike. Of 37 of the maintainer's answers hidden among them each reader named 31. Both
   were sure of asphalt on 4, and one of those is panels: so asphalt waits. **Read along the piece's own tracks**: a card's `ends` hold about three points a track,
-  and a line through them lay over 1 m beside the rails on 15 of 45 km.
+  and a line through them lay over 1 m beside the rails on 15 of 45 km. [What was laid, on April 2024 above
+  and April 2026 below](reviews/issue1545-wave-1.jpg).
 - **Which flight shows the grain of setts** (#1545, 2026-12-25). 37 places the maintainer answered, 20 setts and 17 asphalt, 18 m of each
   as one strip 6 m wide at 40 px a metre, on every flight, mixed; two readers apart, who knew neither place nor flight. Setts
   named as setts, of 20 (first, second reader), then setts taken for asphalt:
