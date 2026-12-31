@@ -14,7 +14,6 @@ kilometre off its stops, run by their stops' order (routeMatch.js stopsRoute), a
     tram.gtfs.zip; the pack's raw/PID_GTFS.zip)
 """
 import csv
-import datetime as dt
 import functools
 import http.server
 import io
