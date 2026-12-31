@@ -341,10 +341,9 @@ def cheapest(D, a, b):
     return np.stack([k // nx, k % nx], axis=1)
 
 
-def way_round(p0, t0, p1, t1, surface, tracks=None, room=2.0, rounds=80, stiff=6.0):
-    """A path from p0 (heading t0) to p1 (heading t1) round what stands between: the cheapest way over the road's cells
-    (`cheapest`), drawn smooth like a bent rod that keeps KEEP m off the kerbs, as knots [(point, handle in, handle out)]
-    PIECE m apart (tools/city_lanes.py `knotted`). stiff: the rod's stiffness, the more the wider its bends. None where there is none."""
+def road_way(p0, t0, p1, t1, surface, tracks=None, room=2.0):
+    """The cheapest way over the road's cells from p0 (heading t0) to p1 (heading t1), `cheapest`, for `way_round`: (its points a
+    metre apart, how many m apart, the ground's `field`, its corner), or None where there is none."""
     a, b = p0 + t0 * room, p1 - t1 * room
     lo, hi = np.minimum(p0, p1) - AROUND, np.maximum(p0, p1) + AROUND
     nx, ny = (int(math.ceil(v / GRID)) for v in hi - lo)
@@ -357,13 +356,22 @@ def way_round(p0, t0, p1, t1, surface, tracks=None, room=2.0, rounds=80, stiff=6
         return None
     mid = lo + (got[:, ::-1] + 0.5) * GRID
     q, length = evenly(np.concatenate([[p0, a], mid[1:-1] if len(mid) > 2 else mid[:0], [b, p1]]), 1.0)
-    n = len(q)
-    if n < 6:
+    return (q, length / (len(q) - 1), D, lo) if len(q) >= 6 else None
+
+
+def way_round(p0, t0, p1, t1, surface, tracks=None, rounds=80, stiff=6.0, over=None):
+    """A path from p0 (heading t0) to p1 (heading t1) round what stands between: the cheapest way over the road's cells
+    (`road_way`; over: it, where it is known), drawn smooth like a bent rod that keeps KEEP m off the kerbs, as knots [(point,
+    handle in, handle out)] PIECE m apart (tools/city_lanes.py `knotted`). stiff: the rod's stiffness, the more the wider its
+    bends. None where there is none."""
+    over = over or road_way(p0, t0, p1, t1, surface, tracks)
+    if over is None:
         return None
+    q, h, D, lo = over
+    q, n, (ny, nx) = q.copy(), len(q), D.shape
     # (the ends' own points stay on the lanes' headings)
     held = np.zeros(n, bool)
     held[[0, 1, -2, -1]] = True
-    h = length / (n - 1)
     q[1], q[-2] = p0 + t0 * h, p1 - t1 * h
     B = np.zeros((n - 2, n))
     i = np.arange(n - 2)

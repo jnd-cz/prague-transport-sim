@@ -1497,7 +1497,7 @@ def ways_round(parts, lines, own, L, st, surface=None, track=None, judged=None):
     corner, a refuge or the head of an island between two lanes' ends needs more. Each is the cheapest way over the road
     drawn smooth (tools/junction_paths.py `way_round`), and kept only where fewer of its points lie on a fault (`faults`:
     the other lanes' strips too) and nothing about it is worse than before (`worse_way`, on both as the page draws them).
-    Returns ({path: knots}, the counts); the paths' lines are replaced."""
+    parts: `fit`'s, with the handles it kept. Returns ({path: knots}, the counts); the paths' lines are replaced."""
     import junction_paths as jp
     n = Counter()
     if surface is None:
@@ -1514,17 +1514,19 @@ def ways_round(parts, lines, own, L, st, surface=None, track=None, judged=None):
     hit = [i for i in range(len(want)) if surf & names[i]]
     n["paths over a kerb or an island once fitted"] = len(hit)
     out, why = {}, {}
-    for stiff in ROUND_STIFF:
-        kn = [jp.way_round(*(np.asarray(v) for v in want[i][1:5]), surface, tree, stiff=stiff) for i in hit]
+
+    def lead(ids, stiff, over, was):
+        """The paths `ids` led round, drawn with `stiff`; returns those refused."""
+        kn = [over[i] and jp.way_round(*(np.asarray(v) for v in want[i][1:5]), surface, tree, stiff=stiff, over=over[i]) for i in ids]
         drawn = [as_written(k[0][0], k[-1][0], knot_handles(k), k) if k else None for k in kn]
-        new, got = faults([None if q is None else even(q) for q in drawn], [own[want[i][0]] for i in hit], L, st, surface, track)
+        new, got = faults([None if q is None else even(q) for q in drawn], [own[want[i][0]] for i in ids], L, st, surface, track)
         far = [{}, {}]
-        held = [jp.check(those, surface, tree, metres=m)[0] for those, m in zip(([lines[want[i][0]] for i in hit], drawn), far)]
+        held = [jp.check(those, surface, tree, metres=m)[0] for those, m in zip(([was[i] for i in ids], drawn), far)]
         left = []
-        for m, (i, k, q, b, nm) in enumerate(zip(hit, kn, drawn, new, got)):
+        for m, (i, k, q, b, nm) in enumerate(zip(ids, kn, drawn, new, got)):
             c = want[i][0]
             no = "no better way" if q is None or b >= bad[i] else "against the other way's lane" if "an oncoming lane" in nm - names[i] else \
-                worse_way(lines[c], q, *(set(h.get(m, ())) for h in held), *(f.get(m, 0.0) for f in far))
+                worse_way(was[i], q, *(set(h.get(m, ())) for h in held), *(f.get(m, 0.0) for f in far))
             if no:
                 left.append(i)
                 why.setdefault(i, no)
@@ -1532,7 +1534,13 @@ def ways_round(parts, lines, own, L, st, surface=None, track=None, judged=None):
             why.pop(i, None)
             out[c], lines[c] = k, q
             n["led round, no fault left" if not nm & surf else "led round, less of it on a fault"] += 1
-        hit = left
+        return left
+    # (a batch of paths at a time, each one's way over the road looked for once)
+    for ids in (hit[a:a + FIT_BATCH] for a in range(0, len(hit), FIT_BATCH)):
+        over = {i: jp.road_way(*(np.asarray(v) for v in want[i][1:5]), surface, tree) for i in ids}
+        was = {i: as_written(want[i][1], want[i][3], path_handles(want[i])) for i in ids}
+        for stiff in ROUND_STIFF:
+            ids = lead(ids, stiff, over, was)
     n.update("left: " + v for v in why.values())
     return out, dict(n)
 
@@ -1609,6 +1617,12 @@ def as_written(p0, p1, h, kn=None, n=25):
     a, b = np.asarray(h[:2], float) / 10, -np.asarray(h[2:4], float) / 10
     mid = [(np.round(q, 2), np.round(i, 1), np.round(o, 1)) for q, i, o in (kn or ())[1:-1]]
     return knotted([(p0, None, a), *mid, (p1, b, None)], n)
+
+
+def path_handles(part):
+    """A path's `c` for its own curve (dm): (path, p0, t0, p1, t1, k0, k1, kind)."""
+    _, _, t0, _, t1, k0, k1, _ = part
+    return [int(round(v * 10)) for v in (t0[0] * k0, t0[1] * k0, -t1[0] * k1, -t1[1] * k1)]
 
 
 def knot_handles(kn):
@@ -2251,15 +2265,16 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
     separated = time.perf_counter()
     knots, u_counts = u_turns([pt for pt in parts if pt[0] < len(pairs)], lines, own, L, st, surface, track)
     turned = time.perf_counter()
-    rounds, round_counts = ways_round([pt for pt in parts if pt[0] < len(pairs) and pt[0] not in knots], lines, own, L, st, surface, track, judged)
+    fitted_parts = [(*pt[:5], *(k * s for k, s in zip(pt[5:7], scaled.get(pt[0], (1.0, 1.0)))), pt[7])
+                    for pt in parts if pt[0] < len(pairs) and pt[0] not in knots]
+    rounds, round_counts = ways_round(fitted_parts, lines, own, L, st, surface, track, judged)
     knots.update(rounds)
     log(f"junction paths led round the kerbs in {time.perf_counter() - turned:.1f} s")
     log(f"junction paths fitted in {fitted - start:.1f} s, left turns separated in {separated - fitted:.1f} s, "
         f"U-turns in {turned - separated:.1f} s")
     for c, p0, t0_, p1, t1, k0, k1, kind in parts:
         k0, k1 = k0 * scaled.get(c, (1.0, 1.0))[0], k1 * scaled.get(c, (1.0, 1.0))[1]
-        handles[c] = [int(round(t0_[0] * k0 * 10)), int(round(t0_[1] * k0 * 10)), int(round(-t1[0] * k1 * 10)), int(round(-t1[1] * k1 * 10)),
-                      ends[c][0] + 2 * ends[c][1]]
+        handles[c] = [*path_handles((c, p0, t0_, p1, t1, k0, k1, kind)), ends[c][0] + 2 * ends[c][1]]
         if c in knots:
             handles[c][:4] = knot_handles(knots[c])
     numbers = {"lanes": {"road edges with a lane": len(P), "lanes": len(L["edge"]), "by kind": dict(kinds),
