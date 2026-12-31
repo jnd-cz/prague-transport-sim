@@ -44,6 +44,7 @@ NAME = "city.trackframe.json"
 OUT = os.path.join(ROOT, "data", NAME)
 FORMAT = 1
 UNIT = 1e-4      # m: the file's s
+HOLE = 0.05      # m2: a gap in a junction's area smaller than this is filled
 
 AHEAD = 8.0      # m from a node at which an edge's way is read: at a switch's tip the two ways are still one
 STRAIGHT = 0.8   # two edges go on into each other where their ways' cosine is under minus this
@@ -367,10 +368,12 @@ def document(graph, styles, areas=(), order=None):
     """The file (the module's text)."""
     E = of_city(graph, styles, order)
     ring = lambda r: [[round(float(x), 3), round(float(y), 3)] for x, y in np.asarray(r.coords)[:-1]]  # noqa: E731
+    # (to a mm and whole: rounded one by one, outlines touched themselves and holes closed; a hole under HOLE is no hole)
+    areas = [q for a in areas for q in shapely.get_parts(shapely.set_precision(a, 0.001)) if q.geom_type == "Polygon" and q.area > 1]
     return {"format": FORMAT, "graph": graph["build"], "unit": UNIT, "run": run_names(E), "dir": [q["dir"] for q in E],
             "ph": [np.round(q["ph"] / UNIT).astype(np.int64).tolist() for q in E],
             "junction": [junction_parts(q["styles"]) for q in E],
-            "areas": [{"p": ring(a.exterior), "h": [ring(h) for h in a.interiors]} for a in areas]}
+            "areas": [{"p": ring(a.exterior), "h": [ring(h) for h in a.interiors if shapely.Polygon(h).area >= HOLE]} for a in areas]}
 
 
 class Frame:

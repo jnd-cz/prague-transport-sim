@@ -3,6 +3,7 @@
 (tools/track_pattern.py), in a page with no city: python -P -E tools/test_track_pattern_page.py. A page test: an exclusive turn (tools/heavy.py --expect 1m)."""
 from pathlib import Path
 import base64
+import os
 import sys
 import unittest
 
@@ -14,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from shot import site  # noqa: E402
 import gpu  # noqa: E402
 import ground_mesh as gm  # noqa: E402
+import tile_file  # noqa: E402
 import test_track_pattern as made  # noqa: E402
 import track_pattern as tp  # noqa: E402
 
@@ -61,14 +63,28 @@ class Page(unittest.TestCase):
         return self.page.evaluate(WORKER, [{"bytes": base64.b64encode(blob).decode(), "layout": layout, "box": [x0, y0]}, about if look else None, STYLES, names])
 
     def test_the_two_readers_say_the_same(self):
-        per, kinds, places = tp.read(self.whole, self.layout)
-        Vd, by = gm.decode_one(self.whole, self.layout)
-        X, Y = (np.round((Vd[:, k] - self.layout[c]) * gm.Q).astype(int).tolist() for k, c in ((0, "x0"), (1, "y1")))
+        self.same(self.whole, self.layout)
+
+    def test_they_do_on_the_built_tiles(self):
+        # (the three with the longest sections of data/tiles; TRACK_TILES: another folder of them, tools/bench/track_tiles.py --overlay)
+        folder = Path(os.environ.get("TRACK_TILES") or ROOT / "data" / "tiles")
+        heads = ((tile_file.unpack(n.read_bytes())[0]["layout"], n) for n in sorted(folder.glob("*.ground.bin")))
+        have = [(h["track"]["bytes"], n) for h, n in heads if h.get("track")]
+        if not have:
+            self.skipTest(f"no tile with the track pattern in {folder}")
+        for _, n in sorted(have)[-3:]:
+            head, blob = tile_file.unpack(n.read_bytes())
+            self.same(bytes(blob), head["layout"])
+
+    def same(self, whole, layout):
+        per, kinds, places = tp.read(whole, layout)
+        Vd, by = gm.decode_one(whole, layout)
+        X, Y = (np.round((Vd[:, k] - layout[c]) * gm.Q).astype(int).tolist() for k, c in ((0, "x0"), (1, "y1")))
         got = self.page.evaluate("""async ([bytes, layout, classes, X, Y]) => {
           const { readPattern } = await import('/src/trackPattern.js'), p = readPattern(Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0)), layout, classes, X, Y), places = [];
           p.at.forEach((m, r) => { for (const [v, i] of m) places.push([v, r, p.d[i], p.s[i]]); });
           return { kind: Object.fromEntries(Object.entries(p.kind).map(([c, k]) => [c, [...k]])), kinds: p.kinds, places };
-        }""", [base64.b64encode(self.whole).decode(), self.layout, {c: {"tris": np.asarray(t).ravel().tolist()} for c, t in by.items()}, X, Y])
+        }""", [base64.b64encode(whole).decode(), layout, {c: {"tris": np.asarray(t).ravel().tolist()} for c, t in by.items()}, X, Y])
         self.assertEqual(got["kind"], per)
         self.assertEqual([k and (k["mode"], k["run"], *k["rails"]) for k in got["kinds"]], kinds)
         self.assertEqual({(v, r): (d, s) for v, r, d, s in got["places"]}, places)     # (to the last mm: the same sums)
@@ -85,13 +101,14 @@ class Page(unittest.TestCase):
         layer, tri = np.array(m["layer"]), np.array(m["idx"]).reshape(-1, 3)
         self.assertTrue((layer[tri] == layer[tri][:, :1]).all())       # (a layer is no number to blend)
         c = np.column_stack([x[tri].mean(1), y[tri].mean(1)])
-        run = self.pat.frame.field(c[:, 0], c[:, 1])
+        inside = shapely.contains_xy(self.pat.areas[0], *c.T)
+        run = np.where(inside, self.pat.frame.field(*c.T), self.pat.frame.near(*c.T)[1] >> 1)      # (in an area its field, else the bed's own track)
         d, s = (v.reshape(-1, 3) for v in self.pat.frame.place(x[tri].ravel(), y[tri].ravel(), np.repeat(run, 3)))
         P = np.stack([x[tri], y[tri]], 2)
         a = np.abs((P[:, 1, 0] - P[:, 0, 0]) * (P[:, 2, 1] - P[:, 0, 1]) - (P[:, 2, 0] - P[:, 0, 0]) * (P[:, 1, 1] - P[:, 0, 1]))
         good = (np.abs(track[tri][:, :, 0] - d) < 0.002).all(1) & (np.abs((track[tri][:, :, 1] - s + 6) % 12 - 6) < 0.002).all(1)
         self.assertGreater(a[good].sum() / a.sum(), 0.995)             # (all but the slivers that went with their neighbours)
-        inside = shapely.contains_xy(self.pat.areas[0].buffer(-0.05), *c.T) if hasattr(self.pat, "areas") else (rails[tri[:, 0]] != 0).any(1)
+        inside = shapely.contains_xy(self.pat.areas[0].buffer(-0.05), *c.T)
         self.assertTrue((rails[tri[inside]] != 0).any(2).all())        # (an area's: a rail, or NO_RAIL)
         self.assertEqual(set(layer[tri[inside]].ravel()) - {LAYERS["panels"]}, {LAYERS["setts_grey"]})
 

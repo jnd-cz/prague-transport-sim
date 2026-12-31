@@ -47,16 +47,16 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 import geo  # noqa: E402
 
-FORMAT = 5   # (2: the survey's footings, the platforms' stop points and the pits' fills by place, #1044's proof;
+FORMAT = 4   # (2: the survey's footings, the platforms' stop points and the pits' fills by place, #1044's proof;
             # 3: an edge's stretch within a tile's reach, _Stretches, for the tiles and the platforms' rails;
-            # 4: the shelters and the posted headroom by place, the street file's survey log in no key, #1208;
-            # 5: the tracks' frame, each edge's run and s with its stretch, the junctions' areas by place, #1407)
+            # 4: the shelters and the posted headroom by place, the street file's survey log in no key, #1208)
 REACH = 200.0   # m round a tile: what its ground reads (tools/city_ground.py BLOCK_MARGIN)
 EDGE_FILES = ("city.heights.json", "city.styles.json", "city.beds.json", "city.decks.json", "city.structures.json",
               "city.crosslevel.json", "city.cant.json", "city.speeds.json", "city.trackframe.json")
 OTHER_FILES = ("city.dtm.json", "city.zps.json", "city.platforms.json", "city.streets.json", "city.geo.json", "ipr.fills.json")
 BINARY = ("city.streets.bin", "city.bld.bin")
 PLACED = tuple(f"data/{n}" for n in ("city.graph.json", *EDGE_FILES, *OTHER_FILES, *BINARY)) + ("reports/city-coverage.json",)
+FRAME = "city.trackframe.json"   # (read by the ground alone, #1407: what else is keyed by place leaves it out)
 PLACED_UNDER = ("raw/osm/city-osm/",)   # (the OSM layers' file where no TRAMDATA_CACHE holds it: tools/city_tile.py osm_cache)
 # (read by the block's process, of no ground: the snapshot's name, which tools/city_ground.py build_block notes in a
 # tile's record as what it was built from)

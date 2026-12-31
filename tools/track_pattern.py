@@ -17,6 +17,7 @@ same to published tiles, for a trial. Decision: docs/decisions/2026-12-23-track-
 **The borders** between kinds are lines (borders(): the areas' outlines, and where whose() changes, found on a LATTICE m grid and by halving) and are cut into the
 triangles they cross (cut()). A new corner lies on the triangle it is cut from, so **no height changes**; both triangles at an edge get the corner. A piece thinner than THIN m
 goes with its neighbour, so a border that runs along an edge joins it. Where a track bends so that a straight side would leave its frame by more than BEND m, the side is halved.
+A side on a tile's border is cut only for what lies at it, so two tiles built in two blocks have the same corners there (halve()).
 
 **The section** at the end of a tile's ground blob (`track` in its layout: {format, kinds, runs, places, bytes}; varints as the rest of the blob, ground_mesh.varints):
 
@@ -39,6 +40,7 @@ import shapely
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
 import ground_mesh as gm  # noqa: E402
+from geo import ORIGIN, TILE  # noqa: E402
 import track_frame  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -493,14 +495,24 @@ def around(M, t, ids, chords, inner, on):
             return None
     # (nothing lost, no corner left on a side: a face of n corners and h holes has n + 2 h - 2 triangles)
     count = sum(shapely.get_num_coordinates(f) - 1 - len(f.interiors) + 2 * len(f.interiors) - 2 for f in faces)
-    if count != len(out) or abs(got - abs(want)) > 3e3 * math.sqrt(max(1.0, abs(want))) * 1e-1 + 50:
+    # (a corner is rounded to a mm: 1.5 mm off along the outline at the most; the areas here are twice the triangles')
+    round_ = sum(math.dist(plane[k, :2], plane[k - 1, :2]) for k in range(3))
+    if count != len(out) or abs(got - abs(want)) > 3 * round_:
         return None
     return out
 
 
-def halve(M, keys):
+def on_border(V, E):
+    """Which of the sides E (n, 2) lie on a border between two tiles."""
+    a, b = V[E[:, 0], :2], V[E[:, 1], :2]
+    side = np.round(np.array(ORIGIN) * gm.Q).astype(np.int64)
+    return ((a == b) & ((a + side) % round(TILE * gm.Q) == 0)).any(1)
+
+
+def halve(M, keys, own):
     """The sides [(low, high)] halved, in every triangle that has them, and with one of a triangle's sides its longest, so no piece is much thinner than the triangle was.
-    Returns each new triangle's index before."""
+    It goes on so through the triangles with a pattern (own) alone, and never to a side on a tile's border: the tile over the border may be built in another block,
+    which does not see how far off this began. Returns each new triangle's index before."""
     F, V = M.F, M.V
     E = np.sort(np.stack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]], 1), 2)
     L = ((V[E[:, :, 0]] - V[E[:, :, 1]]) ** 2).sum(2)
@@ -509,8 +521,9 @@ def halve(M, keys):
     todo, done = set(keys), set()
     while todo:
         done |= todo
-        t = with_side(F, todo)
-        todo = {tuple(e) for e in longest[t].tolist()} - done
+        t = np.array(with_side(F, todo), int)
+        e = longest[t[own[t]]]
+        todo = {tuple(e) for e in e[~on_border(V, e)].tolist()} - done
     on = {}
     for v, w in sorted(done):
         q = (V[v] + V[w]) / 2
@@ -601,8 +614,8 @@ def cut(V, F, cls, draw, area, pat, log=print):
     mat0 = materials(cls, draw)
     P = np.asarray(V)[F][:, :, :2] / gm.Q
     x0, y0, x1, y1 = pat.box
-    c = P.mean(1)
-    mat0[~((c[:, 0] >= x0) & (c[:, 0] <= x1) & (c[:, 1] >= y0) & (c[:, 1] <= y1))] = NONE_
+    # (all that reach into the box, not those with their middle in it: at a tile's border the two blocks then see the same ones)
+    mat0[~((P.max(1) >= (x0, y0)) & (P.min(1) <= (x1, y1))).all(1)] = NONE_
     segs = borders(pat, M.V, M.F, mat0)
     cut_along(M, pat, mat0, segs, log)
     c = M.V[M.F].mean(1)[:, :2] / gm.Q
@@ -614,7 +627,7 @@ def cut(V, F, cls, draw, area, pat, log=print):
         bad = bent(M, place, pat, t, np.where(lab[t] >= IN_AREA, lab[t] - IN_AREA, lab[t] >> 1))
         if not len(bad):
             break
-        lab = lab[halve(M, {tuple(p) for p in bad.tolist()})]
+        lab = lab[halve(M, {tuple(p) for p in bad.tolist()}, lab >= 0)]
     bends = len(M.F) - n
     # the rails of an area's triangles, two at the most
     kind = np.zeros((0, 4), np.int64)
@@ -635,7 +648,8 @@ def cut(V, F, cls, draw, area, pat, log=print):
         of = np.repeat(t, 2)
         rail = kind[t, 2:].ravel()
         other = (rail >= 0) & (rail >> 1 != kind[of, 1])
-        bad = {tuple(p) for p in bent(M, place, pat, of[other], rail[other] >> 1).tolist()} if turn < 7 else set()
+        bad = bent(M, place, pat, of[other], rail[other] >> 1)
+        bad = {tuple(p) for p in bad[~on_border(M.V, bad)].tolist()} if turn < 7 else set()
         if not many and not bad:
             break
         m = t[many]
@@ -643,16 +657,22 @@ def cut(V, F, cls, draw, area, pat, log=print):
         kind[m, 2:] = np.sort(pat.frame.rails(c[:, 0], c[:, 1]), 1)
         P = M.V[M.F[m]][:, :, :2] / gm.Q
         L = np.sqrt(((P - np.roll(P, -1, 1)) ** 2).sum(2))
+        # (no side on a tile's border: whether it is cut must hang on that side alone, halve())
+        L[on_border(M.V, np.stack([M.F[m], np.roll(M.F[m], -1, 1)], 2).reshape(-1, 2)).reshape(-1, 3)] = 0
         e = L.argmax(1)
         far = L.max(1) > PIECE
         if turn == 7 or not (far.any() or bad):
             break
         i = np.arange(len(m))
         S = np.sort(np.column_stack([M.F[m][i, e], M.F[m][i, (e + 1) % 3]]), 1)[far]
-        lab = lab[halve(M, bad | {tuple(p) for p in S.tolist()})]
+        lab = lab[halve(M, bad | {tuple(p) for p in S.tolist()}, lab >= 0)]
     log(f"  track pattern: {bends} triangles more where a track bends, {len(M.F) - n} at crossing rails; {int((kind[:, 0] > 0).sum())} with a pattern")
-    of = M.of
-    return M.V, M.F, np.asarray(cls)[of], np.asarray(draw, object)[of], np.asarray(area, object)[of], kind
+    # (a sliver under a mm wide, halved: corners that fell together are one, and what has lost its third corner goes)
+    V, inv = np.unique(M.V, axis=0, return_inverse=True)
+    F = inv.reshape(-1)[M.F]
+    k = (F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 2] != F[:, 0])
+    of = M.of[k]
+    return V, F[k], np.asarray(cls)[of], np.asarray(draw, object)[of], np.asarray(area, object)[of], kind[k]
 
 
 # ---------------------------------------------------------------- the section

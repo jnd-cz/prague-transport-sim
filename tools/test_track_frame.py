@@ -243,6 +243,15 @@ class File(unittest.TestCase):
         self.assertLess(b["run"][-1], min(a["run"]))    # (and the longer comes first)
         self.assertLess(max(b["run"]), 1 << 53)         # (a number JSON's readers hold)
 
+    def test_the_areas_are_whole(self):
+        # an outline that touches itself once rounded, and a hole of 1 cm2
+        a = shapely.Polygon([(0, 0), (9, 0), (9, 5), (5, 5), (5, 0.0002), (4.9999, 0.0002), (4.9999, 5), (0, 5)], [[(1, 1), (1.01, 1), (1.01, 1.01), (1, 1.01)]])
+        graph, styles = net([[0, 0], [9, 0]])
+        got = [shapely.Polygon(q["p"], q["h"]) for q in tf.document(graph, styles, [a])["areas"]]
+        self.assertTrue(got and all(q.is_valid for q in got))
+        self.assertEqual(sum(len(q.interiors) for q in got), 0)
+        self.assertAlmostEqual(sum(q.area for q in got), a.area, delta=0.01)
+
 
 if __name__ == "__main__":
     unittest.main()

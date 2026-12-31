@@ -201,6 +201,37 @@ class Cut(unittest.TestCase):
         self.assertEqual(on[0].tolist(), on[1].tolist())
 
 
+    def test_two_blocks_cut_their_border_alike(self):
+        # (each block cuts the triangles that reach 10 m over its border, and sees none farther off: what begins there must not reach the border.
+        # A junction 11 m from it, then triangles that hand a halving on to the border's long side)
+        V = np.array([(306, -7, 200), (306, 18, 200), (291, 5, 200), (281, -7, 200), (281, 18, 200), (330, 5, 200)]) * gm.Q
+        F = np.array([(0, 1, 2), (3, 0, 2), (1, 4, 2), (4, 3, 2), (0, 5, 1)])
+        cls, draw = np.full(5, gm.CLASS_IDS["survey"]), np.array(["sidewalk", "road", "road", "road", "road"], object)
+        more = 0
+        for seed in range(4):
+            r = np.random.default_rng(seed)
+            graph, styles = net(*[[[270 + 2 * i, 6 + (i - 9) * 2 * math.tan(a)] for i in range(19)] for a in r.uniform(-.5, .5, 3)])
+            f = tf.Frame(graph, tf.document(graph, styles))
+            for end in (294.5, 304, 312):         # (short of the border, by it, over it)
+                got = []
+                for box in ((-204, -486, 316, 34), (296, -486, 816, 34)):
+                    V2, F2 = tp.cut(V, F, cls, draw, np.full(5, "", object), tp.Pattern(f, [shapely.box(272, -2, end, 16)], box), SAY)[:2]
+                    got.append({tuple(p) for p in V2[np.unique(F2)].tolist() if p[0] == 306 * gm.Q})
+                self.assertEqual(*got)
+                more += len(got[0]) > 2
+        self.assertGreater(more, 2)                 # (and it is cut where an area lies over it)
+
+    def test_corners_that_fall_together_are_one(self):
+        # a sliver a mm wide in a junction: halved, its corners meet
+        pat = pattern(line(-20, 60, 0), line(-20, 60, 0.9), line(-20, 60, 1.8), areas=[shapely.box(-10, -5, 50, 6)])
+        V = np.array([(0, 0, 200000), (9000, 1, 200000), (9000, 2, 200000), (0, 4000, 200000), (9000, -4000, 200000)])
+        F = np.array([(0, 1, 2), (0, 2, 3), (0, 4, 1)])
+        V2, F2 = cut(pat, V, F)[:2]
+        self.assertEqual(len(np.unique(V2, axis=0)), len(V2))
+        self.assertTrue((np.diff(np.sort(F2, 1), axis=1) > 0).all())
+        self.assertAlmostEqual(area(V2, F2).sum(), area(V, F).sum(), delta=0.01)
+
+
 class Section(unittest.TestCase):
     def tile(self):
         pat = pattern(*SWITCH, [[x, -3.2] for x in range(150, -1, -5)], areas=[shapely.box(55, -4, 80, 12)])

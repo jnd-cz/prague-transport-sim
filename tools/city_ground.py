@@ -413,6 +413,8 @@ def build_block(key, tiles, margin=BLOCK_MARGIN, block=BLOCK, mesh=None, threads
     if pat:
         V, F, cls, draw, area, kind = track_pattern.cut(V, F, cls, draw, area, pat, log)
         steps.done("the track pattern")
+    else:
+        log("  no data/city.trackframe.json: the tiles get no track pattern (tools/track_frame.py)")
     cen = V[F].mean(1) / gpl.Q
     te, tn = tile_index(cen[:, 0], cen[:, 1])
     covered = sorted({int(sl["areas"][i][0]) for i in built.get("covered") or []})   # (the city file's indexes)
@@ -959,6 +961,8 @@ def publish(tiles, out=None, root=ROOT):
     # (every tile with the track pattern: the page then works out none of it itself, src/trackSurface.js, #1407)
     if rows and patterned == len(rows):
         index["layers"]["ground"]["track"] = track_pattern.FORMAT
+    elif rows:
+        print(f"the track pattern (#1407): {patterned} of {len(rows)} tiles have it, so the page still makes the tracks' frame", flush=True)
     entries = {t["name"]: t for t in index.get("tiles") or []}
     for name in entries.keys() - {r["name"] for r in rows}:
         entries[name].pop("ground", None)
