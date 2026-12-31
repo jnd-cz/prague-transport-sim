@@ -1406,6 +1406,10 @@ class BesideAStrip(unittest.TestCase):
         two = gm.off_the_floor(deck, np.full(3, 11.5), np.full(3, 10.0), np.array([11.5, 10.6, 10.6]), np.array([12.0, 10.4, 10.4]),
                                np.full(3, 188.0), np.array([191.0, 191.0, 192.0]), square)
         self.assertEqual(two[1].tolist(), [False, False, True])
+        # (the triangle across the deck's edge, its centre under the deck, takes the height of the corner outside with it)
+        across = gm.off_the_floor(deck, np.full(2, 10.4), np.full(2, 10.0), np.array([11.0, 9.6]), np.full(2, 10.0), np.array([190.0, 188.0]),
+                                  np.full(2, 193.3), lidar)
+        self.assertEqual((across[0].tolist(), across[1].tolist()), ([193.3, 193.3], [True, True]))
         # (the raster 2.5 m out has the survey's level and a metre on has not: a face passing it, not the street)
         def step(px, py):
             return np.interp(px, [10.0, 10.9, 11.1, 12.3, 12.5, 13.5], [188.0, 188.0, 190.1, 190.1, 192.0, 193.0])
