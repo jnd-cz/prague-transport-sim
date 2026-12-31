@@ -5,12 +5,13 @@
 import * as THREE from 'three';
 import * as M from '/tools/bench/street_models.js';
 import * as supports from '/src/supportModels.js';
-import { DIM, PARTS, HEADS, PAINTS, SWITCH, REACH, LampField, lampPart, partOf } from '/src/lampModels.js';
+import { DIM, PARTS, lampLevel, HEADS, PAINTS, SWITCH, REACH, LampField, lampPart, partOf } from '/src/lampModels.js';
 import { FIGURES } from '/src/xmasModels.js';
 import { NightLight, NIGHT_CODE, headlights, streetLight } from '/src/nightLight.js';
 import { addCode } from '/src/litMaterials.js';
 import { DEEP, lightAt } from '/src/sun.js';
-import { lampsOf, readObjects } from '/src/tileObjects.js';
+import { lampsOf, readObjects, TileObjects } from '/src/tileObjects.js';
+import { bridgeModels, replacesShaft, daylightHeads, paintRecords } from '/src/bridgeModels.js';
 import { Features } from '/src/features.js';
 
 export const TITLES = {
@@ -130,6 +131,123 @@ function ground() {
   return out;
 }
 
+// Two tiles, one shared post on the seam, one quay light below. The lamp field draws only
+// the bridge head by day with generic lamps off, both at night and neither after unload.
+export async function bridgeCheck() {
+  const { NearBatches } = await import('/src/nearbatch.js');
+  const r = { id: 'test', profile: 'iron', pitch: 2, axis: [0, 0, 12, 0], level: [[0, 201], [12, 201]],
+    left: [[[0, 7], [12, 7]]], right: [[[0, -7], [4, -7]], [[8, -7], [12, -7]]], head: 'pendants' };
+  const top = new Float32Array([0, 7, 201, 12, 7, 201, 12, 5, 201, 0, -7, 201, 12, -7, 201, 12, -5, 201]);
+  const deck = { header: { o: [0, 0, 0], classes: ['sidewalk'], runs: [[6]] }, at: 0, end: top.byteLength, buf: top.buffer };
+  const masts = new Map([['6,6', { x: 6, y: 6, zg: 200.35, stood: 7.7 }]]);
+  const point = { id: 'a', x: 6, y: 6, gz: 201, lampBy: 'bridge', headingFrom: 'test', mast: [6, 6], lamp: 'pendants', heading: 90 };
+  const quay = { id: 'quay', x: 6, y: 6, gz: 190 };
+  const lamps = [point, { id: 'b', x: 6.1, y: 6, gz: 201, lamp: 'none', lampBy: 'same' }, quay];
+  const cam = new THREE.PerspectiveCamera(), field = new LampField(new THREE.Group(), { days: false });
+  const tile = (a, b) => {
+    const near = new NearBatches();
+    const d = bridgeModels([r], deck, [a, -10, b, 10], new THREE.MeshLambertMaterial(), near, b > 6 ? lamps : [], b > 6 ? masts : new Map());
+    if (d.trim || top[2] !== 201) throw new Error('paving and shell corrections belong in the build');
+    field.set(a, d.lamps, masts);
+    near.update(cam, 900, 950);
+    const xs = [];
+    for (const mesh of d.meshes) for (let i = 0; i < mesh.count; i++) xs.push(mesh.instanceMatrix.array[16 * i + 12]);
+    return xs.sort((a, b) => a - b);
+  };
+  // Keep the wire support and all its coordinates. Only the matching blade replaces a
+  // stock shaft. An interior support and a lower light must still survive unchanged.
+  const { buildOverhead } = await import('/src/tileOverhead.js');
+  const white = { ...r, profile: 'white', head: 'flat', path: [135, 74, 63], pathInfill: [[4.7, 7]] };
+  const supports = [6, 0].map((y) => ({ kind: 'catenary_pole', x: 6, y, gz: 200.35, rope: 207.55 }));
+  const overhead = (replace) => buildOverhead([], supports, null, null, null, [], true, replace);
+  const blade = { ...point, lamp: 'flat', heading: 180, fixed: 'added' };
+  const ordinary = { ...point, lamp: 'lantern', lampBy: 'fact', mast: [6, 0] };
+  const mixed = field.paints(paintRecords([blade, ordinary], true));
+  if (mixed.get('6,0') !== PAINTS.green || mixed.get('6,6') !== paintRecords([blade])[0].paint ||
+      field.paints(paintRecords([blade, ordinary])).has('6,0')) throw new Error('lost or exposed street mast paint beside a bridge');
+  const a = overhead(null), b = overhead(replacesShaft([blade]));
+  const count = (o) => o.meshes.reduce((n, m) => n + (m.isInstancedMesh ? m.count : 0), 0);
+  if (count(a) !== 2 || count(b) !== 1 || JSON.stringify([...a.masts]) !== JSON.stringify([...b.masts])) {
+    throw new Error('tailored bridge shaft lost or duplicated a wire attachment');
+  }
+  const whole = (crossing, anchors, points) => bridgeModels([crossing], deck, [0, -10, 12, 10],
+    new THREE.MeshLambertMaterial(), new NearBatches(), points, anchors);
+  const cross = { kind: 'catenary_pole', style: 'span', x: 0.3, y: 6, gz: 200.35, hz: 207.55 };
+  supports.push(cross, { ...cross, x: 2, gz: 190 }, { ...cross, x: 3, hz: null });
+  const ends = overhead(replacesShaft([blade, { ...blade, id: 'c', mast: [0.3, 6] }]));
+  if (ends.masts.size !== 3 || ends.masts.get('0.3,6')?.top !== cross.hz + 0.4) {
+    throw new Error('an anchor with its track on the neighbouring tile needs its own foot and tie');
+  }
+  const flat = whole(white, b.masts, [quay, blade]), painted = (l, z) => flat.surface(6, l, z, 'deck');
+  if (flat.lamps.length !== 2 || flat.lamps[1].lamp !== 'flat' || flat.lamps[1].heading !== 180 ||
+      painted(6, 201) !== white.path || painted(6, 190) || painted(3, 201) ||
+      !flat.meshes.some((m) => m.name === 'bridge:blade/near' && m.userData.total === 1) ||
+      flat.review.sources.length !== 1 || !flat.review.sources[0].inferred || flat.review.sources[0].records[0] !== blade.id ||
+      whole(white, b.masts, []).lamps.length || whole(white, b.masts, []).meshes.some((m) => m.name.includes('blade'))) {
+    throw new Error('bridge paint, lamp tip or shaft escaped its surveyed edge');
+  }
+  const steel = { ...r, profile: 'steel', head: 'short',
+    hangers: { ends: [1, 11], pairs: 5, lateral: 5.3, origin: 0, drift: 0, crown: [[0, 3, 210, 210], [12, 3, 211, 211]] } };
+  const hanger = { id: 'hanger', x: 6, y: 1.8, gz: 201, lamp: 'light', lampBy: 'hanger' };
+  const rods = whole(steel, ends.masts, [{ ...point, lamp: 'short', heading: 0 }, hanger]);
+  const arch = new LampField(new THREE.Group());
+  arch.set('arch', [hanger]);
+  arch.shine(1); arch.update(cam, 950);
+  if (arch.drawn.unseen !== 1 || arch.drawn.near || arch.drawn.glow) throw new Error('an arch light needs no column or glow');
+  arch.shine(0);
+  const beam = rods.meshes.find((m) => m.name === 'bridge:hanger/near');
+  if (rods.lamps.length !== 2 || rods.lamps[1] !== hanger || partOf(hanger) || rods.lamps[0].heading !== 0 || !beam || beam.userData.total !== 10) {
+    throw new Error('extra pole in the track bed, wrong lamp direction or missing hanger');
+  }
+  const pins = new Set(), matrix = new THREE.Matrix4();
+  for (let i = 0; i < beam.userData.total; i++) {
+    beam.getMatrixAt(i, matrix);
+    const pin = new THREE.Vector3(0, 0.5, 0).applyMatrix4(matrix);
+    pins.add([pin.x.toFixed(2), Math.sign(pin.z)].join());
+  }
+  if (pins.size !== 10) throw new Error('more than one hanger on a crown pin');
+  for (const part of ['flat', 'short', 'column']) for (const level of ['near', 'far']) {
+    const g = lampPart(part, level);
+    if (g.userData.lights.length !== 1 || !g.attributes.position.array.every(Number.isFinite)) {
+      throw new Error('missing bridge lamp or invalid head geometry');
+    }
+  }
+  // Start the street field one part at a time with the bridge behind two other parts.
+  // Count both fields at each frame, including the return to daylight.
+  const street = new LampField(new THREE.Group(), { days: false, bridgeDays: false });
+  street.shine(0.35);
+  const { trussMaterial } = await import('/src/lampMaterials.js');
+  const shader = { uniforms: {}, vertexShader: '', fragmentShader: '' };
+  trussMaterial().onBeforeCompile(shader);
+  if (shader.uniforms.uTruss !== lampLevel) throw new Error('truss follows a different dusk level');
+  const heads = daylightHeads(new THREE.Group());
+  if (lampLevel.value !== 0.35) throw new Error('daylight heads reset the street lamp level');
+  street.shine(0);
+  const fitting = { ...point, day: true };
+  heads.set('test', [fitting], masts);
+  street.set('test', [{ ...quay, lamp: 'crook' }, { ...quay, lamp: 'park' }, fitting], masts);
+  const visible = (f) => f.group.visible && f.meshes.get('pendants/near')?.visible ? 1 : 0;
+  const scene = { lamps: street, bridgeHeads: heads };
+  for (const [standing, level] of [[false, 0], [true, 0], [true, 0], [true, 0], [true, 1], [false, 0]]) {
+    street.stand(standing);
+    street.shine(level);
+    TileObjects.prototype.eye.call(scene, cam, 900, 950);
+    if (visible(heads) + visible(street) !== 1) throw new Error('lost or doubled a bridge head at dusk');
+  }
+  const east = tile(6, 12), west = tile(0, 6);
+  field.update(cam, 950);
+  const day = field.drawn.near;
+  field.set('wire', [{ ...quay, lamp: 'span', wire: [0, 6, 12, 6, 0.5] }]);
+  field.update(cam, 950);
+  if (field.drawn.near !== 1 || field.drawn.wires) throw new Error('street wire exposed with only bridge heads drawn');
+  field.set('wire', null);
+  field.shine(1); field.update(cam, 950);
+  const night = field.drawn.near, glow = field.drawn.glow;
+  field.set(6, null); field.set(0, null); field.update(cam, 950);
+  return { east, west, day, night, glow, gone: field.drawn.near, repeat: tile(6, 12),
+    lights: ['near', 'far'].map((level) => lampPart('pendants', level).userData.lights.length) };
+}
+
 export const dims = () => DIM;
 export function measure() {
   return Object.fromEntries([...PARTS, ...FIGURES].map((k) => [k, Object.fromEntries(['near', 'far'].map((lv) => {
@@ -207,7 +325,8 @@ export function fieldCheck(types) {
 // what a tile's lamps are and cost, from its own file: all near, all far, and by an eye that goes round the tile's lamps
 export async function tileCost(name) {
   const f = readObjects(await (await fetch(`/data/tiles/${name}.objects.bin`)).arrayBuffer()), feats = new Features(f.layer('features').header);
-  const rec = lampsOf(feats), t = { near: 0, far: 0 }, parts = {};
+  const records = lampsOf(feats);
+  const rec = paintRecords(records, true), t = { near: 0, far: 0 }, parts = {};
   const drawn = rec.filter((r) => partOf(r) && r.gz !== undefined);
   for (const r of drawn) { const p = partOf(r); parts[p] = (parts[p] || 0) + 1; for (const lv of ['near', 'far']) t[lv] += lampPart(p, lv).index.count / 3; }
   const field = new LampField(new THREE.Group()), views = [], t0 = performance.now();

@@ -426,20 +426,12 @@ def stitched(was, T, layers, foot):
     return out
 
 
-def low_corners(P, eaves):
-    """The corners of a model's walls under `eaves` (push()): where its walls stand at the street, without the floor
-    left under a cornice."""
-    T = P.reshape(-1, 3, 3)
-    n, size = normals(T)
-    q = T[(np.abs(n[:, 2]) < UPRIGHT * np.maximum(size, 1e-9)) & (T[:, :, 2].min(axis=1) < eaves - GRID)].reshape(-1, 3)
-    return q[q[:, 2] < eaves - GRID]
-
-
 # ---------------------------------------------------------------- the rule
 class Walls:
     """`push(P)`: a building's corners (n, 3), three a triangle, with its walls on the survey's outline: (its corners,
     the lowest height a wall of it is set back to, or None where it is as it was). `buildings`: [(polygon, whether it is
-    over the ground)] of the survey; `streets`: [(class, polygon)] of the ground's level. `counts` says what became of the models, `log` holds each one changed."""
+    over the ground)] of the survey; `streets`: [(class, polygon)] of the ground's level. `taken`: what the last model lost of its
+    plan at the street, or None. `counts` says what became of the models, `log` holds each one changed."""
 
     def __init__(self, buildings, streets):
         self.solid = _valid([g for g, _ in buildings])
@@ -638,6 +630,7 @@ class Walls:
         return out
 
     def push(self, P):
+        self.taken = None
         plan = plan_of(P)
         if plan.is_empty:
             return P, None
@@ -654,6 +647,7 @@ class Walls:
         T = P.reshape(-1, 3, 3)
         out = self.close(T, plan, layers)
         self.counts["set back"] += 1
+        self.taken = layers[0][0]
         self.log.append({"x": round(float(P[:, 0].mean()), 1), "y": round(float(P[:, 1].mean()), 1), "area": layers[0][0].area,
                          "faces": len(out) - len(T)})
         return out.reshape(-1, 3), layers[0][2]

@@ -92,7 +92,7 @@ KINDS = [
     ("drawing", ("src/models.js", "src/buildings.js", "src/wallRuns.js", "tools/test_wall_windows.py", "src/furniture.js", "src/lamps.js", "src/figures.js", "src/rigged.js",
                  "src/vehicles.js", "src/t3simple.js", "src/t3photo.js", "src/cabframe.js", "src/mirror.js", "src/weather.js",
                  "src/landmarks.js", "src/farTrams.js", "src/nearTrams.js", "src/settle.js", "src/standardLight.js", "tools/test_standard_light.py", "src/ledPanels.js", "src/indicators.js", "src/boxes.js", "src/nearbatch.js",
-                 "src/benches.js", "src/shelters.js", "src/solids.js", "src/supportModels.js", "src/signalModels.js", "src/lampModels.js", "src/stopModels.js", "src/shine.js",
+                 "src/benches.js", "src/shelters.js", "src/solids.js", "src/bridgeModels.js", "src/lampMaterials.js", "src/supportModels.js", "src/signalModels.js", "src/lampModels.js", "src/stopModels.js", "src/shine.js",
                  "src/xmasModels.js", "src/nightLight.js", "src/daylight.js", "src/sun.js", "src/litMaterials.js",
                  "tools/test_city_light.py",  # (the light by the clock, #1557)
                  "src/season.js", "src/christmasTram.js", "tools/test_christmas_tram.py", "tools/test_dressed_trams.py",  # (the season's trams, #1547)
