@@ -4786,6 +4786,13 @@ D 1/2, the exam sets and the training manual (docs/research/prazsketramvaje/READ
   given order decide. Where OSM's node is itself the bend, both segments touch it and 1 mm says which one counts:
   a signalled crossing on a bend of its street lost the walkers' heads on its carriageway (node 244214244), and half a
   weir's bend had its water on the wrong side. Read the direction a little before and after the node, not at it.
+  Every point beyond a wall's corner is as near to both of the wall's edges: C's `hypot` chose the edge a sidewalk's
+  level was read along, and 34,960 street cells differed between the two machines, by up to 0.74 m.
+- **A triangulation's triangles come in the machine's order** (#1618). Sorted by their lowest corner only, those that
+  share it stayed as they came: 470 of the 682 ground tiles that differed held the same vertices and the same
+  triangles. `ground_mesh.encode` sorts by all three corners.
+- **1 mm in `Frame.xy` makes another node rare, not impossible** (#1618): of 1.2 million footway coordinates about 0.7 lie
+  so near half a millimetre that the last bit of PROJ rounds them the other way on another machine.
 - A built file holds no time of its own build: `counts.seconds` made `city.carriageway.json` and `city.lanes.json` other
   files in every build, on one machine too (#1618). Times go to the log.
 - Python `-I` and `-E` ignore `PYTHONIOENCODING`: scripts call `sys.stdout.reconfigure(encoding="utf-8")`, and

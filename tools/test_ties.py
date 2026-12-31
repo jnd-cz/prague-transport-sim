@@ -84,6 +84,10 @@ class Sent(unittest.TestCase):
 
 
 class Ties(unittest.TestCase):
+    def test_a_length_of_two_numbers_is_the_length_of_two_arrays(self):
+        x, y = np.random.default_rng(1).uniform(-500, 500, (2, 2000))
+        self.assertEqual([ties.length(a, b) for a, b in zip(x.tolist(), y.tolist())], ties.hypot(x, y).tolist())
+
     def test_a_tie_goes_the_same_way_whatever_else_the_tree_holds(self):
         old, new = set(), set()
         for n in (0, 9, 30, 90):  # (9: query_nearest(all_matches=False) takes the other edge, shapely 2.2 / GEOS 3.14)

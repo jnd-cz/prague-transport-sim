@@ -90,6 +90,7 @@ from gtfs_runs import pair_continuations  # noqa: E402
 from route import path_ext  # noqa: E402
 import placement  # noqa: E402
 import sources  # noqa: E402
+import ties  # noqa: E402
 from stop_signs_review import pole, sign_state  # noqa: E402  (a stop sign fact's state, #670; its pole, #685)
 try:
     import osm_local
@@ -212,11 +213,11 @@ class Proj(Frame):
 
 
 def dist(a, b):
-    return math.hypot(a[0] - b[0], a[1] - b[1])
+    return ties.length(a[0] - b[0], a[1] - b[1])
 
 
 def norm(v):
-    l = math.hypot(v[0], v[1]) or 1.0
+    l = ties.length(v[0], v[1]) or 1.0
     return (v[0] / l, v[1] / l)
 
 
@@ -920,7 +921,7 @@ def main():
         n = 0
         for a, b, c in zip(points, points[1:], points[2:]):
             u, v = (b[0] - a[0], b[1] - a[1]), (c[0] - b[0], c[1] - b[1])
-            lu, lv = math.hypot(*u), math.hypot(*v)
+            lu, lv = ties.length(*u), ties.length(*v)
             n += lu > 0.3 and lv > 0.3 and (u[0] * v[0] + u[1] * v[1]) / (lu * lv) < 0.5
         return n
     print(f"sharp turns (over 60 degrees): path {sharp(pts)}, pathBack {sharp(back_pts)}")

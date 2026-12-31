@@ -33,6 +33,7 @@ from shapely.geometry import LineString, Point
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from atomic import replacing  # noqa: E402
 from step_inputs import there  # noqa: E402
+import ties  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 STOP_AHEAD = 6.0     # m: without a sign in the data the front stops this far past the GTFS point (src/game.js STOP_AHEAD)
@@ -48,7 +49,7 @@ class Route:
 
     def __init__(self, pts):
         p = np.asarray([q[:2] for q in pts], dtype=float)
-        cum = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
+        cum = np.concatenate([[0.0], np.cumsum(ties.hypot(*np.diff(p, axis=0).T))])
         L = float(cum[-1])
         self.p = p
         self.s = cum
@@ -65,7 +66,7 @@ class Route:
         a, b = self.p[i], self.p[i + 1]
         seg = (self.s[i + 1] - self.s[i]) or 1e-9
         t = max(0.0, min(1.0, (s - self.s[i]) / seg))
-        dl = math.hypot(b[0] - a[0], b[1] - a[1]) or 1e-9
+        dl = ties.length(b[0] - a[0], b[1] - a[1]) or 1e-9
         return a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, (b[0] - a[0]) / dl, (b[1] - a[1]) / dl
 
     def nearest(self, x, y):
@@ -88,7 +89,7 @@ class Route:
 
     def _refine(self, x, y, i):
         q = self.samples[i]
-        d = math.hypot(q[0] - x, q[1] - y)
+        d = ties.length(q[0] - x, q[1] - y)
         if abs(math.floor(q[0] / 40) - math.floor(x / 40)) > 1 or abs(math.floor(q[1] / 40) - math.floor(y / 40)) > 1:
             return None, math.inf
         s = float(self.sample_s[i])
@@ -101,7 +102,7 @@ class Route:
             if l2 < 1e-9:
                 continue
             t = max(0.0, min(1.0, ((x - q[0]) * ex + (y - q[1]) * ey) / l2))
-            dd = math.hypot(q[0] + ex * t - x, q[1] + ey * t - y)
+            dd = ties.length(q[0] + ex * t - x, q[1] + ey * t - y)
             if dd < d:
                 d, s = dd, float(self.sample_s[i] + (self.sample_s[i + o] - self.sample_s[i]) * t)
         return s, d
@@ -116,7 +117,7 @@ def stop_points(stops, length):
 def _densify(line, step):
     out = [tuple(line[0][:2])]
     for a, b in zip(line, line[1:]):
-        n = math.ceil(math.hypot(b[0] - a[0], b[1] - a[1]) / step)
+        n = math.ceil(ties.length(b[0] - a[0], b[1] - a[1]) / step)
         out += [(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n) for k in range(1, n + 1)]
     return out
 
@@ -145,7 +146,7 @@ def widened(roads, tracks):
             for i, (x, y) in enumerate(pts):
                 a, c = pts[max(0, i - 1)], pts[min(len(pts) - 1, i + 1)]
                 hx, hy = c[0] - a[0], c[1] - a[1]
-                hl = math.hypot(hx, hy) or 1
+                hl = ties.length(hx, hy) or 1
                 off += [(x - hy / hl * 1.6, y + hx / hl * 1.6), (x + hy / hl * 1.6, y - hx / hl * 1.6)]
             d2 = dist(off)
             both = (d2[0::2] < 0.8) & (d2[1::2] < 0.8)
@@ -167,7 +168,7 @@ def route_conflicts(R, roads, crossings, osm_tram, stops, targets):
         P = r['p']
         for i in range(1, len(P)):
             a, b = P[i - 1], P[i]
-            L = math.hypot(b[0] - a[0], b[1] - a[1]) or 1e-9
+            L = ties.length(b[0] - a[0], b[1] - a[1]) or 1e-9
             _, md = R.nearest((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
             if md > L / 2 + 3:
                 continue
@@ -178,7 +179,7 @@ def route_conflicts(R, roads, crossings, osm_tram, stops, targets):
                 t += 1.0
                 if d > 1.2:
                     continue
-                if ends and min(math.hypot(e[0] - x, e[1] - y) for e in ends) > 25:
+                if ends and min(ties.length(e[0] - x, e[1] - y) for e in ends) > 25:
                     break
                 _, _, hx, hy = R.at(s)
                 cos = abs(((b[0] - a[0]) * hx + (b[1] - a[1]) * hy) / L)
@@ -317,7 +318,7 @@ class Ways:
             k = j + d
             if 0 <= k < len(p):
                 a, b = p[j], p[k]
-                L = math.hypot(b[0] - a[0], b[1] - a[1])
+                L = ties.length(b[0] - a[0], b[1] - a[1])
                 if run + L >= length:
                     u = (length - run) / (L or 1)
                     out.append((a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, length, False, t))
@@ -329,7 +330,7 @@ class Ways:
             if len(p) < 2:
                 break
             hx, hy = p[j][0] - p[j - d][0], p[j][1] - p[j - d][1]
-            hl = math.hypot(hx, hy) or 1
+            hl = ties.length(hx, hy) or 1
             best = None
             for i2, j2 in self.at.get(_key(p[j]), ()):
                 q = self.ways[i2][1]
@@ -338,7 +339,7 @@ class Ways:
                 for d2 in (1, -1):
                     if 0 <= j2 + d2 < len(q):
                         vx, vy = q[j2 + d2][0] - q[j2][0], q[j2 + d2][1] - q[j2][1]
-                        c = (vx * hx + vy * hy) / (hl * (math.hypot(vx, vy) or 1))
+                        c = (vx * hx + vy * hy) / (hl * (ties.length(vx, vy) or 1))
                         if c > GUARD_STRAIGHT and (best is None or c > best[0]):
                             best = (c, i2, j2, d2)
             if best is None:
@@ -363,7 +364,7 @@ def on_tram(x, y, tags, ways):
         if dr not in ('forward', 'backward'):
             return (0.0, 0.0)
         a, b = p[max(0, j - 1)], p[min(len(p) - 1, j + 1)]
-        L = math.hypot(b[0] - a[0], b[1] - a[1]) or 1
+        L = ties.length(b[0] - a[0], b[1] - a[1]) or 1
         k = 1 if dr == 'forward' else -1
         return ((b[0] - a[0]) / L * k, (b[1] - a[1]) / L * k)
     return None
@@ -721,7 +722,7 @@ def offset(R, s, lateral):
     x, y, _, _ = R.at(s)
     ax, ay, _, _ = R.at(s - 3)
     bx, by, _, _ = R.at(s + 3)
-    l = math.hypot(bx - ax, by - ay) or 1
+    l = ties.length(bx - ax, by - ay) or 1
     return x - (by - ay) / l * lateral, y + (bx - ax) / l * lateral
 
 
