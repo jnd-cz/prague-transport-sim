@@ -150,6 +150,23 @@ class Heads(unittest.TestCase):
         self.assertEqual(walk[0]["moves"], {"crossing": "r2", "crossings": ["r2"], "roads": [10]})
         self.assertTrue(all("_joins" not in h for h in walk))    # (one controller's crossing)
 
+    def test_a_crossing_on_a_bend_of_its_street_has_its_ends_whichever_way_a_millimetre_falls(self):
+        # (#1618: crossing 244214244's node is a point of the street's line, 66,458 mm along it in one build and 66,459 in
+        # another; read past the bend the street runs with the footway, and the walkers' heads were gone)
+        street = [{"a": 0, "b": 1, "length": 40.0, "pts": [(0.0, 0.0), (20.0, 0.0), (36.0, 12.0)]}]
+        R = sh.Graph.__new__(sh.Graph)
+        R.edges = street
+        F = sh.Graph.__new__(sh.Graph)
+        F.xy = [(20.0, 0.0), (23.0, 4.0), (17.0, -4.0)]
+        F.edges = [{"a": 0, "b": 1, "length": 5.0, "on": 0, "pts": [F.xy[0], F.xy[1]]},
+                   {"a": 0, "b": 2, "length": 5.0, "on": 0, "pts": [F.xy[0], F.xy[2]]}]
+        F.at = [[0, 1], [0], [1]]
+        for mm in (19999, 20000, 20001):
+            ends, mirrored = sh.crossing_ends(F, R, {"kind": "road", "road": [0, mm], "foot": 0})
+            self.assertEqual((sorted(ends), mirrored), ([(17.0, -4.0), (23.0, 4.0)], False), mm)
+        # (a metre past the bend the footway runs along the street: no crossing's end)
+        self.assertEqual(sh.crossing_ends(F, R, {"kind": "road", "road": [0, 21000], "foot": 0}), ([], False))
+
     def test_a_segments_controllers_are_its_crossings_each_once_a_trams_first(self):
         sig = sh.signalled_junctions(self.roads["approaches"])
         by = {sh.crossing_key(c): c for c in self.roads["crossings"]}
