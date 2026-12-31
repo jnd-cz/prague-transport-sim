@@ -194,6 +194,26 @@ class Records(unittest.TestCase):
         points = [(i, 0, "pole", k, "") for i, k in enumerate(("a", "a2", "b", "c", "d", "e", "f"))]
         self.assertEqual([p[3] for p in L.left(points, [{"id": "a", "also": ["a2"]}, {"id": "b", "also": []}], rows)], ["b", "c", "d", "e", "f"])
 
+    def test_the_third_readers_word_settles_a_lamp_gone_for_one(self):
+        states = {1: "gone", 2: "stands", 3: "?", 4: "no tiles", 5: "gone"}
+        with tempfile.TemporaryDirectory() as out:
+            os.makedirs(os.path.join(out, "read"))
+            for who, word in (("R", "none"), ("T", "there")):
+                with open(os.path.join(out, "read", f"{who}-0001.json"), "w", encoding="utf-8") as f:
+                    json.dump({"reader": who, "batch": "0001", "lamps": [record(n, stands=word, others=[["apr", 3.0, 0.0]] if who == "T" and n == 5 else [], shadow={}, note=who)
+                                                                          for n in states]}, f)
+            foot = L.place(L.panel([250.0, 0.0], 0.0), 3.0, 0.4)
+            with open(os.path.join(out, "final.json"), "w", encoding="utf-8") as f:
+                json.dump([{"n": n, "state": s, "why": "seen", **({"aside": foot, "aside_list": L.UNLISTED} if n in (1, 5) else {})} for n, s in states.items()], f)
+            plan = {"lamps": [{"n": n, "id": f"dtmp:{n}", "at": [50.0 * n, 0.0], "tier": 1, "track": 5.0, "kind": "lamp", "also": []} for n in states]}
+            with mock.patch.object(L, "archive", lambda: [(9000.0, 0.0, "pole", "dtmp:9")]):
+                rows = L.by_lamp(plan, {n: {"apr": {"way": 0.0, "shaded": 0.0}} for n in states}, out, log=lambda *a: None, ground=object())["lamps"]
+        self.assertEqual([r["stands"] for r in rows], ["none", "there", "?", "?", "none"])
+        self.assertEqual([L.agreed_gone(r) for r in rows], [True, False, False, False, True])
+        self.assertEqual([r["readers"] for r in rows], [["none", "there"]] * 5)      # (what was read stays)
+        self.assertEqual([(rows[k]["beside"]["readers"]) for k in (0, 4)], [1, 2])      # (another reader saw the one beside the fifth too)
+        self.assertNotIn("beside", rows[1])
+
     def test_a_lamp_near_one_off_its_point_is_marked(self):
         rows = [{"id": "a", "at": [0, 0], "stands": "there"}, {"id": "b", "at": [4, 0], "stands": ["off", 1, 1], "foot": [1.5, 0]}, {"id": "c", "at": [1, 1], "stands": "none"},
                 {"id": "d", "at": [20, 0], "stands": "there"}, {"id": "e", "at": [21, 0], "stands": "there"}]

@@ -89,6 +89,21 @@ class Pairs(unittest.TestCase):
         self.assertEqual([r["at"] for r in single], [[0, 8]])
         self.assertEqual(score["refused"], 1)
 
+    def test_the_last_readers_word_on_a_find_marked_low(self):
+        at = lambda x, y, **k: {**LAMP, "at": [x, y], "tip": None, "on": None, "hang": "?", **k}  # noqa: E731
+        plan = {"windows": [window(1, (0, 0)), window(2, (1, 0))]}
+        one = {1: {"lamps": [at(0, 0), at(8, 0), at(0, 8), at(-8, 0), at(0, -8)]}, 2: {"lamps": [at(7, 0.2)]}}      # (window 2 has the second again)
+        final = [{"find": [8.0, 0.0], "state": "lamp", "on": "wire", "foot": [8.3, 0.0]}, {"find": [0.0, 8.0], "state": "refused"}, {"find": [-8.0, 0.0], "state": "open"},
+                 {"find": [0.0, -8.0], "state": "lamp", "on": "bollard", "foot": [0.0, -8.0]}]
+        both, single, _ = S.paired(plan, one, one, {1: LEGEND, 2: LEGEND}, [(99, 99)], final=final)
+        self.assertEqual([(r["at"], r["hang"], r.get("final")) for r in both], [([0.0, 0.0], "?", None), ([8.3, 0.0], "span", "lamp")])
+        self.assertEqual(sorted((r["at"], r["final"]) for r in single), [([-8.0, 0.0], "open"), ([0.0, -8.0], "lamp"), ([0.0, 8.0], "refused")])
+
+    def test_a_lamp_two_readers_saw_beside_a_gone_one(self):
+        row = lambda n, x, readers, **k: {"id": f"dtmp:{n}", "track": 5.0, "beside": {"at": [x, 0.0], "readers": readers, **k}}  # noqa: E731
+        got = S.besides([row(1, 0.0, 2, form="arm", family="street"), row(2, 50.0, 1), row(3, 97.0, 2), {"id": "dtmp:4", "track": 5.0}, row(5, 200.0, 2, form="span", family="?")], [(99, 0)])
+        self.assertEqual([(f["source"], f["form"], f["hang"], f["set"]) for f in got], [("dtmp:1", "arm", "?", "beside"), ("dtmp:5", "?", "span", "beside")])
+
     def test_a_mast_of_the_overhead_line_needs_the_third_reading(self):
         at = lambda x, y: {**LAMP, "at": [x, y], "tip": None, "on": None}  # noqa: E731
         plan, both = {"windows": [window(1, (0, 0))]}, {1: {"lamps": [at(0, 0), at(9, 0)]}}
