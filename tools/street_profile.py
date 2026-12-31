@@ -1139,7 +1139,7 @@ def junctions(cs, F, ipr, road, box, cell=1.0):
     free = (on & np.isnan(zs)).reshape(X.shape)
     known = zs.reshape(X.shape)
     data = np.asarray(ipr.sample(x + F.E0, y + F.N0), float).reshape(X.shape)
-    lam = (JUNCTION_WAVE / (2 * math.pi)) ** 4 / cell ** 4
+    lam = ties.fourth(JUNCTION_WAVE / (2 * math.pi)) / ties.fourth(cell)
     kerb = np.zeros(len(x), bool)
     for c in cs:
         if "raised" in c and c["raised"].any():
@@ -2163,7 +2163,7 @@ def sidewalks(ctx, road_z, box, cell=SW_CELL):
             _, nd, _, _ = wall_heights(se[narrow], X, Y, on, 2 * SW_KERB_SMEAR)
             data = np.where(on & (nd <= 2 * SW_KERB_SMEAR), np.nan, data)
     free = on & np.isnan(known)
-    lam = (SW_WAVE / (2 * math.pi)) ** 4 / cell ** 4
+    lam = ties.fourth(SW_WAVE / (2 * math.pi)) / ties.fourth(cell)
     grid = fill_2d(known, free, data, lam)
     return xs[0], ys[0], cell, np.where(on, grid, np.nan)
 

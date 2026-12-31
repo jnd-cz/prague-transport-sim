@@ -61,6 +61,13 @@ def length(x, y):
     return math.sqrt(x * x + y * y)
 
 
+def fourth(x):
+    """x to the fourth as products: a number's `**` is C's pow, whose last bit is each system's. As the weight of a
+    smoothness it goes round a solver's iterations, and one street square came out up to 0.2 mm elsewhere (#1618)."""
+    x = x * x
+    return x * x
+
+
 def whole(v):
     """v as a whole number, a value midway between two going one way on every machine: 0.285 m is 28.499999999999996 or
     28.500000000000004 cm by the last bit of what it was computed from, so the bit goes first (6 decimals), then the half

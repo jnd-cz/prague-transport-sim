@@ -84,6 +84,11 @@ class Sent(unittest.TestCase):
 
 
 class Ties(unittest.TestCase):
+    def test_a_fourth_power_is_two_products(self):
+        for x in np.random.default_rng(2).uniform(0.1, 60, 500).tolist():
+            self.assertEqual(ties.fourth(x), (x * x) * (x * x))
+            self.assertAlmostEqual(ties.fourth(x) / x ** 4, 1, places=14)
+
     def test_a_length_of_two_numbers_is_the_length_of_two_arrays(self):
         x, y = np.random.default_rng(1).uniform(-500, 500, (2, 2000))
         self.assertEqual([ties.length(a, b) for a, b in zip(x.tolist(), y.tolist())], ties.hypot(x, y).tolist())

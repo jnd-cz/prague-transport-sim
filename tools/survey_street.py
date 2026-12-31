@@ -270,7 +270,7 @@ def crown(act, data, weight, ref=None, wave=None, hold=None):
     deg = np.bincount(a, minlength=n) + np.bincount(b, minlength=n)
     Lap = sparse.csr_matrix((np.concatenate([-deg.astype(float), np.ones(2 * len(P))]),
                              (np.concatenate([np.arange(n), a, b]), np.concatenate([np.arange(n), b, a]))), shape=(n, n))
-    lam = (wave / (2 * math.pi)) ** 4
+    lam = ties.fourth(wave / (2 * math.pi))
     w = np.where(np.isfinite(data[act]), weight[act], 0.0)
     d = np.where(w > 0, data[act], 0.0)
     A = (sparse.diags(w + hold) + lam * (Lap @ Lap)).tocsc()
