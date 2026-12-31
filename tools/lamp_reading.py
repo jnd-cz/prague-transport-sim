@@ -755,6 +755,19 @@ def paired(rows):
     return n
 
 
+def agreed_gone(row):
+    """Whether a lamp is gone for every reader it had, two at least: what a removal list may take."""
+    return row["stands"] == "none" and len(row["readers"]) > 1 and set(row["readers"]) == {"none"}
+
+
+def left(points, lamps, rows):
+    """The archive's `points` without those of the lamps that are gone for every reader: a new lamp beside one of these is no lamp of the archive.
+    `lamps`: once()'s, or a plan's, which name the points a lamp has beside its own."""
+    gone = {r["id"] for r in rows if agreed_gone(r)}
+    out = {i for p in lamps if p["id"] in gone for i in (p["id"], *p.get("also", ()))}
+    return [p for p in points if p[3] not in out]
+
+
 def by_lamp(plan, legends, out=OUT, log=print, ground=None):
     """{"lamps": [row], "extra": [[x, y, readers]]}: every lamp's readings together, and lamps seen that the archive has not."""
     names = sorted({os.path.basename(p).split("-")[0] for p in glob.glob(os.path.join(out, "read", "*-*.json"))}, key=lambda k: (k != ONCE_MORE, k))
@@ -777,9 +790,7 @@ def by_lamp(plan, legends, out=OUT, log=print, ground=None):
         rs = [(k, r[p["n"]]) for k, r in readers.items() if p["n"] in r]
         for k, r in rs:
             for f, x, y in r.get("others", ()):
-                q = place(panel(p["at"], legends[p["n"]][f]["way"]), x, y)
-                if known.query(q)[0] > 2.5:
-                    more.append((*q, k, p["n"]))
+                more.append((*place(panel(p["at"], legends[p["n"]][f]["way"]), x, y), k, p["n"]))
         if p["kind"] == "control" or not rs:
             n["controls" if p["kind"] == "control" else "not read"] += 1
             continue
@@ -830,9 +841,10 @@ def by_lamp(plan, legends, out=OUT, log=print, ground=None):
                 row["wired"] = True
         rows.append(row)
     n["pairs within 2 m"] = paired(rows)
-    extra = []
+    extra, stay = [], left(points, plan["lamps"], rows)
+    known = cKDTree(np.array([p[:2] for p in stay])) if stay else None
     for x, y, k, m in more:
-        if not any(math.dist((x, y), q[:2]) <= 2.0 for q in extra):
+        if (known is None or known.query((x, y))[0] > 2.5) and not any(math.dist((x, y), q[:2]) <= 2.0 for q in extra):
             extra.append([round(x, 2), round(y, 2), k, m])
     log(f"{len(rows)} lamps read ({dict(n)}), {len(extra)} seen that the archive has not")
     return {"lamps": rows, "extra": extra}

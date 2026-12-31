@@ -3,7 +3,7 @@
 The lamps of the city's archive within 150 m of a tram track, read place by place from IPR Praha's orthophotos. Tool: `tools/lamp_reading.py`. What each reader is
 told: [lamp-reading.md](lamp-reading.md). The method and the words are those of [support-reading-2026-12.md](support-reading-2026-12.md) (#1511).
 **State on 25 December 2026: tier 1, the 10,372 lamps within 20 m of a track, is read and checked: fit for a build under the rules below. Of tier 2 the first quarter is read, tier 3 is not.**
-**29 December: tier 2 is read whole up to 80 m from the track, 9,552 lamps, not yet checked blind; from 80 to 150 m all 7,605 too (31 December), as little checked. Tier 1's 261 lamps called gone in deep shade are read again: 39 stay gone (below).**
+**31 December: tier 2 is read whole, 17,157 lamps from 20 to 150 m from the track, and a sample of it checked blind (below). Tier 1's 261 lamps called gone in deep shade are read again: 39 stay gone (below).**
 
 **30 December: 282 lamps read as gone stand where another level lies over or under the street, which the photo cannot show. They count as `?` now (below, "Another level"). Gone are 1,850, and 383 more stand on another point.**
 
@@ -190,7 +190,7 @@ A second reader had the gone lamps again (batches 5047 to 5049 and 5054 to 5079)
 | 80 to 150 m | 553 | 432 | 65 | 56 |
 | **all** | **2,258** | **1,852** | 190 | 216 |
 
-**A removal list should take the 1,852 gone for both.** The row's `readers` has both words; `stands` keeps the first's. Where the second sees a lamp it is often a mast near the track with its tip lost in a tree, a lamp seen in April and not in August, a garden light under 1 m, a sign post or a lamp hung on a wire;
+**A removal list should take the 1,852 gone for both, less four the blind check found doubtful (below).** The row's `readers` has both words; `stands` keeps the first's. Where the second sees a lamp it is often a mast near the track with its tip lost in a tree, a lamp seen in April and not in August, a garden light under 1 m, a sign post or a lamp hung on a wire;
 who is right is not settled. The last 146 of tier 1 lacked 148 tiles of the closer sheets, fetched on the maintainer's word of 31 December. Both readers are one model on one picture: agreement, not proof.
 
 ## Another level: not readable from above
@@ -305,10 +305,10 @@ The bar was 85 % in light. Two readers alone missed it, so the third reading was
 | 50 to 65: the same | 720 | 480 | 90 | **33 of 41 (80 %)** | 23 of 33 | about 18 of 20 plain |
 | 66 to 81: lit paths | 720 | 562 | 157 | **27 of 35 (77 %)** | 27 of 34 | about 24 of 30 plain |
 | 93 to 106: OSM's lamps the archive lacks | 600 | 698 | 126 | **18 of 25 (72 %)** | 23 of 34 | about 28 of 30 plain |
-| **all, each lamp once** | 4,746 | **3,225** | 651 | 306 of 376 (81 %) | 168 of 231 (73 %) | |
+| **all, each lamp once** | 4,746 | **3,226** | 665 | 306 of 376 (81 %) | 168 of 231 (73 %) | |
 
 **The maintainer had it go on although the third wave was under the bar** (31 December), and it was read to its end that morning. The rows count each wave by itself; 268 finds of two waves are one lamp, seen from windows of two sets. Three of the last four waves are under the 85 % too: **the search finds about four of
-five lamps in light and three of four in shade, so the 3,225 are not all that is missing.**
+five lamps in light and three of four in shade, so the 3,226 are not all that is missing.**
 
 **What was missed in light**, 70 lamps: 40 nobody marked, most of them under a crown or among a junction's signals; 15 were marked and the third reader could not tell; 10 he denied; 4 have their foot read 2.5 to 4 m off; 1 other. At the overhead line's poles 39 of 57 are found, elsewhere 267 of 319 (84 %).
 In the rebuilt streets 5 of the 11 were marked and left open. "In light" is said of the whole window, so a lamp under a tree in the sun is among them. What is missed leaves a gap; it makes no wrong lamp.
@@ -319,9 +319,26 @@ would be found (85 %), but 8 of the 27 are doubtful to my eye (bare masts, a rou
 **The overhead line's poles.** False finds were mostly a tram's mast without a lamp. A find within 2 m of one of the 9,666 poles in the built features, or one a reader calls a mast without telling its form, counts only where the third reader makes out the luminaire.
 Paths and rebuilt streets are the weakest sets: along paths about 6 of 30 finds may be a bare mast, a bin or a post; new masts at the building sites are on no list, and about 10 of 40 finds there I could not confirm.
 
-**By kind**, of 3,225: 2,761 on columns, 244 on wires, 44 on masts, 17 on walls, 159 not told; height known for 1,987. 305 stand within 20 m of a track, 366 to 80 m, 541 to 150 m, 2,013 farther out.
+**By kind**, of the 3,225 before the last one: 2,761 on columns, 244 on wires, 44 on masts, 17 on walls, 159 not told; height known for 1,987. 305 stand within 20 m of a track, 366 to 80 m, 541 to 150 m, 2,013 farther out.
 
 **The archive has no class for a lamp on a wire.** None of its point codes lies at the first 90 found: the old streets' hanging lamps are missing as a kind, not one by one. Their place is the blob's on the photo, so it leans: 1 to 3 m off is likely.
+
+## The blind check of tier 2 and of the search (31 December 2026)
+
+A session that did none of the reading drew 254 places of its own on 31 December and had them read blind on new pictures ([#1656](https://github.com/jnd-cz/prague-transport-sim/pull/1656)):
+
+| class | lamps | right, of those told | its verdict |
+|---|---:|---:|---|
+| gone for both readers | 1,852 | 71 of 76 (93 %) | fit with a caveat: some 50 to 120 probably still have a lamp |
+| gone for one reader only | 406 | 15 of 19 | not fit to remove |
+| standing | 21,489 | 40 of 41 | fit with a caveat: a small sample |
+| finds, `high` or `medium` | 2,662 | 58 of 59 (98 %) | fit |
+| finds, `low` | 563 | 4 of 7 | not fit |
+
+Five of its places are corrected in `checked.json`, which goes before every reader: 3204, 17278, 18378 and 23370 are undecided now (a lamp stands there or within 2.2 m, or nobody can tell), 28041 is a sign. **So 1,848 lamps are left for a removal list.**
+
+It also found a gap: a find within 4 m of a lamp of the archive counted as that lamp even where the lamp is gone, so a new one beside it was on neither list. Now the lamps gone for every reader are left out of that comparison (`lamp_reading.left()`). It gives one lamp more, beside 24099, and 14 open places without a third reading.
+**1,458 of the 1,852 lie in no window of the search**, so nobody looked for a new lamp beside them but the readers of their own panels.
 
 ## The blind check, and the rules it gave
 

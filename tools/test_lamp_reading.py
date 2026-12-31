@@ -187,6 +187,13 @@ class Records(unittest.TestCase):
         self.assertTrue(rows[1]["note"].startswith("not readable from above, under a bridge") and rows[1]["note"].endswith("bare road"))
         self.assertFalse({"is", "foot", "form"} & set(rows[4]))
 
+    def test_a_new_lamp_beside_a_gone_one_is_not_the_archives(self):
+        row = lambda i, stands, *said: {"id": i, "stands": stands, "readers": list(said)}  # noqa: E731
+        rows = [row("a", "none", "none", "none"), row("b", "none", "none"), row("c", "none", "none", "there"), row("d", "?", "none", "none"), row("e", "there", "there", "there")]
+        self.assertEqual([L.agreed_gone(r) for r in rows], [True, False, False, False, False])      # (d: the blind check or another level has it undecided)
+        points = [(i, 0, "pole", k, "") for i, k in enumerate(("a", "a2", "b", "c", "d", "e", "f"))]
+        self.assertEqual([p[3] for p in L.left(points, [{"id": "a", "also": ["a2"]}, {"id": "b", "also": []}], rows)], ["b", "c", "d", "e", "f"])
+
     def test_a_lamp_near_one_off_its_point_is_marked(self):
         rows = [{"id": "a", "at": [0, 0], "stands": "there"}, {"id": "b", "at": [4, 0], "stands": ["off", 1, 1], "foot": [1.5, 0]}, {"id": "c", "at": [1, 1], "stands": "none"},
                 {"id": "d", "at": [20, 0], "stands": "there"}, {"id": "e", "at": [21, 0], "stands": "there"}]

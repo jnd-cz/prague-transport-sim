@@ -20,7 +20,7 @@ on both flights beside each other; lamps known to stand are ringed, and the read
 | osm | OSM's own lamps with none of the archive within FAR m |
 
 HIDDEN windows of the pilot's kind are mixed into every batch, so each reader is measured. **A find counts** when two readings put a foot within NEAR m of each
-other and no lamp of the archive stands within CLOSE m: both readers', one of them surer than `low`; or, where one reader alone has it or both doubt, a third reader's on
+other and no lamp of the archive is within CLOSE m, those gone for both of tools/lamp_reading.py's readers left out: both readers', one of them surer than `low`; or, where one reader alone has it or both doubt, a third reader's on
 tools/lamp_reading.py's closer sheets with 2024 beside. A find at a pole of the overhead line, or one a reader calls a mast without telling its form, counts only where that third reader makes out the luminaire. `found.json` has its place in the city frame, what it hangs on, form, family, height, the window and the
 flights it was read from, and every reader's words. What stays open is in `single` and is not built.
 """
@@ -449,7 +449,7 @@ def settled(at, third, pole=False):
 
 
 def paired(plan, one, two, leg, known, third=(), poles=()):
-    """(the lamps that count, those one reading alone has or both doubt, the score on the hidden windows). `known`: every place of the archive."""
+    """(the lamps that count, those one reading alone has or both doubt, the score on the hidden windows). `known`: the archive's places, without the lamps that are gone (lamp_reading.left())."""
     tree, rows, score, hidden = cKDTree(np.asarray(known, float)), ([], []), Counter(), defaultdict(list)
     masts = cKDTree(np.asarray(poles, float)) if len(poles) else None
     for w, at, said, enough in finds(plan, one, two, poles):
@@ -513,7 +513,7 @@ def asked(known, plan, one, two, old=(), poles=()):
     return out
 
 
-def third(plan, ask, out=OUT, log=print):
+def third(plan, known, ask, out=OUT, log=print):
     """Adds the places not asked yet, gets their tiles (with `ask`), draws the sheets and writes the readers' tasks."""
     import shutil
     here, path = os.path.join(out, "third"), os.path.join(out, "third", "plan.json")
@@ -524,7 +524,7 @@ def third(plan, ask, out=OUT, log=print):
             shutil.copy(os.path.join(L.OUT, SR.SUN_FILE[f]), here)
     doc = SR.load(path) if os.path.exists(path) else {"lamps": []}
     order = SR.load(os.path.join(here, "order.json")) if doc["lamps"] else {"batches": {}}
-    new = asked([p[:2] for p in L.archive()], plan, reader("A", out), reader("B", out), doc["lamps"], overhead())
+    new = asked(known, plan, reader("A", out), reader("B", out), doc["lamps"], overhead())
     b, s = len(order["batches"]), sum(map(len, order["batches"].values()))
     for i in range(0, len(new), PLACES):
         ns = [p["n"] for p in new[i:i + PLACES]]
@@ -591,12 +591,16 @@ def main(argv=None):
         return 1
     if a.check:
         return 1 if checked(a.check, plan) else 0
+    if a.third or a.pair:
+        with gzip.open(os.path.join(SR.ROOT, "raw", "lamp-reading", "lamps.json.gz"), "rt", encoding="utf-8") as f:
+            points = L.archive()
+            known = [p[:2] for p in L.left(points, L.once(points), json.load(f)["lamps"])]
     if a.third:
-        return third(plan, a.ask)
+        return third(plan, known, a.ask)
     if a.pair:
         ns = {n for b, v in plan["batches"].items() if only is None or int(b) in only for k in v.values() for n in k}
         some = {**plan, "windows": [w for w in plan["windows"] if w["n"] in ns]}
-        both, single, score = paired(some, *(reader(r) for r in READERS), legends(plan), [p[:2] for p in L.archive()], thirds(), overhead())
+        both, single, score = paired(some, *(reader(r) for r in READERS), legends(plan), known, thirds(), overhead())
         if only is None:
             SR.save(os.path.join(OUT, "found.json"), {"format": 1, "found": both, "single": single})
         for who in (*READERS, "both", "counted"):
