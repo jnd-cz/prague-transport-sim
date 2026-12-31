@@ -68,6 +68,7 @@ check(B.verdict([("april", "seen", one), ("august", "seen", near)])[0] == "board
 check(B.verdict([("april", "seen", one), ("august", "seen", far)])[0] == "one" and B.unsettled([("april", "seen", one), ("august", "seen", far)]), "... at two places they are not settled")
 check(B.verdict([("april", "none", None), ("august", "seen", one)])[0] == "one" and B.verdict([("april", "none", None), ("august", "seen", one), ("august", "seen", near)])[0] == "board",
       "a board of August alone wants a second reader")
+check(B.verdict([("april", "seen", one), ("april", "seen", one), ("august", "seen", far), ("august", "seen", far)])[1][0][0] == "august", "of two boards read as often August's counts")
 check(B.verdict([("april", "?", None), ("august", "none", None)])[0] == "none" and B.verdict([("april", "none", None), ("august", "?", None)])[0] == "?", "none is August's word: one may have been put up since April")
 check(not B.unsettled([("april", "none", None), ("august", "none", None)]) and B.unsettled([("april", "none", None), ("august", "?", None)]), "readings that differ are read again")
 

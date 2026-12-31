@@ -7,6 +7,7 @@
     python -P -E tools/board_reading.py --plan --rest reports/board-reading --out reports/board-reading/rest   # all other platforms
     python -P -E tools/board_reading.py --again --out …    # a second pass over the platforms whose two readings differ
     python -P -E tools/board_reading.py --boards FILE --out … --with …   # every platform's answer over several folders
+    python -P -E tools/board_reading.py --table FILE --propose FILE   # what pidBoards would be with them: never written to data/
     python -P -E tools/board_reading.py --pictures         # those not drawn yet (heavy queue, shared)
     python -P -E tools/board_reading.py --check FILE       # a reader's file held to the rules
     python -P -E tools/board_reading.py --score            # the readings against data/truth.json pidBoards, and against each other
@@ -471,11 +472,14 @@ def spots(c, p, got):
     return out
 
 
-def compare(out=OUT, log=print):
-    """The masts read of the known boards against the placement rule's. August counts where a board was read on it."""
+def compare(out=OUT, table=None, log=print):
+    """The masts read of the known boards against the placement rule's. August counts where a board was read on it. `table`: a file of
+    --boards: every board in it, by its `at`."""
     import tile_platforms
     c = City()
-    at, shelters = spots(c, SR.load(os.path.join(out, "plan.json")), answers(out)), rd("city.placement.json")["shelters"]
+    boards_of = {i: r for i, r in SR.load(table).items() if r["stands"]} if table else None
+    at = {i: {("", "august"): r["at"]} for i, r in boards_of.items()} if table else spots(c, SR.load(os.path.join(out, "plan.json")), answers(out))
+    shelters = rd("city.placement.json")["shelters"]
     names = {s["id"]: f"{s['name']} {s['code']}" for s in c.stops}
 
     def heading(e, t, d):
@@ -483,9 +487,13 @@ def compare(out=OUT, log=print):
         k = d / (math.dist(a, b) or 1.0)
         return (b[0] - a[0]) * k, (b[1] - a[1]) * k
     off = []
-    for i in c.known:
+    for i in boards_of or c.known:
         st = c.placed[i]
-        (e, t), v, back = tile_platforms.board_place(st, c.net, heading, shelters)
+        try:
+            (e, t), v, back = tile_platforms.board_place(st, c.net, heading, shelters)
+        except (ValueError, KeyError) as err:
+            log(f"{names[i]:28s}the rule has no place: {err}")
+            continue
         (x, y), (hx, hy) = c.net.at(e, t), heading(e, t, st["dir"])
         rule = x - hy * v, y + hx * v
         if not at[i]:
@@ -566,8 +574,9 @@ def timetable(day=DAY, path=os.path.join(ROOT, "raw", "PID_GTFS.zip")):
     return calls["0"], {k: [place[i] for i in calls[k] if i in place] for k in "12"}
 
 
-def sources(out=OUT, log=print):
-    """What OSM and the timetable would have said of the trial's platforms, and how many platforms each names."""
+def sources(out=OUT, table=None, log=print):
+    """What OSM and the timetable would have said of the trial's platforms, and how many platforms each names. `table`: a file of --boards,
+    whose `stands` is taken in place of the trial's readings."""
     import shapely
     from geo import Frame
     c, p = City(), SR.load(os.path.join(out, "plan.json"))
@@ -584,6 +593,13 @@ def sources(out=OUT, log=print):
     rules = {"OSM says yes": {i for i, v in said.items() if "yes" in v}, "OSM says no": {i for i, v in said.items() if v == {"no"}},
              "a metro within 150 m": {i for i in ways if near(i, "1")}, "a railway within 150 m": {i for i in ways if near(i, "2")}}
     rules.update({f"{n} departures a day or more": {i for i in ways if calls[i] >= n} for n in (300, 400, 500, 600)})
+    if table:
+        t = SR.load(table)
+        sets = {w: {i for i, r in t.items() if r["stands"] is v} for v, w in ((True, "with a board"), (False, "without"), (None, "not to be told"))}
+        log(f"{'':32s}platforms" + "".join(f"  of {len(v)} {w}" for w, v in sets.items()))
+        for k, v in rules.items():
+            log(f"{k:32s}{len(v):9d}" + "".join(f"{len(v & q):{len(f'  of {len(q)} {w}')}d}" for w, q in sets.items()))
+        return
     log(f"{'':32s}platforms  of {len(known)} known  of {len(read & controls)} controls read  of {len(controls - read)} controls not read")
     for k, v in rules.items():
         log(f"{k:32s}{len(v):9d}{len(v & known):12d}{len(v & read & controls):22d}{len(v & (controls - read)):26d}")
@@ -652,7 +668,7 @@ def verdict(readings):
     "board": two or more readings at one place; "one": a board read once, or at places that differ; "none": nobody read one and August's
     flight, the later one, was seen well enough by somebody; "?": else."""
     seen = [r for r in readings if r[1] == "seen"]
-    best = max(([r for r in seen if math.dist(r[2], q[2]) <= SAME] for q in seen), key=len, default=[])
+    best = max(([r for r in seen if math.dist(r[2], q[2]) <= SAME] for q in seen), key=lambda g: (len(g), g[0][0] == "august"), default=[])
     if len(best) > 1:
         return "board", best
     if seen:
@@ -698,10 +714,12 @@ def again(out, log=print):
     log(f"{len(ids)} platforms again, {len(new)} batches from 201")
 
 
-def boards(folders, path, log=print):
+def boards(folders, path, look=None, log=print):
     """Every platform's answer over the folders' plans, as a table: {id: {name, board, ...}}. `at` is the mast in m of the city's frame: the
-    middle of August's readings where there are some, else of April's; `back` and `right` are from the platform's front end and the track."""
-    c, table, counts = City(), {}, Counter()
+    middle of August's readings where there are some, else of April's; `back` and `right` are from the platform's front end and the track.
+    `look`: a file of a later, not blind look at the doubtful ones, {"platforms": {id: {"word": "yes", "no" or "doubt", "why"}}}: it settles
+    `stands` (True, False, None for not known), and never changes what was read."""
+    c, table, counts, looks = City(), {}, Counter(), SR.load(look)["platforms"] if look else {}
     names = {s["id"]: f"{s['name']} {s['code']}" for s in c.stops}
     for i, rs in sorted(readings(c, folders).items(), key=lambda q: names[q[0]]):
         word, best = verdict([r[:3] for r in rs])
@@ -713,11 +731,34 @@ def boards(folders, path, log=print):
             back, right = to_platform(c.way(i), x, y)
             rec.update(at=[round(x, 2), round(y, 2)], back=back, right=right, readings=len(best), flights=sorted({r[0] for r in best}),
                        spread=round(max(math.dist(p[2], q[2]) for p in best for q in best), 2))
+        rec["stands"] = {"board": True, "none": False}.get(word)
+        if i in looks:
+            rec["look"] = looks[i]
+            rec["stands"] = {"yes": True, "no": False}.get(looks[i]["word"])
+        counts["stands", rec["stands"], i in c.known] += 1
         table[i] = rec
     SR.save(path, table)
     for word in ("board", "one", "none", "?"):
         log(f"{word:6s}{counts[word, True] + counts[word, False]:4d} platforms, {counts[word, True]} of them among the {len(c.known)} known")
+    for v, what in ((True, "a board"), (False, "none"), (None, "not to be told")):
+        log(f"after the look, {what}: {counts['stands', v, True] + counts['stands', v, False]}, {counts['stands', v, True]} of them known")
     log(f"{len(table)} platforms in {os.path.relpath(path, ROOT)}")
+
+
+def propose(table, path, log=print):
+    """What data/truth.json's pidBoards would be with the boards read (#1572): the known ones with their source kept and the mast's place where
+    it was read, and the others found. A file to look at: this tool never writes data/."""
+    known, t = rd("truth.json")["pidBoards"], SR.load(table)
+    days = {"april": "7-8 April", "august": "12-13 August"}
+    out = {i: dict(v) for i, v in known.items()}
+    for i, r in t.items():
+        if r["stands"]:
+            read = (f"read on IPR Praha's orthophoto{'s' if len(r['flights']) > 1 else ''} of {' and '.join(days[f] for f in r['flights'])} 2026 "
+                    f"by {r['readings']} reading{'s' if r['readings'] > 1 else ''}{', confirmed by a later look' if 'look' in r else ''} (#1572)")
+            out[i] = {"at": r["at"], "source": f"{known[i]['source']}; its place {read}" if i in known else f"{r['name']}, {read}"}
+    SR.save(path, out)
+    log(f"{len(out)} boards, {sum('at' in v for v in out.values())} with a place, {len(set(out) - set(known))} new; "
+        f"known without a place: {', '.join(t[i]['name'] if i in t else i for i in known if 'at' not in out[i])}")
 
 
 def main():
@@ -731,6 +772,9 @@ def main():
     ap.add_argument("--only", help="picture numbers, comma separated")
     ap.add_argument("--again", action="store_true", help="plan a second pass over the platforms whose two readings differ")
     ap.add_argument("--boards", metavar="FILE", help="every platform's answer over --out and the folders of --with, as a table")
+    ap.add_argument("--table", metavar="FILE", help="with --sources and --compare: --boards' table, for every platform in place of the trial's")
+    ap.add_argument("--propose", metavar="FILE", help="what pidBoards would be with --table's boards: a file to look at")
+    ap.add_argument("--look", metavar="FILE", help="with --boards: a later look at the doubtful places")
     ap.add_argument("--with", dest="others", nargs="*", default=[], metavar="FOLDER")
     ap.add_argument("--out", default=OUT)
     a = ap.parse_args()
@@ -752,13 +796,15 @@ def main():
     if a.score:
         score(a.out)
     if a.compare:
-        compare(a.out)
+        compare(a.out, a.table)
+    if a.propose:
+        propose(a.table, a.propose)
     if a.sources:
-        sources(a.out)
+        sources(a.out, a.table)
     if a.again:
         again(a.out)
     if a.boards:
-        boards([a.out, *a.others], a.boards)
+        boards([a.out, *a.others], a.boards, a.look)
 
 
 if __name__ == "__main__":

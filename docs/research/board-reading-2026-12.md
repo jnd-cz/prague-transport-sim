@@ -1,9 +1,78 @@
-# Departure boards read from the orthophoto: a blind trial (#1572)
+# Departure boards read from the orthophoto (#1572)
 
-Read on 31 December 2026 to find out whether the PID departure boards on tram platforms can be told from above, by their shadow (the maintainer's idea).
-**They can.** Tool: `tools/board_reading.py`. What each reader was told: [board-reading.md](board-reading.md). No build reads any of this.
+Read on 31 December 2026 to find out which tram platforms have a PID departure board and where on the platform it stands, by its shadow from above (the maintainer's idea).
+First a blind trial on 60 platforms, then all the others. Tool: `tools/board_reading.py`. What each reader was told: [board-reading.md](board-reading.md). No build reads any of this.
 
-## What was read
+# The whole city
+
+**96 platforms have a board: 20 of the 28 known and 76 that the game does not draw.** 379 show none, and 149 cannot be told from the photos. 10 more have no ends in the data and could not be framed.
+
+## How it was read
+
+- 624 of the 634 platforms on both flights: the trial's 60, and 564 more in 1,128 pictures. Each of the 564 had one reader a flight, and neither knew of the other (114 batches, 12.4 million tokens).
+- Where the two differed (124 platforms) both pictures went to readers who had not seen them (26 batches, 3.0 million tokens). All readers were Opus 5.6 at high effort. All 140 files pass the check.
+- The 33 tiles that were missing came from IPR Praha on the maintainer's word of 31 December 2026: 21.6 MB, none refused. They are in the machine's cache, not pinned.
+- Afterwards every board found was looked at again on April's and August's photo side by side, with the readings known. That look is kept apart from the readings (`look.json`).
+
+## What the readings are worth
+
+| First pass, 564 platforms | |
+|---|---|
+| none on both flights | 303 |
+| a board on both, at one place | 43 |
+| not to be told on both | 94 |
+| read again: one of the two could not tell | 106 |
+| read again: a board on one flight and none on the other | 17 |
+| read again: a board on both, at two places | 1 (Sídliště Libuš C, which has two boards 18.8 m apart) |
+
+- Of the 33 boards seen by only one of the first two readers, or at two places, 29 were read again at the same place. Over the whole city the readings of one board lie 0.2 m apart in the middle, 1.2 m at most.
+- **False finds**: of the 83 platforms outside the 28 with two readings at one place, 75 hold on the later look, 2 are something else (Depo Hostivař A a lamp, Geologická E a lattice mast's shadow) and 6 stay doubtful.
+  Six of these eight were seen on one flight only. **So a board seen on one flight alone needs the later look, however well two readers of that photo agree.**
+- **Missed boards**: 20 of the 28 known were found. Of the eight others six are hidden, and two show no board on either day (see the trial below).
+- **OSM contradicts at 13 platforms**: it has a live display where the photos show no board. Eight disputed platforms were looked at whole: seven show no such mast, and Hodkovičky A was a building site in August and is now among those not to be told.
+  A display under a shelter's roof or on a wall cannot be seen from above. So `none` means **no board on a mast of its own on that day**, not that the platform has no display.
+
+## What was found
+
+- **76 new**: 51 on both flights, 21 in August alone, 4 in April alone (Florenc A and Divadlo Gong A, where the later look finds it in August too; Karlínské náměstí A and Strossmayerovo náměstí C, whose place a roof and a shadow hide in August).
+  Malostranská A and B are among them, as are both platforms at Ciolkovského, Sídliště Na Dědině, Divoká Šárka, Vlastina, Karlovy lázně, Hradčanská, Pražský hrad and Veletržní palác.
+- **14 were put up between April and August 2026**, as far as the photos can say: at 13 two readers called April's platform bare, at Strossmayerovo náměstí B one did. More will have followed since.
+- Three have another form, a panel held out from the mast on two bars: Holyně A, Slivenec A, Náměstí Olgy Scheinpflugové A. The game's model has the panel at the mast.
+
+## Where the masts stand
+
+Against `board_place`, 95 masts (for Libuš C the rule finds no room): 4.1 m apart in the middle and 31.4 m at most, within 3 m along the platform at 30.
+They stand 3 to 38 m behind the stop's post, 12 m in the middle, and 0.5 m further from the track than the rule. The trial's answer holds: no distance from the post fits, only a place read.
+
+## What OSM and the timetable say
+
+| | Platforms in the city | Of 96 with a board | Of 379 without | Of 149 not to be told |
+|---|---|---|---|---|
+| OSM says there is a live display | 61 | 34 | 13 | 14 |
+| OSM says there is none | 68 | 5 | 49 | 14 |
+| a metro within 150 m | 58 | 14 | 26 | 18 |
+| 300 tram departures a day or more | 332 | 57 | 183 | 92 |
+| 500 or more | 118 | 32 | 52 | 34 |
+| 600 or more | 45 | 20 | 11 | 14 |
+
+OSM has 34 of the 96 boards, and where the photos can answer its yes is right at 34 of 47. The trial's "never against the photos" came of its small number. How busy a stop is does not tell.
+
+## What is left
+
+- **149 not to be told**: 6 of the 28, and 143 others. Worth asking about are **20**: the 11 where the later look stayed in doubt or found a building site, and 9 others where OSM names a display.
+- `proposal.json` is what `pidBoards` would be: the 28 with their sources kept and a place `at` for 20 of them, and the 76 others, each citing its flights. `data/truth.json` is as it was.
+  To use it `board_place` and `src/pidBoards.js` have to take `at` where it is given. A platform holds one board there, so Sídliště Libuš C would have one of its two.
+
+## Files
+
+`reports/board-reading/` of the branch's worktree: `plan.json`, `batches.json`, `pictures/` and `read/` of the trial, the same in `rest/`, then `look.json`, `boards.json` (every platform's answer) and `proposal.json`.
+All but the pictures in one file, to be pinned if they become a source: `board-reading-laptop-2026-12-31b.json.gz`, 140,553 bytes, sha256 `566efa02ce88cb0bc0f0447974bef79606b4fe648d0d1748d853ec0f92e00c2c`.
+
+# The trial
+
+**Two blind readers found 20 of the 28 known boards, each at one place on both flights.**
+
+## What was read in the trial
 
 - **60 platforms**: the 28 of `data/truth.json` `pidBoards`, and 32 others: 14 opposite one of the 28, 9 large ones (both of Malostranská among them) and 9 with one or two lines.
   Nobody has said of any of the 32 that it has no board: they are unknown, not negatives.
@@ -54,7 +123,7 @@ Seen on both flights: Anděl C, Jindřišská A, Malostranská A, Moráň F, Ná
 Seen in August alone: Hradčanská A, Malostranská B, Masarykovo nádraží C. The first and the last lay in shade or were not to be told in April.
 Both of Malostranská have one. The maintainer looked for them there in the game, and the data has none.
 
-## Where the masts stand
+## Where the trial's masts stand
 
 | The 20 known boards that were read, against `tools/tile_platforms.py` `board_place` | |
 |---|---|
@@ -67,7 +136,7 @@ The same mast read on the two flights is 0.2 m apart in the middle and 1.1 m at 
 At Královský letohrádek B the mast was read 14.4 m behind the post, and the rule has it at 15: that board stands in the game where it stands in the street.
 `--compare` prints each platform.
 
-## What OSM and the timetable say
+## What OSM and the timetable say of the trial's 60
 
 | | Platforms in the city | Of the 28 | Of the 11 others read | Of the 21 others not read |
 |---|---|---|---|---|
@@ -80,21 +149,8 @@ At Královský letohrádek B the mast was read 14.4 m behind the post, and the r
 - **OSM's yes is good and incomplete**: it is never against the photos here, and it has 18 of the 39 boards. Objects are matched to platforms by OSM's own `ref:PID`, else by place within 8 m of the platform's track (`--sources`).
 - **How busy a stop is does not tell it**: at 500 departures a day the rule names 118 platforms, misses 18 of the 39 boards and takes in 9 where no board was read. Sídliště Libuš D has a board with 122 departures a day.
 
-## What the whole city would take
-
-- 634 platforms, of which 10 have no ends in the data and cannot be framed yet, and 60 are read. **564 are left: 1,128 pictures, 113 batches a reader.**
-- One reader on each flight costs about 12 million tokens at the trial's 108,000 a batch. A second reader adds little where both flights show the board at one place.
-  It is worth its cost where the flights differ, where a board was seen on one alone and where the first could not tell.
-- Tiles: April needs 781, 756 are pinned, 2 are nowhere on the machine. August needs 781, none is pinned, 31 are not on the machine. The 33 are about 22 MB and lie under 34 platforms.
-- About one platform in six was not to be told on either flight (10 of the 60). Those are the ones to ask about on cards.
-
 ## What was not tested
 
-- No platform is known to have no board, so how often a board is seen where none stands was not measured. Agreement of the two flights is what speaks against it.
+- No platform is known to have no board, so false finds are known only from the later look at the photos, not from the street.
 - The masts' places were not held against a measurement on the ground.
 - Older amber displays, and boards on a wall or under a shelter's roof, look different and were not described to the readers.
-
-## Files
-
-`reports/board-reading/` of the branch's worktree: `plan.json`, `batches.json`, `pictures/`, `read/` (each reader's 12 files as written).
-All answers with the plan in one file, to be pinned later if they become a source: `board-reading-laptop-2026-12-31a.json.gz`, 18,647 bytes, sha256 `2fecd749602e06847618c30497292346f6ff574109e043d865514e411bd3f2a5`.
