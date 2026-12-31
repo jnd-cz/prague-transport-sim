@@ -1894,7 +1894,7 @@ def off_the_floor(deck, x, y, tx, ty, z, own, lidar):
     qx, qy = np.round(x[k], 3), np.round(y[k], 3)
     o = np.lexsort((own[k], qy, qx))
     with np.errstate(invalid="ignore"):
-        new = (np.diff(qx[o]) != 0) | (np.diff(qy[o]) != 0) | ~(np.diff(own[k[o]]) <= FLOOR_SAME)
+        new = (np.diff(qx[o]) != 0) | (np.diff(qy[o]) != 0) | ~(np.diff(own[k[o]]) <= FLOOR_SAME + 1e-6)
     same = np.empty(len(k), int)
     same[o] = np.r_[0, np.cumsum(new)]
     most = np.full(len(k), -np.inf)
@@ -1914,12 +1914,16 @@ def off_the_floor(deck, x, y, tx, ty, z, own, lidar):
     # (a corner in under the deck has no way out from it, and stays; one outside takes a triangle across the edge along)
     out = np.zeros(len(k), bool)
     out[i] = True
+    # (asked against the lowest of a corner's heights: a sidewalk that is right already is as near the lidar as can be, and
+    # a centimetre's fall from there would keep its road down)
+    lowest = np.full(len(k), np.inf)
+    np.minimum.at(lowest, same, z[k])
     street = np.zeros(len(k), bool)
     for way, far, of in ((n, 1.0, slice(None)), (n, 2.0, slice(None)), (n, 3.0, slice(None)), (c, 1.0, into[0]), (c, 2.0, into[1])):
         j = i[of]
         on = np.asarray(lidar(x[k[j]] + far * way[of, 0], y[k[j]] + far * way[of, 1]), float)
         with np.errstate(invalid="ignore"):
-            street[j] |= ~(on >= (z[k[j]] + to[j]) / 2)      # (nor is one raised where the raster has nothing)
+            street[j] |= ~(on >= (lowest[same[j]] + to[j]) / 2)      # (nor is one raised where the raster has nothing)
     street = (np.bincount(same, street) > 0)[same] | (np.bincount(same, out) == 0)[same]
     with np.errstate(invalid="ignore"):
         ok = (to - z[k] >= SMEAR_MIN) & ~street

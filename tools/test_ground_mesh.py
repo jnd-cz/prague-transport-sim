@@ -1410,6 +1410,24 @@ class BesideAStrip(unittest.TestCase):
         kerb = gm.off_the_floor(deck, np.full(2, 11.5), np.full(2, 10.0), np.array([11.5, 10.6]), np.array([12.0, 10.4]),
                                 np.full(2, 188.0), np.array([191.0, 191.1]), square)
         self.assertFalse(kerb[1].any())
+        # (three areas in a chain of kerbs, in any order, decide as one; a corner 2 m along the edge and one the survey does
+        # not have are their own)
+        own, y3 = np.array([191.25, 191.0, 191.5, 191.0, np.nan]), np.array([10.0, 10.0, 10.0, 12.0, 12.0])
+        for turn in ([0, 1, 2, 3, 4], [2, 0, 1, 4, 3], [4, 3, 2, 1, 0]):
+            tx3, ty3 = np.array([10.6, 11.5, 10.6, 10.6, 10.6]), np.array([10.4, 12.0, 10.4, 11.9, 11.9])
+            three = gm.off_the_floor(deck, np.full(5, 11.5), y3[turn], tx3[turn], ty3[turn], np.full(5, 188.0), own[turn],
+                                     lambda px, py: np.where((np.abs(np.asarray(py) - 10) < 0.8) | (np.asarray(py) > 11.7), 193.0, 188.0))
+            self.assertEqual(three[1].tolist(), (np.array([False, False, False, True, False])[turn]).tolist())
+        # (exactly a FLOOR_SAME of 0.3 m apart is together, whatever the floats make of it)
+        for low in (191.0, 192.4, 193.1):
+            pair = gm.off_the_floor(deck, np.full(2, 11.5), np.full(2, 10.0), np.array([11.5, 10.6]), np.array([12.0, 10.4]),
+                                    np.full(2, 188.0), np.array([low, low + 0.3]), square)
+            self.assertFalse(pair[1].any())
+        # (a sidewalk already right does not keep its road down where the lidar falls a little on the way out)
+        for own in ([193.3, 193.4], [193.3, 193.3]):
+            right = gm.off_the_floor(deck, np.full(2, 11.5), np.full(2, 10.0), np.full(2, 12.0), np.array([10.4, 9.6]), np.array([188.0, 193.3]),
+                                     np.array(own), lambda px, py: 193.3 - 0.01 * (np.asarray(px, float) - 11.5))
+            np.testing.assert_allclose(right[0], [193.3, 193.3], atol=1e-9)
         # (the triangle across the deck's edge, its centre under the deck, takes the height of the corner outside with it)
         across = gm.off_the_floor(deck, np.full(2, 10.4), np.full(2, 10.0), np.array([11.0, 9.6]), np.full(2, 10.0), np.array([190.0, 188.0]),
                                   np.full(2, 193.3), lidar)
