@@ -1,17 +1,17 @@
 # The lamp readings checked blind: what a build may take (#1542)
 
 31 December 2026. An independent check of [lamp-reading-2026-12.md](lamp-reading-2026-12.md) (which lamps of the archive stand) and of its search for lamps the archive lacks, in a session that did none of the reading.
-254 places, new pictures, another question, two blind readers each and a third where they differed. Records only: nothing is built from it.
+254 places, new pictures, another question, two blind readers each and a third where they differed. Records only: nothing is built from it. A third reader then settled the 969 doubtful records [one by one](#the-969-doubtful-records-one-by-one).
 
 ## What is fit to build from
 
 | class | lamps | verdict |
 |---|---:|---|
 | **gone for both readers** (the removal list) | 1,852 | **fit with a caveat**: about one in twenty still has a lamp within 2 m, some 50 to 120 lamps |
-| gone for the first reader, the second sees a lamp or cannot tell | 406 | **not fit** to remove: a lamp stands at 4 of 19. Fit where a blind third reader sees none |
+| gone for the first reader, the second sees a lamp or cannot tell | 406 | **not fit** to remove: a lamp stands at 4 of 19. **Fit for the 228 a blind third reader confirms** |
 | **standing** | 21,489 | **fit with a caveat**: 40 of 41 stand, but 41 places are too few for a plain "fit" |
 | **finds of the search, `sure` high or medium** | 2,662 | **fit**: 58 of 59 are a lamp at the place |
-| finds of the search, `sure` low | 563 | **not fit**: 4 of 7 are a lamp. Fit where a blind third reader sees a lamp |
+| finds of the search, `sure` low | 563 | **not fit**: 4 of 7 are a lamp. **Fit for the 359 a blind third reader confirms**, without bollards and one double |
 
 The marks were set before any reader looked: fit from 95 % right with the interval's lower end at 88 % or more, fit with a caveat from 85 %. The split of the finds by `sure` was made after the answers were in; taken whole they are fit with a caveat.
 
@@ -42,6 +42,42 @@ Weighted by the size of each stratum: gone 93.5 %, standing 97.4 %, finds 92.0 %
 
 **A second witness that is no reader: OSM.** It maps a lamp within 2 m of 15 % of the lamps read as standing, of 2.0 % of those gone for both: 37 lamps. I looked at all 37: 33 are plainly gone (the street was rebuilt, or OSM is old), 4 cannot be told, none plainly stands.
 Had 74 of the 1,852 been standing, some 11 of the 37 should be. So the true number is rather below that. It is no proof: OSM's mappers see little in shade and under trees too, where readers err most.
+
+## The 969 doubtful records, one by one
+
+The maintainer asked for a third reader on 31 December 2026. 916 records were read, 31 had been read in the check above, 22 have no local tiles.
+The rule was written down before anyone looked: near is 2 m, 3 m for a find on a wire, and an answer marked `low` settles nothing.
+
+| | records | gone | stands | cannot be told | no tiles |
+|---|---:|---:|---:|---:|---:|
+| gone for the first reader, the second sees a lamp | 216 | **133** | 34 | 40 | 9 |
+| gone for the first reader, the second cannot tell | 190 | **95** | 0 | 85 | 10 |
+| **lamps of the archive** | **406** | **228** | **34** | **125** | **19** |
+
+| | records | a lamp | refused | open | no tiles |
+|---|---:|---:|---:|---:|---:|
+| **finds marked `low`** | **563** | **373** | **76** | **111** | **3** |
+
+- **Gone** needs a third reader who sees no lamp near. **Stands** needs two of three who see one. A lamp only the third reader sees "cannot be told", so none in the second row can stand. What cannot be told stays as the archive has it; an open find is not built.
+- **88 of the 228 gone lamps have another lamp 2 to 6 m off**, 33 of them within 3 m. Often it is the same lamp and the archive's point is wrong. 62 of the 88 are lamps the archive has; **26 are on no list**. One reader saw each. A build that removes the 26 without looking there can darken a spot that is lit.
+- **13 of the 373 finds are bollards**: low posts in even rows along park paths. The photos show no light in them, so I would not build them. One more (845.25, 1688.25) lies within 1.5 m of a sure find and is probably that lamp. That leaves 359.
+- **Six records I settled by eye**, against the rule's word. Five lamps stood in April 2026 and are gone by August (17068, 27182, 27183, and the finds at -2717.7, -2895.1 and 4007.6, 3376.1); the rule had not foreseen it, and the newest flight decides. At 13340 the reader saw a sign; OSM maps a lamp and I see two pale heads, so it cannot be told.
+- **33564** came onto the doubtful list after mine was drawn. No third reader saw it.
+
+**How far to trust it.**
+
+| test | result |
+|---|---|
+| known lamps mixed in (30) | 27 of 27 told were found (88 to 100 %), 3 could not be told |
+| bare places mixed in (30) | none of 22 told was called a lamp (0 to 15 %), 8 could not be told |
+| my look at 20 finds accepted, drawn by lot | 15 are lamps, 5 I cannot tell (2 of them bollards), none is plainly wrong |
+| my look at 12 lamps gone, drawn by lot | none has a lamp within 2 m; 3 have one just beyond |
+| OSM within 2 m: finds accepted / open / refused | 49 of 373 (13 %) / 6 of 111 (5 %) / 0 of 76 |
+| OSM within 2 m: gone lamps | 6 before my look; I looked at all: 5 are gone, 1 cannot be told (13340) |
+
+The controls are easier than the doubtful places: known lamps mostly stand in the open. My looks were not blind. For the lamps of the archive OSM is too sparse to tell gone (5 of 228) from standing (2 of 34).
+
+**Blindness held** as in the check: no reader opened anything but its task, the brief, its pictures and its file. Two wrote a script to save typed answers, one of them outside its folder and unused.
 
 ## Where this check and the first readings differ
 
@@ -87,7 +123,7 @@ At three more of the disputed places (p006, p018, p128) a lamp stands 2.7 to 2.9
 
 **Closer intervals** would take about 300 places a class for 3 points either way. This check was held to about 250 in all.
 
-**Cost:** 13 runs, 2.1 million tokens. No tile fetched, no queue job.
+**Cost:** the check 13 runs, 2.1 million tokens; the third reader 16 runs of 61 pictures, 3.5 million. No tile fetched, no queue job.
 
 ## What the readers were told
 
