@@ -321,8 +321,8 @@ export function buildDtm(group, ground) {
   const color = {};
   for (const [k, v] of Object.entries(DTM_COLORS)) color[k] = new THREE.Color(v).toArray();
   const keepSurfaceRanges = /[?&](keepgeo|bot)\b/.test(location.search);
-  // (a level-1 street the ground holds as the cover over a passage is drawn by the ground: no slab of its own over it,
-  // whose colour and ragged outline stood as blotches on Národní divadlo's bridgehead, tools/covers.py, #824)
+  // (ground of before #1638 held a level-1 street over a passage as its own surface and lists those areas: no slab of
+  // theirs over it, whose colour and ragged outline stood as blotches on Národní divadlo's bridgehead, #824)
   const covered = new Set(ground.tiles?.layout?.covered || []);
   // A bridge's outline in the survey (class deck) is one coarse area under everything the bridge carries, its heights
   // those of its edges: its top is not drawn where another area of a structure (but a roof) lies over or under it within
