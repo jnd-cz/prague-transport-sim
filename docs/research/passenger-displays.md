@@ -79,7 +79,7 @@ platform band and checks for nearby shelters. The offset is measured in the
 direction of travel. At Lihovar D check the elevated sidewalk under the mast
 against the deck, since the ground lookup returns the street far below it.
 Tiles with no boards field temporarily use the corresponding placement rule
-on the page, which estimates every mast. Remove that path after the rebuilt platform layer is deployed.
+on the page. Remove that path after the rebuilt platform layer is deployed.
 The line and city games expose `game.pidBoards`. On the review page use
 `window.tileObjects.pid.placements`. Each entry gives the source, position,
 setback, reason, estimated status and which path supplied the mast.

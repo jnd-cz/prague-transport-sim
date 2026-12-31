@@ -8,7 +8,7 @@ import { WIDTH, HEIGHT, drawBoard, boardTime } from './pidDisplay.js';
 import { nextDepartures } from './pidDepartures.js';
 
 // Retire with the last tiles without header.boards. Use the same rule as
-// tools/tile_platforms.py board_place, with the game's graph and stop placement.
+// tools/tile_platforms.py board_read and board_place, with the game's graph and stop placement.
 function legacyDeck({ header, at, buf, end }, x, y, top) {
   const [ox, oy, oz] = header.o, points = new Float32Array(buf, at, (end - at) >> 2);
   const ray = new THREE.Ray(new THREE.Vector3(x - ox, y - oy, top + 1 - oz), new THREE.Vector3(0, 0, -1));
@@ -27,9 +27,38 @@ function legacyDeck({ header, at, buf, end }, x, y, top) {
   return best;
 }
 
-function legacyMast(g, graph, { stops, shelters }, lookup, decks) {
+function legacyHeight(g, x, y, lookup, decks) {
+  let z = lookup?.height(x, y);
+  if (decks && (!Number.isFinite(z) || Math.abs(z - g.z) > 1)) z = legacyDeck(decks, x, y, g.z);
+  return Number.isFinite(z) && Math.abs(z - g.z) <= 1 ? +z.toFixed(2) : g.z;
+}
+
+function legacyRead(g, graph, st, [x, y], lookup, decks) {
+  const way = (e, m) => {
+    const [ax, ay] = graph.pointAlong(e, 0, m - 3), [bx, by] = graph.pointAlong(e, 0, m + 3);
+    return Math.atan2((by - ay) * st.dir, (bx - ax) * st.dir);
+  };
+  let best; // the nearest point of the platform's edges
+  for (const e of new Set([st.point[0], st.p0[0], st.p1[0]])) {
+    const p = graph.points(e), at = graph.lengths(e);
+    for (let k = 1; k < p.length; k++) {
+      const [ax, ay] = p[k - 1], ex = p[k][0] - ax, ey = p[k][1] - ay, l2 = ex * ex + ey * ey;
+      const u = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / l2)) : 0;
+      const far = Math.hypot(ax + ex * u - x, ay + ey * u - y);
+      if (!best || far < best.far) best = { e, far, m: at[k - 1] + (at[k] - at[k - 1]) * u, x: ax + ex * u, y: ay + ey * u };
+    }
+  }
+  let h = way(best.e, best.m);
+  if (best.e !== st.point[0] && Math.cos(h - way(...st.point)) < 0) h = Math.atan2(-Math.sin(h), -Math.cos(h)); // drawn the other way
+  const c = Math.cos(h), s = Math.sin(h), [[pe, pm]] = st.post, [px, py] = graph.pointAlong(pe, 0, pm);
+  return { ...g, x: +x.toFixed(2), y: +y.toFixed(2), z: legacyHeight(g, x, y, lookup, decks), h: +h.toFixed(4), read: true,
+    across: +((x - best.x) * s - (y - best.y) * c).toFixed(2), back: +((px - best.x) * c + (py - best.y) * s).toFixed(1) };
+}
+
+function legacyMast(g, graph, { stops, shelters }, lookup, decks, at) {
   const st = stops.find((s) => s.id === g.id);
   if (!st?.post || !st.band) throw new Error(g.id + ': no platform for PID board');
+  if (at) return legacyRead(g, graph, st, at, lookup, decks);
   const [[e, m]] = st.post, d = st.dir, [inner, outer] = st.band;
   const across = +Math.max(inner + 1.5, Math.min(4, outer - 1)).toFixed(2);
   if (across + 0.16 > outer || st.point[0] !== e) throw new Error(g.id + ': check PID board clearance or post edge');
@@ -45,10 +74,7 @@ function legacyMast(g, graph, { stops, shelters }, lookup, decks) {
       return Math.abs(dx * c + dy * s) < 5 && diff > -2.5 && diff < 1.4;
     })) continue;
     const x = x0 + s * across, y = y0 - c * across;
-    let z = lookup?.height(x, y);
-    if (decks && (!Number.isFinite(z) || Math.abs(z - g.z) > 1)) z = legacyDeck(decks, x, y, g.z);
-    return { ...g, x: +x.toFixed(2), y: +y.toFixed(2), h: +h.toFixed(4), across, back,
-      z: Number.isFinite(z) && Math.abs(z - g.z) <= 1 ? +z.toFixed(2) : g.z };
+    return { ...g, x: +x.toFixed(2), y: +y.toFixed(2), h: +h.toFixed(4), across, back, z: legacyHeight(g, x, y, lookup, decks) };
   }
 }
 
@@ -106,7 +132,7 @@ export async function boardThings(records, state, near, lookup, decks) {
   state.placements ??= new Map();
   // Check all legacy positions before registering any faces or near batches.
   const source = records.some((r) => r.across == null) ? await state.placement() : null;
-  const placed = records.map((r) => r.across == null ? legacyMast(r, state.graph, source, lookup, decks) : r);
+  const placed = records.map((r) => r.across == null ? legacyMast(r, state.graph, source, lookup, decks, state.sites?.[r.id]?.at) : r);
   for (const [i, g] of placed.entries()) {
     const legacy = records[i].across == null, site = state.sites?.[g.id] ?? {};
     const { x, y, z, h, back, across } = g, c = Math.cos(h), s = Math.sin(h);

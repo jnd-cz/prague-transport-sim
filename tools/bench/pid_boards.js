@@ -137,10 +137,12 @@ export async function mounted(records) {
     const { stop, placement: mast } = board.userData;
     const g = records.find((rec) => rec.id === stop);
     const [inner, outer] = placement.stops.find((st) => st.id === stop).band, { at } = sites[stop];
-    if (at) { // read on the orthophoto: the build has it there, an old tile still at the estimate
-      check(mast.legacy && g.read && Math.hypot(g.x - at[0], g.y - at[1]) < 0.05 && g.across - 1.32 > 1.25, 'mast where it was read at ' + stop);
-    } else {
-      check(mast.legacy && ['x', 'y', 'h', 'z', 'back', 'across'].every((k) => g[k] === mast[k]), 'old tile matches build at ' + stop);
+    const slack = at ? { x: 0.011, y: 0.011, h: 0.00011, z: 0, back: 0.11, across: 0.011 } : {}; // a read place is projected on the track: its last digit
+    for (const k of ['x', 'y', 'h', 'z', 'back', 'across']) {
+      check(mast.legacy && Math.abs(g[k] - mast[k]) <= (slack[k] ?? 0), `old tile matches build at ${stop}: ${k} ${mast[k]}, built ${g[k]}`);
+    }
+    if (at) check(g.read && Math.hypot(g.x - at[0], g.y - at[1]) < 0.05 && g.across - 1.32 > 1.25, 'mast where it was read at ' + stop);
+    else {
       check(g.across - 1.32 > inner && g.across + 0.15 < outer, 'panel and foot within platform at ' + stop);
     }
     const [a] = board.levels[0].object.children;
