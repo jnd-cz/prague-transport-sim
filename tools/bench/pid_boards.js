@@ -129,16 +129,20 @@ export async function mounted(records) {
   const day = await readRuns(zip, vehicleRuns, null, { calls: true, ids: true, boardStops: ids });
   const game = { clock: 31680, stops: [] };
   const signs = stops.stops.filter((s) => sites[s.id]).map((s) => ({ ...s, z: 200 }));
-  check(signs.length === ids.length && ids.length === 28, 'all 28 installations have a platform');
+  check(signs.length === ids.length && ids.length === 27, 'all 27 installations have a platform');
   const legacy = { sites, graph: new TrackGraph(graph), placement: async () => placement };
   const old = await boardThings(signs, legacy, null);
   const scene = { userData: { lamps: 1 } }, camera = new PerspectiveCamera();
   for (const board of old.filter((o) => o.isLOD)) {
     const { stop, placement: mast } = board.userData;
     const g = records.find((rec) => rec.id === stop);
-    check(mast.legacy && ['x', 'y', 'h', 'z', 'back', 'across'].every((k) => g[k] === mast[k]), 'old tile matches build at ' + stop);
-    const [inner, outer] = placement.stops.find((st) => st.id === stop).band;
-    check(g.across - 1.32 > inner && g.across + 0.15 < outer, 'panel and foot within platform at ' + stop);
+    const [inner, outer] = placement.stops.find((st) => st.id === stop).band, { at } = sites[stop];
+    if (at) { // read on the orthophoto: the build has it there, an old tile still at the estimate
+      check(mast.legacy && g.read && Math.hypot(g.x - at[0], g.y - at[1]) < 0.05 && g.across - 1.32 > 1.25, 'mast where it was read at ' + stop);
+    } else {
+      check(mast.legacy && ['x', 'y', 'h', 'z', 'back', 'across'].every((k) => g[k] === mast[k]), 'old tile matches build at ' + stop);
+      check(g.across - 1.32 > inner && g.across + 0.15 < outer, 'panel and foot within platform at ' + stop);
+    }
     const [a] = board.levels[0].object.children;
     a.onBeforeRender(null, scene);
     check(a.material.map.image.data.some(Boolean) && !board.userData.rows.length, 'review shows the title without departures');
@@ -157,13 +161,13 @@ export async function mounted(records) {
   for (const o of raised) o.dispose?.();
   const state = { sites, day, game };
   const things = await boardThings(records, state, null);
-  check(state.placements.get(andel).reason === 'clear of surveyed shelter' && state.placements.get('U474Z8P').across > 5,
-    'shelter clearance at Anděl and the Vienna-type kerb at Vysočany');
+  check(state.placements.get(andel).reason === 'read on the orthophoto' && state.placements.get('U20Z1P').reason === 'clear of surveyed shelter' && state.placements.get('U474Z8P').across > 5,
+    'a mast read at Anděl, shelter clearance at Královský letohrádek and the Vienna-type kerb at Vysočany');
   let faces = 0, rows = 0, freed = 0, materials = 0, planes = 0;
   for (const board of things.filter((o) => o.isLOD)) {
     board.traverse((node) => check(!node.matrixAutoUpdate, 'fixed platform sign transforms'));
     const { placement: p } = board.userData;
-    check(p.source && p.estimated && p.glyphs && !p.legacy, 'placement provenance');
+    check(p.source && p.estimated === !sites[board.userData.stop].at && p.glyphs && !p.legacy, 'placement provenance');
     const [a, b] = board.levels[0].object.children;
     const fire = (mesh, distance) => {
       camera.position.copy(board.position);

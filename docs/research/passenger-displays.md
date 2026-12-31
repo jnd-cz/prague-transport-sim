@@ -71,13 +71,15 @@ match. At Anděl D the right arrow was seen on 12 and 20 displaying Na
 Knížecí. Leave the arrow blank for services continuing via that stop.
 Cooling equipment has no reliable field.
 
-The 28 cited installations are facts. The mast locations are estimates.
-`tools/tile_platforms.py` starts behind the stop post, fits the foot to the
+The 27 cited installations are facts. 20 masts stand where they were read
+on the orthophotos (`at`, [the reading](board-reading-2026-12.md)). The other
+seven are estimates.
+For those `tools/tile_platforms.py` starts behind the stop post, fits the foot to the
 platform band and checks for nearby shelters. The offset is measured in the
 direction of travel. At Lihovar D check the elevated sidewalk under the mast
 against the deck, since the ground lookup returns the street far below it.
 Tiles with no boards field temporarily use the corresponding placement rule
-on the page. Remove that path after the rebuilt platform layer is deployed.
+on the page, which estimates every mast. Remove that path after the rebuilt platform layer is deployed.
 The line and city games expose `game.pidBoards`. On the review page use
 `window.tileObjects.pid.placements`. Each entry gives the source, position,
 setback, reason, estimated status and which path supplied the mast.

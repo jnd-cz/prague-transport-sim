@@ -1,7 +1,7 @@
 # Departure boards read from the orthophoto (#1572)
 
 Read on 31 December 2026 to find out which tram platforms have a PID departure board and where on the platform it stands, by its shadow from above (the maintainer's idea).
-First a blind trial on 60 platforms, then all the others. Tool: `tools/board_reading.py`. What each reader was told: [board-reading.md](board-reading.md). No build reads any of this.
+First a blind trial on 60 platforms, then all the others. Tool: `tools/board_reading.py`. What each reader was told: [board-reading.md](board-reading.md). No build reads the readings themselves: 20 places taken from them are facts in `data/truth.json` (see "What the maintainer settled").
 
 # The whole city
 
@@ -29,8 +29,9 @@ First a blind trial on 60 platforms, then all the others. Tool: `tools/board_rea
 - **False finds**: of the 83 platforms outside the 28 with two readings at one place, 75 hold on the later look, 2 are something else (Depo Hostivař A a lamp, Geologická E a lattice mast's shadow) and 6 stay doubtful.
   Six of these eight were seen on one flight only. **So a board seen on one flight alone needs the later look, however well two readers of that photo agree.**
 - **Missed boards**: 20 of the 28 known were found. Of the eight others six are hidden, and two show no board on either day (see the trial below).
-- **OSM contradicts at 13 platforms**: it has a live display where the photos show no board. Eight disputed platforms were looked at whole: seven show no such mast, and Hodkovičky A was a building site in August and is now among those not to be told.
+- **OSM contradicts at 13 platforms**: it has a display where the photos show no board. Eight disputed platforms were looked at whole: seven show no such mast, and Hodkovičky A was a building site in August and is now among those not to be told.
   A display under a shelter's roof or on a wall cannot be seen from above. So `none` means **no board on a mast of its own on that day**, not that the platform has no display.
+  Nádraží Vysočany H is one of the 13, and has e-paper displays on the stop's sign and no board (the maintainer, 31 December 2026). **That is another kind of thing, not a PID board**, and may be what OSM's tag means at the other 12 too. Not checked there.
 
 ## What was found
 
@@ -60,13 +61,21 @@ OSM has 34 of the 96 boards, and where the photos can answer its yes is right at
 ## What is left
 
 - **149 not to be told**: 6 of the 28, and 143 others. Worth asking about are **20**: the 11 where the later look stayed in doubt or found a building site, and 9 others where OSM names a display.
-- `proposal.json` is what `pidBoards` would be: the 28 with their sources kept and a place `at` for 20 of them, and the 76 others, each citing its flights. `data/truth.json` is as it was.
-  To use it `board_place` and `src/pidBoards.js` have to take `at` where it is given. A platform holds one board there, so Sídliště Libuš C would have one of its two.
+- **The 76 are not in the game.** They wait for the maintainer's word. `proposal.json` is what `pidBoards` would be with them: the 27 of today and the 76, each citing its flights.
+  All 76 fit their platforms by `board_read` on the city's own data. A platform holds one board there, so Sídliště Libuš C would have one of its two.
+
+## What the maintainer settled
+
+On 31 December 2026: "Platform H doesn't have the pid style departure board, only e-paper stop sign displays. 1 - Replace the 28 estimates with read positions where available."
+
+- **Nádraží Vysočany H** left `pidBoards` for `pidBoardsAbsent`, which keeps the observation of 17 January 2025 as the value overridden. The counts on this page still say 28 known, as they were when it was read.
+- **20 boards stand where they were read** (`at`), by `tools/tile_platforms.py` `board_read`. They move 3.9 m in the middle, from 0.3 m (Kobylisy B) to 17.9 m (Želivského C). The other 7 keep their estimate.
+- Seven of the 20 have their foot at or past the far edge of the band the platform is drawn with, at most by 3.6 m (Nádraží Vysočany I): the real sidewalk is wider. The build accepts that, and refuses one in the trams' way or past the platform's end.
 
 ## Files
 
 `reports/board-reading/` of the branch's worktree: `plan.json`, `batches.json`, `pictures/` and `read/` of the trial, the same in `rest/`, then `look.json`, `boards.json` (every platform's answer) and `proposal.json`.
-All but the pictures in one file, to be pinned if they become a source: `board-reading-laptop-2026-12-31b.json.gz`, 140,553 bytes, sha256 `566efa02ce88cb0bc0f0447974bef79606b4fe648d0d1748d853ec0f92e00c2c`.
+All but the pictures in one file, to be pinned if they become a source: `board-reading-laptop-2026-12-31c.json.gz`, 139,212 bytes, sha256 `1e0fc3da72f5958a1f9c0b64b63aa314ec6e862fec8585135564d26c6ba33f9c`.
 
 # The trial
 

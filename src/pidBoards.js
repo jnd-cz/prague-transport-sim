@@ -113,8 +113,8 @@ export async function boardThings(records, state, near, lookup, decks) {
     const mast = DIM.board[0] / 2 - 0.08; // right end towards the road
     const centre = new THREE.Vector3(x - s * mast, z, -y - c * mast);
     const turn = Math.atan2(-c, s);
-    const placement = { x, y, z, h, back, across, source: site.source, estimated: true, legacy,
-      reason: back > 8 ? 'clear of surveyed shelter' : back === 7 ? 'ahead of rule shelter' : 'standard setback',
+    const placement = { x, y, z, h, back, across, source: site.source, estimated: !g.read, legacy,
+      reason: g.read ? 'read on the orthophoto' : back > 8 ? 'clear of surveyed shelter' : back === 7 ? 'ahead of rule shelter' : 'standard setback',
       glyphs: 'reconstructed PID lettering and accents' };
     state.placements.set(g.id, placement);
     kit.put('board', centre, turn);
