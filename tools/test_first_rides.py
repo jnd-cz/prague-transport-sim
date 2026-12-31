@@ -8,7 +8,8 @@ tools/test_first_rides.py (its own server on a free port; needs data/ with the c
   cannot be read passed over.
 - "Take a ride": its day serves every platform of it at its hour, and `game.quietDay` says which and what was passed over.
   Driven on the autopilot to Královský letohrádek (U20Z2P), the board there has at least one departure at the ride's own
-  time. There, in the avenue, no crown covers our tram or the street beside it in the outside view (measured as
+  time, our own tram among them, due (it takes passengers on a known route), and said there from the start on.
+  There, in the avenue, no crown covers our tram or the street beside it in the outside view (measured as
   tools/outside_view.py does); the same picture with the crowns whole has the tram covered, so the measurement sees
   them. V to the cab: the crowns wear their ordinary material again; back outside, open again; from the side too.
 - "First drive": its day serves its platforms, and at Palackého náměstí (U237Z7P) the board has its six departures."""
@@ -53,13 +54,15 @@ BOARD = """async ([id, max]) => {
   let scene = window.tileObjects.group, lod = null;
   while (scene.parent) scene = scene.parent;
   scene.traverse((o) => { if (o.isLOD && o.name === `PID ${id}`) lod = o; });
-  return { t, clock: A.game.clock, day: P.day?.date, rows: lod?.userData.rows?.map((r) => [r.line, r.destination, Math.round(r.seconds)]) ?? null };
+  return { t, clock: A.game.clock, day: P.day?.date, rows: lod?.userData.rows?.map((r) => [r.line, r.destination, Math.round(r.seconds), r.source]) ?? null };
 }"""
 QUIET = """async (kind) => {
   const { FIRST_RIDES } = await import('/src/welcome.js'), { unserved } = await import('/src/timetables.js'), A = window.ride, r = FIRST_RIDES[kind];
   const [h, m, s] = r.clock.split(':').map(Number), day = window.tileObjects.pid.day;
   return { said: A.game.quietDay, date: A.opened.run.date, without: unserved(day, r.stops, h * 3600 + m * 60 + s) };
 }"""
+# our tram's row on platform `id`'s board, asked of the rule itself (the platform may be far off)
+OURS = """async (id) => (await import('/src/pidDepartures.js')).nextDepartures([], id, {}, window.ride.game)[0] ?? null"""
 FRAMES = "async () => { for (let i = 0; i < 6; i++) await new Promise((r) => requestAnimationFrame(r)); }"
 LOOK = "async () => (await import('/tools/bench/outside_view.js')).look()"
 # every crown held: whether it wears the outside view's material
@@ -110,8 +113,13 @@ def main():
             check(p["empty"] is None and p["thrown"] == "not read", f"no days: none; none readable: the error: {p['empty']}, {p['thrown']}")
 
         page = ride("ride")
+        said = page.evaluate(OURS, "U20Z2P")
         b = page.evaluate(BOARD, ["U20Z2P", 1500])
         check(b["rows"] is not None and len(b["rows"]) >= 1, f"Take a ride at Královský letohrádek after {b['t']:.0f} s, {b['clock'] / 3600:.2f} h: departures on its board: {b['rows']}")
+        ours = [r for r in b["rows"] or [] if r[3] == "ride"]
+        check(ours == [["22", "Pohořelec", 0, "ride"]] and len(b["rows"]) > 1, f"our own tram among them, due, with no trip of the day: {ours}")
+        check(said and said["source"] == "ride" and abs(said["seconds"] - b["t"]) < 240,
+              f"said on that board from the ride's start: {said and said['seconds']:.0f} s ahead, there after {b['t']:.0f} s")
         page.evaluate("() => { window.ride.view.orbit.drag = 1e9; }")  # (the camera at its place, not trailing)
         page.evaluate(FRAMES)
         w, o = page.evaluate(WORN), page.evaluate(LOOK)

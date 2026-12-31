@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Deterministic masks, worker timetable and mounted faces for tools/test_pid_boards.py (#1572).
 import { boardTime, drawBoard, WIDTH, HEIGHT } from '/src/pidDisplay.js';
-import { nextDepartures } from '/src/pidDepartures.js';
+import { nextDepartures, rideLegs } from '/src/pidDepartures.js';
 import { packDay } from '/src/timetablePack.js';
 import { readRuns } from '/src/runCards.js';
 
@@ -51,6 +51,37 @@ export function running() {
   game.clock += 30;
   check(!read().length, 'expired, departed and past calls disappear');
   return 'live delay, player departure, midnight, pause';
+}
+
+// The player's ride with no trip of the day (#1665): its row among the timetable's
+export function ride() {
+  const day = { stopIds: ['a', 'b', 'c', 'd'], callStops: [[0, 1, 2], [0, 1], [0, 1, 2], [3, 0]].map((x) => Int32Array.from(x)),
+    calls: [[0, 100, 190, 200, 0, 380], [0, 100, 0, 220], [0, 0, 0, 90, 0, 300], [0, 0, 0, 50]].map((x) => Int32Array.from(x)) };
+  const legs = rideLegs(['a', 'b', 'c', 'd'], day);
+  check(legs.join() === '100,210,' && legs[2] === null, 'legs: the median trip from stop to stop, none where no tram runs: ' + legs);
+  const stop = (n, id, target, more) => ({ n, i: n, id, name: id.toUpperCase(), target, trip: 0, sched: null, ...more });
+  const stops = [stop(0, 'a', 0), stop(1, 'b', 400), stop(2, 'c', 1000), stop(3, 'd', 1500, { last: true })];
+  const game = { clock: 36000, stops, nextStop: 0, onRun: true, tram: { s: 0 },
+    run: { legs, trips: [{ id: 'ride', line: '22', head: 'Pohořelec' }] } };
+  const calls = [60, 200, 400, 500, 600, 700, 800].map((t, i) => ['t' + i, 36000 + t, '1', 'Kobylisy', 1, 'C']);
+  const at = (id, list = calls) => nextDepartures(list, id, { arrows: { C: 'left' } }, game), mine = (id) => at(id, []).map((r) => r.seconds)[0];
+  stops[0].arrived = true;
+  check(mine('a') === 0 && mine('b') === 100 && mine('c') === 310 && mine('d') === undefined, 'due at each stop ahead by the legs, none at its last');
+  const rows = at('b');
+  check(rows.map((r) => r.seconds).join() === '60,100,200,400,500,600' && rows[1].source === 'ride' && rows[1].line === '22' &&
+    rows[1].destination === 'Pohořelec' && rows[1].arrow === 'left', 'in the order of time, the last row alone pushed off');
+  Object.assign(stops[0], { departClock: 36010, done: true });
+  Object.assign(game, { nextStop: 1, tram: { s: 300 } });
+  check(mine('a') === undefined && mine('b') === 25 && mine('c') === 235, 'gone where it left, the rest of the way ahead');
+  stops[1].arrived = true;
+  check(mine('b') === 0 && mine('c') === 210, 'due while it stands');
+  delete game.run.legs;
+  check(mine('c') === 120, 'without a timetable, by the distance');
+  game.onRun = false;
+  check(!at('c', []).length, 'off its route, or carrying nobody: not on the boards');
+  Object.assign(game, { onRun: true, run: null });
+  check(!at('c', []).length, 'no run: not on the boards');
+  return 'a ride without a trip: legs, order, departure, off its route';
 }
 
 export function connectors() {

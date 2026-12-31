@@ -38,7 +38,7 @@ def mounted_records(data):
 
 
 def checks(data, call):
-    for name in ("layout", "running", "connectors", "fullZip"):
+    for name in ("layout", "running", "ride", "connectors", "fullZip"):
         print("ok", call(name), flush=True)
     needed = ("tram.gtfs.zip", "city.stops.json", "city.graph.json", "city.placement.json")
     missing = [f for f in needed if not (data / f).exists()]

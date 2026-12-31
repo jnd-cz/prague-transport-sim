@@ -104,6 +104,7 @@ import { cityTraffic, readCarFiles, carModels, peopleModels } from './cityTraffi
 import { readRuns, pragueToday, provisional } from './runCards.js';
 import { runRoute, runOf, tripAt, forward, startStop } from './cityRun.js';
 import { dayRoutes, matchDay } from './dayRoutes.js';
+import { rideLegs } from './pidDepartures.js';
 import { listTimetables, dayTimetable, archiveIndex, timetableBuffer, layoutsFor, quietDays, pickQuietDay, timetablePool } from './timetables.js';
 import { feedDays } from './gtfsRuns.js';
 import { CityStep, esc, soundEvents } from './cityStep.js';
@@ -594,6 +595,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
       if (made.error) throw new Error(made.error);
       run = made;
       line = run.rec;
+      run.legs = rideLegs(line.stops.map((st) => st[0]), dayCtx?.day); // (its expected times on the platforms' boards)
       names = new Map(platforms.list.map((p) => [p.id, p.name]));
       console.log(`free ride: line ${servedLine} from ${platform.name} to ${run.trips[0].to} by its platforms: ${line.stops.length} stops, ${(line.length / 1000).toFixed(1)} km, no timetable`);
     } catch (e) {
