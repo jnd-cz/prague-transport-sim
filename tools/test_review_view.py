@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The review page's views from its address (src/reviewView.js, #1020): &from with &at, &hide, &xray, &section, &mark,
-&path and &heights, on line 37 at Libeň's deck (5959, 688), each checked in the page, the mark and the path also in its
-picture. Needs data/ (python -I tools/snapshot.py data-fetch). python -P -E tools/test_review_view.py"""
+&path and &heights, on line 17 at the tram's and the railway's bridges over U Kina by Nádraží Modřany (-2535, -9066),
+each checked in the page, the mark and the path also in its picture. Needs data/ (python -I tools/snapshot.py data-fetch).
+python -P -E tools/test_review_view.py"""
 import io
 import math
 from pathlib import Path
@@ -17,11 +18,12 @@ from shot import site  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 LIMIT = 180_000  # (ms a page load may take)
-# (Libeň: the railway deck over the street, its top at ~212 m, the street under it at ~204 m)
-PLACE = 'line=city&seed=158&keepgeo&review'
-VIEW = (f'{PLACE}&from=5925,672,206&at=5960,700,207&hide=buildings&xray=decks&mark=5947,694:under%20the%20deck'
-        '&path=5935,684;5947,694;5960,706&heights=dem')
-SECTION = f'{PLACE}&at=5947,694,132,25,45&section=5915,662,5979,726,3'
+# (U Kina under the bridges: the street at 191.4-191.9 m, the survey's decks over it at 195.8-197.3 m, #1638; until
+# line 37 was retired, #1436, Libeň's railway deck)
+PLACE = 'line=17&seed=158&keepgeo&review'
+VIEW = (f'{PLACE}&from=-2560,-9067,194&at=-2523,-9065,195&hide=buildings&xray=decks&mark=-2535,-9066:under%20the%20deck'
+        '&path=-2545,-9070;-2535,-9066;-2525,-9064&heights=dem')
+SECTION = f'{PLACE}&at=-2535,-9066,132,25,45&section=-2567,-9098,-2503,-9034,3'
 MAGENTA, CYAN = (255, 43, 214), (0, 229, 255)
 
 
@@ -29,7 +31,7 @@ def near(rgb, want, tol=60):
     return all(abs(a - b) <= tol for a, b in zip(rgb, want))
 
 
-@unittest.skipUnless((ROOT / 'data' / 'line37.json').is_file(), 'needs data/: python -I tools/snapshot.py data-fetch')
+@unittest.skipUnless((ROOT / 'data' / 'line17.json').is_file(), 'needs data/: python -I tools/snapshot.py data-fetch')
 class Views(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -59,7 +61,7 @@ class Views(unittest.TestCase):
         return page
 
     def test_the_address_is_read(self):
-        page = self.load(f'{PLACE}&at=5947,694,132,25,45')
+        page = self.load(f'{PLACE}&at=-2535,-9066,132,25,45')
         v = page.evaluate('''async () => (await import('/src/reviewView.js')).parseView(
           '?from=1,2,3&at=4,5,6&hide=decks,bogus,trees&xray=decks&section=0,0,10,0,3&mark=1,2:a%20b&mark=3,4,5&mark=x&path=0,0;1,1;2,2'
           + '&path=7,7&heights=nonsense')''')
@@ -88,16 +90,16 @@ class Views(unittest.TestCase):
           }
           return {pos: cam.position.toArray(), dir: d.toArray(), T: R.T, parts, at: location.search,
                   heights: R.views.heightAt, legend: !!document.querySelector('#view #rvHeightLegend'),
-                  ground: R.ground.at(5947, 694)};
+                  ground: R.ground.at(-2535, -9066)};
         }''')
-        # (&from=5925,672,206&at=5960,700,207: stands there, looks at the point, its height given)
-        self.assertEqual([round(v, 3) for v in r['pos']], [5925, 206, -672])
-        want = [5960 - 5925, 207 - 206, -(700 - 672)]
+        # (&from=-2560,-9067,194&at=-2523,-9065,195: stands there, looks at the point, its height given)
+        self.assertEqual([round(v, 3) for v in r['pos']], [-2560, 194, 9067])
+        want = [-2523 + 2560, 195 - 194, -(-9065 + 9067)]
         L = math.hypot(*want)
         for a, b in zip(r['dir'], want):
             self.assertAlmostEqual(a, b / L, places=3)
-        self.assertEqual(r['T']['z'], 207)
-        self.assertIn('from=5925,672,206', page.evaluate('location.search'))  # (kept: the camera was not moved by hand)
+        self.assertEqual(r['T']['z'], 195)
+        self.assertIn('from=-2560,-9067,194', page.evaluate('location.search'))  # (kept: the camera was not moved by hand)
         p = r['parts']
         self.assertEqual(p['buildings']['visible'], 0)
         self.assertGreater(p['buildings']['hidden'], 0)
@@ -119,7 +121,7 @@ class Views(unittest.TestCase):
           const R = window.review, cv = R.canvas, cam = R.camera, V = cam.position.constructor;
           const px = (x, y, z) => { const v = new V(x, z, -y).project(cam);
             return [Math.round((v.x + 1) / 2 * cv.clientWidth), Math.round((1 - v.y) / 2 * cv.clientHeight)]; };
-          return {mark: px(5947, 694, R.ground.at(5947, 694)), path: px(5941, 689, R.ground.at(5941, 689) + 0.12)};
+          return {mark: px(-2535, -9066, R.ground.at(-2535, -9066)), path: px(-2540, -9068, R.ground.at(-2540, -9068) + 0.12)};
         }''')
         with Image.open(io.BytesIO(page.screenshot())) as im:
             im = im.convert('RGB')
@@ -140,7 +142,7 @@ class Views(unittest.TestCase):
           const o = R.views.ortho, d = new V();
           o.getWorldDirection(d);
           return {planes: planes.length, ortho: !!o?.isOrthographicCamera, dir: d.toArray(),
-                  mid: inSlab(5947, 694, 210), off: inSlab(5947 + 3, 694 - 3, 210), scale: R.views.scale(),
+                  mid: inSlab(-2535, -9066, 198), off: inSlab(-2535 + 3, -9066 - 3, 198), scale: R.views.scale(),
                   labels: R.views.sectionGroup.children.filter((c) => c.isSprite).length,
                   url: location.search};
         }''')

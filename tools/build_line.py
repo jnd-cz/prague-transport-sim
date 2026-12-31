@@ -10,8 +10,8 @@ Sources:
 Usage:  python -P -E tools/build_line.py --line N [--headsign "..."] [--refresh] [--fetch]
         python -P -E tools/build_line.py --line 9 --then 10      (one vehicle run: 9, continuing as 10)
 The sources come from the pinned snapshot in raw/; output goes to data/lineN.json. A terrain grid that is
-not in raw/, or covers too little of the route's box, is an error unless --fetch downloads it (then publish
-a new snapshot before data-publish). --refresh redoes the cached OSM answers; with --fetch it also
+not in raw/, or covers too little of the route's box, is put together from the other lines' grids; where these do
+not hold it either, that is an error unless --fetch downloads it (then publish a new snapshot before data-publish). --refresh redoes the cached OSM answers; with --fetch it also
 downloads the terrain again.
 
 With --then, the path is not taken from the OSM route relations (they describe the regular
@@ -21,6 +21,7 @@ track network; the corridor queries then use the matched OSM ways.
 import base64
 import csv
 import datetime as dt
+import glob
 import io
 import json
 import math
@@ -390,6 +391,36 @@ def read_tiff_f32(data):
     return out
 
 
+def terrain_of_others(e0, n0, e1, n1):
+    """(grid, extent) of the box (S-JTSK, whole cells) put together from the grids raw/ holds for the other lines, or None
+    where they miss a cell nearer the route than half the margin. They are one export on one lattice: where two overlap
+    they hold the same heights (all 734,461 cells in line 9's box, 2026-12-31, #1436), so a line whose route is new needs
+    no download. A cell none holds, out in the margin, is no data: filled from its neighbours like the export's own."""
+    s = DEM_STEP
+    nx, ny = round((e1 - e0) / s), round((n1 - n0) / s)
+    grid, had = [[-9999.0] * nx for _ in range(ny)], [bytearray(nx) for _ in range(ny)]
+    for meta_path in sorted(glob.glob(os.path.join(ROOT, "raw", "**", "terrain5514.json"), recursive=True)):
+        with open(meta_path) as f:
+            ext = json.load(f)["extent"]
+        if ext["xmax"] <= e0 or ext["xmin"] >= e1 or ext["ymax"] <= n0 or ext["ymin"] >= n1 or ext["xmin"] % s or ext["ymax"] % s:
+            continue
+        with open(meta_path[:-5] + ".tif", "rb") as f:
+            g = read_tiff_f32(f.read())
+        if round((ext["xmax"] - ext["xmin"]) / s) != len(g[0]) or round((ext["ymax"] - ext["ymin"]) / s) != len(g):
+            continue   # (cells of another size)
+        c0, r0 = round((ext["xmin"] - e0) / s), round((n1 - ext["ymax"]) / s)
+        for r in range(max(0, r0), min(ny, r0 + len(g))):
+            row = g[r - r0]
+            for c in range(max(0, c0), min(nx, c0 + len(row))):
+                if not had[r][c]:
+                    grid[r][c], had[r][c] = row[c - c0], 1
+    k = min(int(DEM_MARGIN / 2 / s), (nx - 1) // 2, (ny - 1) // 2)
+    if not all(all(row[k:nx - k]) for row in had[k:ny - k]):
+        return None
+    print(f"terrain: {nx}x{ny} grid put together from the other lines' ({sum(nx - sum(r) for r in had)} cells of its margin in none)")
+    return grid, {"xmin": e0, "ymin": n0, "xmax": e1, "ymax": n1}
+
+
 def fetch_terrain(P, x_min, x_max, y_min, y_max):
     """Bare-earth elevation grid (DEM_STEP m) for the box (game metres) on the S-JTSK grid: cell edges
     at whole multiples of DEM_STEP in S-JTSK, as the survey data. Cached in raw/terrain5514.*"""
@@ -406,7 +437,8 @@ def fetch_terrain(P, x_min, x_max, y_min, y_max):
         short = max(0.0, ext["xmin"] - e0, ext["ymin"] - n0, e1 - ext["xmax"], n1 - ext["ymax"])
     # a cached grid a few cells short (the route's ends moved) still leaves most of the margin; one short
     # by more than half of it no longer surrounds the route (a cache miss used to download silently, #223)
-    if not have or short > DEM_MARGIN / 2 or (REFRESH and FETCH):
+    made = terrain_of_others(e0, n0, e1, n1) if (not have or short > DEM_MARGIN / 2) and not FETCH else None
+    if not made and (not have or short > DEM_MARGIN / 2 or (REFRESH and FETCH)):
         rel = os.path.relpath(path, ROOT).replace(os.sep, "/")
         if not FETCH:
             why = "not in raw/" if not have else f"covers the route's box {short:.0f} m short of its {DEM_MARGIN:.0f} m margin"
@@ -429,12 +461,15 @@ def fetch_terrain(P, x_min, x_max, y_min, y_max):
         with replacing(meta_path, "w") as f:
             json.dump(meta, f)
         print(f"terrain: {rel} downloaded: publish a snapshot with it before data-publish")
-    elif short:
+    elif short and not made:
         print(f"terrain: the cached grid covers the route's box {short:.0f} m short of the margin (kept)")
-    with open(path, "rb") as f:
-        grid = read_tiff_f32(f.read())
-    with open(meta_path) as f:
-        ext = json.load(f)["extent"]
+    if made:
+        grid, ext = made
+    else:
+        with open(path, "rb") as f:
+            grid = read_tiff_f32(f.read())
+        with open(meta_path) as f:
+            ext = json.load(f)["extent"]
     h, w = len(grid), len(grid[0])
     de = (ext["xmax"] - ext["xmin"]) / w
     dn = (ext["ymax"] - ext["ymin"]) / h

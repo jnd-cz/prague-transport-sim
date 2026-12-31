@@ -112,7 +112,7 @@ the tool changes that produced it.
 snapshot): the build would not come from the snapshot it names. Publish a snapshot with the new files first;
 `--allow-drift` overrides it on purpose and writes the difference into the note. The build tools read only the
 snapshot: `geoportal.py`, `city_terrain.py` and `build_line.py` (its 10 m terrain grid, also when the cached grid
-covers less than half of its margin around the route) stop at an answer, tile or grid missing from `raw/` and name it,
+covers less than half of its margin around the route, and the other lines' grids do not hold the box either, #1436) stop at an answer, tile or grid missing from `raw/` and name it,
 and download it only with `--fetch` (#223).
 
 **Tiles** (#715 stage D): the city's tiles as the page fetches them, two files a tile in `data/tiles/` (maintainer,
