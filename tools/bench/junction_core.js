@@ -43,14 +43,14 @@ class Core extends JunctionCore {
 // both: s two groups that conflict were open together, by kinds (near: those of the plan's `close` pairs), clears: starts too soon after another's end, puts,
 // asked: how many trams and walkers came, and the sum of their times (the same for every program), passes: trams that went, watched: those with cars that may turn left over their way then }.
 export function drive(plan, { t = 3600, seed = 1, trams = {}, walkers = 60, flood = false, holdAll = false, ahead: lead = 20, today = null, prefer = null, target } = {}) {
-  const rand = rng(seed), kind = new Map(plan.groups.map((g) => [g.id, g.kind]));
+  const rand = rng(seed), more = rng(seed + 104729), kind = new Map(plan.groups.map((g) => [g.id, g.kind]));
   const C = today ? new Today(today, rng(seed + 7919)) : new Core(plan, { prefer, ...(target ? { target } : {}) });
   // (a crossing two of today's records have is one group of the plan: its button is that of the record measured)
   const pressed = today && new Map(today.flatMap((r) => r.groups.map((g) => [g.id, !!g.button])));
   const G = plan.groups.filter((g) => C.has(g.id)).map((g) => (today && g.kind === 'walk' ? { ...g, button: pressed.get(g.id) } : g)).map((g) => ({ ...g, was: C.on(g.id), at: C.on(g.id) ? 0 : -1e6, since: C.on(g.id) || g.kind === 'tram' || g.button ? null : 0,
     next: Infinity, queue: [], freed: 0, blocked: false, shown: null, ready: null, held: 0 }));
   const by = new Map(G.map((g) => [g.id, g])), out = { bad: [], waits: { car: [], walk: [], tram: [] }, worst: {}, both: {}, near: {}, clears: {}, puts: 0, green: {}, over: 0, held: 0, passes: 0, watched: 0, asked: [0, 0] };
-  const bad = (...x) => { if (out.bad.length < 20) out.bad.push([plan.ctl, seed, +now.toFixed(2), ...x]); };
+  const said = {}, bad = (...x) => { if ((said[x[0]] = (said[x[0]] ?? 0) + 1) <= 20) out.bad.push([plan.ctl, seed, +now.toFixed(2), ...x]); };   // (20 of a kind)
   const pairs = plan.ig.map(([a, b, ab, ba]) => [by.get(a), by.get(b), ab, ba]).filter(([a, b]) => a && b);
   const soft = (plan.soft ?? []).map(([a, b]) => [by.get(a), by.get(b)]).filter(([a, b]) => a && b);
   const foes = new Map(G.map((g) => [g.id, []]));
@@ -122,9 +122,9 @@ export function drive(plan, { t = 3600, seed = 1, trams = {}, walkers = 60, floo
     } else if (flood && !today) for (const g of G) if (g.blocked && rand() < 0.01) { g.blocked = false; C.block(g.id, false); }
     // (cars before a tram on its own track, any street's: a while, now and then)
     if (flood && !today) for (const g of G) if (g.kind === 'tram') {
-      if (cars.length && rand() < 0.003) g.cars = { id: cars[Math.floor(rand() * cars.length)].id, till: now + 40 * rand() };
+      if (cars.length && more() < 0.003) g.cars = { id: cars[Math.floor(more() * cars.length)].id, till: now + 40 * more() };
       if (g.cars && now < g.cars.till) { C.flush(g.id, g.cars.id); for (const q of g.queue) if (q.from <= now) q.behind = Math.min(LATE, now - q.from); } else g.cars = null;
-      if (rand() < 0.002) C.close(g.id);
+      if (more() < 0.002) C.close(g.id);
     }
     if (holdAll) for (const g of G) if (g.kind === 'tram') C.hold(g.id);
     const before = today ? null : new Map(G.map((g) => [g.id, C.byId.get(g.id).at])), long = today ? [] : C.trams.map((g) => g.stretched);

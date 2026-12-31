@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 FILES = ("city.junctions.json", "city.graph.json", "city.roads.json", "city.heads.json", "city.routes.json", "city.lanes.json", "city.limits.json")
 CITY = all((ROOT / "data" / f).exists() for f in FILES)
 SECS = 900          # s each plan runs
-CAPS = {"tram": 115, "walk": 110, "car": 125}    # s nobody waits longer than, but in an area of more than FEW stages:
+CAPS = {"tram": 115, "walk": 111, "car": 125}    # s nobody waits longer than (walk: j290928176's own limit), but in an area of more than FEW stages:
 FEW, MORE = 5, 10    # s each stage more may add there, its least green and the seconds between
 MOST, LARGE = 7, 5   # the stages of the largest area, and the areas of more than FEW: with the lanes of nearly every car head lit
 #                      (#1160) and a tram head at the track its trams use (#1607), 2026-12-30. A build that needs more says why
@@ -97,7 +97,7 @@ DRIVE = """async ([plans, opts, broken]) => {
       const trams = Object.fromEntries(p.groups.filter((g) => g.kind === 'tram').map((g) => [g.id, (p.trips?.[g.id] ?? 0) * PEAK]));
       const r = drive(p, { ...opts, trams });
       out.n++;
-      out.bad.push(...r.bad.slice(0, 2));
+      out.bad.push(...r.bad.filter((b, i, all) => all.findIndex((c) => c[3] === b[3]) === i));   // (the first of each kind)
       out.over = Math.max(out.over, r.over);
       out.held = Math.max(out.held, r.held);
       out.puts += r.puts;
@@ -847,11 +847,15 @@ class Core(unittest.TestCase):
     @unittest.skipUnless(CITY, "no city files in data/ (python -I tools/fetch_data.py)")
     def test_a_broken_core_is_caught(self):
         some = [p for p in self.plans if len(p["stages"]) > 2 and p["trips"]][:40]
+        # (cars and the walkers they turn over cleared at one moment, the walkers looked at first: in the city's plans that fell to chance, once in 369 areas)
+        at_once = {"ctl": "jtest", "groups": [{"id": "u", "kind": "walk", "min": 5}, {"id": "c", "kind": "car", "min": 5}, {"id": "d", "kind": "car", "min": 5}],
+                   "soft": [["c", "u", 7]], "ig": [["c", "d", 5, 5], ["d", "u", 5, 5]], "stages": [{"groups": ["c", "u"], "min": 5, "green": 20}, {"groups": ["d"], "min": 5, "green": 20}]}
+        self.assertEqual(self.drive([at_once], flood=True, t=1800)["bad"], [])
         for broken, said in (("early", "started too soon"), ("greedy", "waited past its limit"), ("short", "green too short"),
                              ("blind", "conflicting groups open together"), ("rude", "walkers start under turning cars"), ("dark", "green without its red and amber"),
                              ("handoff", "started as the other ended"), ("together", "cars start with the walkers they turn over"),
                              ("patient", "waited past its limit"), ("late", "waited past its limit")):
-            r = self.drive(some, broken, flood=True, t=1800, holdAll=broken == "patient")
+            r = self.drive([at_once] if broken == "together" else some, broken, flood=True, t=1800, holdAll=broken == "patient")
             self.assertIn(said, {b[3] for b in r["bad"]}, broken)
 
     @unittest.skipUnless(CITY, "no city files in data/ (python -I tools/fetch_data.py)")
