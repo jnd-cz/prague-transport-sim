@@ -663,8 +663,9 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     const jr = await load.get('data/city.junctions.json');
     if (!jr.ok) throw new Error(`data/city.junctions.json: ${jr.status}`);
     // (`core=1`: the controller core on the build's plans, where they are of this junction file; else today's program, #33)
-    const pr = q.get('core') === '1' ? await load.get('data/city.plans.json') : null;
-    junctions = new CityJunctions(await jr.json(), placement, graph, runSeed(), {}, pr && { plans: pr.ok ? await pr.json() : null, bytes: jr.bytes });
+    const plans = async () => { const r = await load.get('data/city.plans.json'); return r.ok ? r.json().catch(() => ({})) : null; };
+    const asked = q.get('core') === '1' ? { plans: await plans().catch(() => null), bytes: jr.bytes } : null;
+    junctions = new CityJunctions(await jr.json(), placement, graph, runSeed(), {}, asked);
     console.log(`free ride: ${junctions.recs.length} junctions with a tram head (${junctions.byHead.size} heads)${junctions.plans ? ', run by the controller core (core=1)' : ''}`);
     if (junctions.program.why) console.warn(`core=1: today's signal program runs, ${junctions.program.why}`);
   } catch (e) { console.warn('free ride: the junctions not read, no signal shows an aspect', e); }

@@ -38,7 +38,7 @@ class Core extends JunctionCore {
 
 // One plan for `t` s. trams: calls an hour of each tram group (by id), each `ahead` s before the tram is there, or `flood`: every tram group always has a tram
 // calling, half of which cannot use their go, some of which stand in the junction after it, some of which say again and
-// again that they are ready in a second, cars before some on their own track (LATE s more for those), goes ended early, walkers always at their buttons and ways on blocked now and then; `holdAll`: every
+// again that they are ready in a second, cars before some on their own track (their limit runs from the last that was said, LATE s on at most), goes ended early, walkers always at their buttons and ways on blocked now and then; `holdAll`: every
 // tram group is said to have a tram in the junction all the time. Returns { bad: [what broke], waits: { kind: [s] }, worst: { kind: [s, id] },
 // both: s two groups that conflict were open together, by kinds (near: those of the plan's `close` pairs), clears: starts too soon after another's end, puts,
 // asked: how many trams and walkers came, and the sum of their times (the same for every program), passes: trams that went, watched: those with cars that may turn left over their way then }.
@@ -123,7 +123,8 @@ export function drive(plan, { t = 3600, seed = 1, trams = {}, walkers = 60, floo
     // (cars before a tram on its own track, any street's: a while, now and then)
     if (flood && !today) for (const g of G) if (g.kind === 'tram') {
       if (cars.length && rand() < 0.003) g.cars = { id: cars[Math.floor(rand() * cars.length)].id, till: now + 40 * rand() };
-      if (g.cars && now < g.cars.till) { C.flush(g.id, g.cars.id); for (const q of g.queue) q.behind = true; if (rand() < 0.01) C.close(g.id); } else g.cars = null;
+      if (g.cars && now < g.cars.till) { C.flush(g.id, g.cars.id); for (const q of g.queue) if (q.from <= now) q.behind = Math.min(LATE, now - q.from); } else g.cars = null;
+      if (rand() < 0.002) C.close(g.id);
     }
     if (holdAll) for (const g of G) if (g.kind === 'tram') C.hold(g.id);
     const before = today ? null : new Map(G.map((g) => [g.id, C.byId.get(g.id).at])), long = today ? [] : C.trams.map((g) => g.stretched);
@@ -175,7 +176,7 @@ export function drive(plan, { t = 3600, seed = 1, trams = {}, walkers = 60, floo
       for (const q of g.queue) {
         if (q.met || q.from > now) continue;
         if (q.held === undefined || g.blocked) q.held = was;
-        if (on && !g.blocked) { q.met = true; waited(g, Math.max(0, now - Math.max(q.from, g.freed)), q.held, g.id, q.behind ? LATE : 0); }
+        if (on && !g.blocked) { q.met = true; waited(g, Math.max(0, now - Math.max(q.from, g.freed)), q.held, g.id, q.behind ?? 0); }
       }
     }
     for (const [a, b] of pairs) if (a.was && b.was) {
@@ -187,7 +188,7 @@ export function drive(plan, { t = 3600, seed = 1, trams = {}, walkers = 60, floo
     if (!today && C.log.length && C.log.at(-1).why === 'put in' && C.log.at(-1).t !== puts) { puts = C.log.at(-1).t; out.puts++; }
   }
   for (const g of G) if (g.since !== null && !g.blocked) waited(g, now - g.since, g.held, `${g.id} (not yet)`);
-  for (const g of G) for (const q of g.queue) if (!q.met && q.from < now && !g.blocked) waited(g, now - Math.max(q.from, g.freed), q.held ?? held, `${g.id} (not yet)`, q.behind ? LATE : 0);
+  for (const g of G) for (const q of g.queue) if (!q.met && q.from < now && !g.blocked) waited(g, now - Math.max(q.from, g.freed), q.held ?? held, `${g.id} (not yet)`, q.behind ?? 0);
   out.stages = today ? C.J.map((j) => j.stages.length) : [plan.stages.length];
   out.bounds = today ? null : Object.fromEntries(C.groups.map((g) => [g.id, g.bound]));
   return out;

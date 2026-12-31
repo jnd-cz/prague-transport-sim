@@ -2,7 +2,8 @@
 
 Status: **proposed**. It decides how signals work from here on: #33's controller, the signal part of #1160 (nobody
 waits for good), #1195 (the city's heads) and the distant signals. A prototype is in this PR:
-`tools/junction_plan.py` makes the plans and `src/junctionCore.js` runs them. Nothing in the game reads either yet.
+`tools/junction_plan.py` makes the plans and `src/junctionCore.js` runs them. The city's page runs them behind `?core=1`
+(step 1); nothing else in the game reads either yet.
 
 Two of the maintainer's points came with the task on 2026-12-22 and are written nowhere else: a distant signal belongs to
 its junction and is solved here, and a timetable's tram must never wait for good.
@@ -466,7 +467,7 @@ the `simulation` row. Every step keeps the garbage test.
 It limits every wait without waiting for the areas, and is measured against the same records. It needs no new source,
 but it does need **a new built file**: the core takes stages, intergreens and least greens, and only the build makes them.
 
-**The build** writes `data/city.plans.json`, one plan per record of today (`from_record`), 102 kB compressed. Only
+**The build** writes `data/city.plans.json`, one plan per record of today (`from_record`; its size is in [the build's table](../world-build.md)). Only
 `?core=1` loads it. The rebuild owner publishes it; no line is rebuilt. Step 3 folds the plans into the junction file.
 
 **The page** changes `src/cityJunctions.js`; `src/coreProgram.js` is the core under today's names:
@@ -476,10 +477,10 @@ but it does need **a new built file**: the core takes stages, intergreens and le
 | `request`, `move`, `hold`, `called`, `aspect`, `open` | the same names |
 | `leave(id)` | the same; the tram may be named |
 | `clock`, `green.has(id)` | `now`, `toGo(id) === 0` |
-| `starting` (the call bar's last 3 s, the hand call) | `toGo(id)`, null while nothing is decided |
+| `starting` (the call bar's last 3 s, the hand call) | `toGo(id)`, Infinity while nothing is decided |
 | `stage`, `next`, `waiting` (the overlay's line) | `report()` |
 | `pulse(cid)`: a wire contact calls or checks out | one check-in is one call to several groups, and its check-out withdraws it from all. The page names the tram, so a check-out takes that tram's own call |
-| `sect`, `inside`, `gone`: collectors counted in a shared section | counted beside the core, which is told `block(entry, true)`. The two ends take turns: the one that waited while the other had its go comes next |
+| `sect`, `inside`, `gone`: collectors counted in a shared section | counted beside the core, which is told `block(entry, true)`. The two ends take turns: the one that waited while the other had its go comes next, at its limit at the latest once the section is empty. The stage is not held for a tram inside before its next head, as today's is: that tram's own call there is served within its limit |
 | `ending`, `stretched`, `held` (seconds of warning and hold left, for the autopilot) | `warnLeft`, `holdLeft`, on both programs |
 | `yields`: the walkers of a crossing on demand wait for a gap between trams (#1309) | the core reads it: they wait while a tram has called, but no longer than their own limit |
 | `flush`: cars queued before a tram on its track (#1190) | the city uses it too (`CityJunctions.queue`), so the core has it: the cars' stage first, and the tram's limit put off by 20 s at most |

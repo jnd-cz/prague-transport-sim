@@ -7,13 +7,15 @@
 //   calls, and the check-out withdraws it from all of them. The page knows the tram (`who`), so a check-out takes the
 //   tram's own call, never the next tram's; with nobody named, the oldest of the group that goes or went last.
 // - **A shared section** (the record's `sections`, #1218): counted here from its contacts, and the core told that the way
-//   on is taken (`block`). The entry's go ends behind the last collector that called it. A way that waited while the other
-//   had its go comes next, before the other goes again: a section is outside the core's limits.
+//   on is taken (`block`). The entry's go ends behind the last collector that called it, or once a tram at the other end
+//   has waited its limit, however many follow. A way that waited while the other had its go comes next, before the other
+//   goes again. Trams still inside are waited for: that is outside the limit.
 import { JunctionCore, AMBER, HOLD } from './junctionCore.js';
 import { crc32 } from './buildId.js';
 
 const ENTRY_GAP = 3;    // s after the last collector entered a shared section its entry's go ends (src/junction.js)
 const STALE = 240;      // s after which a collector counted in a section with no check-out is forgotten (the same)
+const FORMAT = 1;       // of data/city.plans.json (tools/junction_plan.py)
 
 export class CoreProgram extends JunctionCore {
   // plan: the record's own (tools/junction_plan.py `records`); rec: its contacts and shared sections
@@ -61,8 +63,11 @@ export class CoreProgram extends JunctionCore {
       for (const id of gs) this._enter(id, who);
       return gs;
     }
-    const id = this._checkedOut(gs, who);
+    // (two heads of one track may check out by one contact, ct2203514435's: the tram is past them both, so its oldest call of
+    // each goes, and no call of its next collector's)
+    const id = this._checkedOut(gs, who), keys = who === null ? [] : gs.map((i) => this._call(this.byId.get(i), who)?.who).filter(Boolean);
     if (id !== null) this.leave(id, who);
+    for (const key of new Set(keys)) this._withdraw((c) => c.who === key);
     return id;
   }
 
@@ -133,7 +138,7 @@ export class CoreProgram extends JunctionCore {
     }
     if (this.first && (this.first.g.on || !waits(this.first))) this.first = null;
     for (const e of this.entries.values()) {
-      const { g, other } = e, taken = other.inside.length > 0 || this.first === other;
+      const { g, other } = e, taken = other.inside.length > 0 || this.first === other || (g.on && waits(other) && clock - other.g.since >= other.g.bound);   // (that ends a go; both late, neither keeps the other out)
       this.block(g.id, taken);
       if (g.on && (taken || (!g.calls.length && clock - e.lastIn >= ENTRY_GAP))) this.close(g.id);
     }
@@ -186,11 +191,13 @@ export class CoreProgram extends JunctionCore {
 }
 
 // The plans the page may run: { plans: Map(controller -> plan) } where data/city.plans.json is of this junction file and
-// this graph and has every record's groups; else { plans: null, why } and today's program runs. bytes: the junction file's.
+// this graph and has every record's groups; else { plans: null, why } and today's program runs. file: null where there is
+// none, anything else that is no such file where it cannot be read. bytes: the junction file's.
 // demand: the controllers of an on-demand crossing (src/cityJunctions.js), whose walkers the plan must have.
 export function readPlans(file, junctions, bytes, demand) {
   const no = (why) => ({ plans: null, why });
   if (!file) return no('there is no data/city.plans.json (tools/rebuild.py junction_plan)');
+  if (file.format !== FORMAT || !Array.isArray(file.plans)) return no(`data/city.plans.json cannot be read (format ${file.format}, the page's is ${FORMAT})`);
   if (file.graph !== junctions.graph) return no(`data/city.plans.json is of graph build ${file.graph}, data/city.junctions.json of ${junctions.graph}`);
   const crc = crc32(bytes);
   if (file.junctions !== crc) return no(`data/city.plans.json was made from another data/city.junctions.json (${file.junctions}, this one is ${crc})`);

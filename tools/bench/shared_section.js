@@ -90,7 +90,7 @@ export async function run({ from = 7 * 3600, to = 9 * 3600, seed = 1, junction =
     const c = J.ctl.get(rec.ctl);
     ways.forEach((W, k) => {
       W.queue = Math.max(W.queue, queue[k]);
-      const open = !!c && c.J.green.has(W.g);
+      const open = !!c && c.J.toGo(W.g) === 0;
       if (open && W.open === null) { W.open = t; W.goes++; }
       if (!open && W.open !== null) { W.goS += t - W.open; W.open = null; }
     });

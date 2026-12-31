@@ -782,7 +782,7 @@ class Core(unittest.TestCase):
         self.assertTrue(all(r["waits"].values()))
         # (the limits themselves, not by the core's word: s nobody waits longer than, but for trams that stand in the junction)
         for k, (s, _id, _ctl, more) in r["worst"].items():
-            self.assertLessEqual(s, CAPS[k] + more + (10 if flood else 0), r["worst"])
+            self.assertLessEqual(s, CAPS[k] + more + ((30 if k == "tram" else 10) if flood else 0), r["worst"])   # (flooded: HOLD; a tram behind cars LATE too)
         self.assertLessEqual(r["held"], 10 if flood else 0)
 
     @unittest.skipUnless(CITY, "no city files in data/ (python -I tools/fetch_data.py)")

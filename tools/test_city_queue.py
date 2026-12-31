@@ -76,8 +76,9 @@ STARTS = """([from, span, step]) => {
 }"""
 
 
-def main_test(base):
+def main_test(base, core=False):
     errors, fails = [], []
+    more = "&core=1" if core else ""
 
     def check(ok, what):
         print(("ok   " if ok else "FAIL ") + what.encode("ascii", "replace").decode())
@@ -89,12 +90,12 @@ def main_test(base):
         page = browser.new_page()
         page.set_default_timeout(600000)
         page.on("pageerror", lambda e: errors.append(str(e)))
-        page.goto(f"{base}/index.html?line=city&radio=0&at={AT[0]},{AT[1]}")
+        page.goto(f"{base}/index.html?line=city&radio=0{more}&at={AT[0]},{AT[1]}")
         page.wait_for_function("() => window.ride && window.ride.trams")
         spots = {name: page.evaluate(WHERE, name) for name in PLACES}
         total = 0
         for name, w in spots.items():
-            page.goto(f"{base}/index.html?line=city&radio=0&at={w['x']:.1f},{w['y']:.1f}")
+            page.goto(f"{base}/index.html?line=city&radio=0{more}&at={w['x']:.1f},{w['y']:.1f}")
             page.wait_for_function("() => window.ride && window.ride.trams")
             r = page.evaluate(STARTS, [FROM, SPAN, STEP])
             total += len(r)
@@ -104,6 +105,8 @@ def main_test(base):
             check(not soon, f"{name}: {len(r)} starts behind another, none within {MIN_AFTER} s of the one ahead's {[(x['id'], x['after']) for x in soon][:4]}")
             check(not hard, f"{name}: the second's hardest braking over a second in its first minute within {MOST} m/s2 {[(x['id'], x['brake'], x['why']) for x in hard][:4]}")
         check(total >= 5, f"starts behind another at the two termini: {total}")
+        if core:
+            check(page.evaluate("() => window.ride.junctions.program.runs") == "core", "the controller core ran the junctions (--core)")
         browser.close()
     check(errors == [], f"page errors {errors[:3]}")
     return fails
@@ -112,6 +115,7 @@ def main_test(base):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default=serve.ROOT, help="the checkout to serve (default this one; another: the base's numbers)")
+    ap.add_argument("--core", action="store_true", help="the same with the controller core running the junctions (?core=1, #33)")
     args = ap.parse_args()
     if not all(os.path.exists(os.path.join(args.root, "data", f)) for f in NEEDS):
         print("skipped: needs " + ", ".join(NEEDS))
@@ -121,7 +125,7 @@ if __name__ == "__main__":
     server.identity, server.rate, server.lan = None, 0, False
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
-        fails = main_test(f"http://127.0.0.1:{server.server_port}")
+        fails = main_test(f"http://127.0.0.1:{server.server_port}", args.core)
     finally:
         server.shutdown()
     print("a terminus's queue:", "OK" if not fails else f"{len(fails)} failed")

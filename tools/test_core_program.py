@@ -16,9 +16,13 @@ import sys
 import unittest
 import zlib
 
+from playwright.sync_api import sync_playwright
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import junction_plan as jp  # noqa: E402
 import test_junction as today  # noqa: E402
+import gpu  # noqa: E402
+from headless import serve, stop_server  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 CITY = all((ROOT / "data" / f"city.{n}.json").exists() for n in ("junctions", "placement", "heads", "routes", "graph"))
@@ -40,6 +44,10 @@ assert "CoreProgram" in SIM and "s.gs.map" in SIM and "out.bounds" in SIM
 def record(kinds, conflicts, **more):
     return {"ctl": "jtest", "groups": [{"id": i, "kind": k.rstrip("!"), "heads": [i], **({"button": True} if k.endswith("!") else {})} for i, k in kinds.items()],
             "conflicts": [[a, b, 10.0, 10.0] for a, b in conflicts], **more}
+
+
+LATE = 20      # s (src/junctionCore.js): from there on the wait of a tram with cars before it counts
+SECOND = 90    # s from a tram's unused go to its next: a turn of the core's three stages at their usual greens, 60 today
 
 
 class Plans(unittest.TestCase):
@@ -131,22 +139,35 @@ class Scenes(today.Controller):
         self.assertAlmostEqual(r["called"]["tSW"], go + 12 - 60, delta=0.6)
         r = self.run_plan(rec, t=400, asks=ask, leaves=[{"t": go + 6, "id": "tSW"}])
         self.safe(r)
-        self.assertLess(r["goes"]["tSW"][1] - go, 90)
+        go2 = r["goes"]["tSW"][1]
+        self.assertLess(go2 - go, SECOND, "the turn's length is the core's own")
+        r = self.run_plan(rec, t=400, asks=ask, leaves=[{"t": go + 6, "id": "tSW"}, {"t": go2 + 6, "id": "tSW"}])
+        self.safe(r)
+        self.assertEqual(r["greens"]["tSW"], 2)
+        self.assertAlmostEqual(r["called"]["tSW"], go2 + 6 - 60, delta=0.6)
 
     def test_the_cars_queued_before_a_tram_go_first(self):
-        # (today's scene, #1190: the cars go at first, stay while they are said to stand there, and the tram's go comes after
-        # them; the queue gone, within the least green and the change. 40 s of cars: longer, and the tram's limit comes)
+        # (today's scene, #1190: the cars go at first, stay while they are said to stand there, no go of the tram's in between,
+        # and it comes after them, within the least green and the change. A queue that lasts longer is cut where the tram's
+        # limit needs it, with room for the other street's turn (83.5 s here): today's program holds the tram for good. The limit runs
+        # from LATE s after the call)
         ids = ["t", "c1", "c2"]
         rec = record({"t": "tram", "c1": "car", "c2": "car"}, [("t", "c1"), ("t", "c2"), ("c1", "c2")])
         asks = [{"t": t, "id": "t"} for t in range(60, 300, 10)]
         for g in ids[1:]:
-            r = self.run_plan(rec, t=300, asks=asks, leaves=[], flushes=[{"from": 60, "to": 100, "id": "t", "g": g}])
+          for till in (80, 200):
+            r = self.run_plan(rec, t=300, asks=asks, leaves=[], flushes=[{"from": 60, "to": till, "id": "t", "g": g}])
             self.kept(r)
             goes, ends = r["goes"].get(g, []), r["ends"].get(g, [])
             go = max([0] + [t for t in goes if t <= 60]) if any(a <= 60 < b for a, b in zip([0] + goes, ends)) else next(t for t in goes if t > 60)
             self.assertLess(go, 60 + 8 + 10, (g, r["goes"]))
-            self.assertGreaterEqual(next(t for t in ends if t > max(go, 60)), 80, (g, r["goes"], r["ends"]))
-            self.assertLess(next(t for t in r["goes"]["t"] if t >= 100), 100 + 8 + 10 + 10, (g, r["goes"]))
+            end, tram = next(t for t in ends if t > max(go, 60)), next(t for t in r["goes"]["t"] if t > 60)
+            if till == 80:
+                self.assertGreaterEqual(end, till, (g, r["goes"], r["ends"]))
+                self.assertTrue(till < tram < till + 8 + 10 + 10, (g, r["goes"]))
+            else:
+                self.assertGreaterEqual(end, 80, (g, r["goes"], r["ends"]))
+                self.assertTrue(60 + LATE < tram <= 60 + LATE + r["bounds"]["t"] + 0.6, (g, r["goes"], r["bounds"]))
 
     def test_a_shared_section_is_one_way_at_a_time(self):
         rec, _ = today.interlaced()
@@ -186,14 +207,23 @@ class Scenes(today.Controller):
 class Program(unittest.TestCase):
     """src/coreProgram.js: what the page asks of the core and today's controller does not have."""
 
-    setUpClass = classmethod(today.Controller.setUpClass.__func__)
+    @classmethod
+    def setUpClass(cls):
+        faulthandler.dump_traceback_later(240, exit=True)
+        cls.server, cls.url = serve(0)
+        cls.pw = sync_playwright().start()
+        cls.browser = gpu.launch(cls.pw)[0]
+        cls.page = cls.browser.new_page()
+        cls.page.route("**/junction-test", lambda r: r.fulfill(body="<!doctype html>", content_type="text/html"))
+        cls.page.goto(cls.url + "/junction-test")
+
     tearDownClass = classmethod(today.Controller.tearDownClass.__func__)
 
     def ask(self, rec, script, demand=False, **more):
         """script(J, out, to(t)) on the record's core; to(t): run on to t, `each` before every 0.1 s."""
         return self.page.evaluate("""async ([rec, plan, more]) => {
           const { CoreProgram } = await import('/src/coreProgram.js');
-          const J = new CoreProgram(plan, rec), out = {};
+          const J = new CoreProgram(plan, rec), out = {};   // (rec: the script's too)
           const to = (t, each = null) => { while (J.clock < t - 1e-9) { each?.(); J.update(0.1); } };
           (""" + script + """)(J, out, to, more);
           return out;
@@ -218,6 +248,37 @@ class Program(unittest.TestCase):
           to(60); J.pulse('outT', J.clock, 'a'); out.after = [J.waiting('t'), J.waiting('s'), J.called('s')]; }""")
         self.assertEqual((r["both"], r["after"]), ([1, 1], [0, 0, False]))
         self.assertEqual([round(x, 6) for x in r["ready"]], [9, 9])
+
+    def test_one_check_out_of_two_heads(self):
+        # (ct2203514435: two heads one after the other on one track, each with its check-in, one check-out past both. The tram's
+        # calls of both go, its second collector's stay)
+        rec = record({"t": "tram", "s": "tram", "c": "car"}, [("t", "c"), ("s", "c")],
+                     contacts=[{"id": f"in{g}", "kind": "in", "groups": [g], "at": [0, 0, 1]} for g in "ts"] + [{"id": "out", "kind": "out", "groups": ["s", "t"], "at": [0, 0, 1]}])
+        r = self.ask(rec, """(J, out, to) => { const n = () => [J.waiting('t'), J.waiting('s')];
+          for (const k of [1, 2]) { J.pulse('int', J.clock, 'a'); J.pulse('ins', J.clock, 'a'); } J.pulse('ins', J.clock, 'b'); to(60);
+          out.all = n(); J.pulse('out', J.clock, 'a'); out.one = n(); J.pulse('out', J.clock, 'a'); out.two = n(); }""")
+        self.assertEqual(r, {"all": [2, 3], "one": [1, 2], "two": [0, 1]})
+
+    def test_a_section_s_ends_take_turns_in_a_stream(self):
+        # (eastbound trams one every 10 s, each calling before the one before it is in: their go would never end by itself, and
+        # nobody else here asks. It ends once the westbound one has waited its limit, which goes when they are out; never both in)
+        rec, _ = today.interlaced()
+        r = self.ask(rec, """(J, out, to) => { const by = (k, g) => rec.contacts.find((c) => c.kind === k && c.groups.includes(g)).id;
+          const E = [], W = { from: 70 }; let n = 0; out.both = 0; out.bound = J.byId.get('tW').bound;
+          to(400, () => { const t = J.clock;
+            if (t >= 50 + 10 * n) { E.push({ who: `e${n++}`, at: t + 12 }); J.pulse(by('in', 'tE'), t, E.at(-1).who); }
+            const q = E.find((x) => !x.in);
+            if (q && t >= q.at && J.open('tE') && t >= (out.last ?? 0) + 5) { q.in = t; out.last = t; J.pulse(by('enter', 'tE'), t, q.who); }
+            for (const x of E) if (x.in && !x.out && t >= x.in + 28) { x.out = t; J.pulse(by('out', 'tE'), t, x.who); }
+            if (t >= 70 && !W.called) { W.called = true; J.pulse(by('in', 'tW'), t, 'w'); }
+            if (W.called && !W.in && J.aspect('tW') === 'go') { W.in = t; J.pulse(by('enter', 'tW'), t, 'w'); }
+            if (W.in && !W.out && t >= W.in + 28) { W.out = t; J.pulse(by('out', 'tW'), t, 'w'); }
+            if (W.in && !W.out && E.some((x) => x.in && !x.out)) out.both++; });
+          out.west = W.in ?? null; out.after = E.filter((x) => x.in > W.out).length; }""")
+        self.assertEqual(r["both"], 0)
+        self.assertIsNotNone(r["west"], "kept out for good")
+        self.assertLess(r["west"] - 70, r["bound"] + 28 + 3 + 8, r)
+        self.assertGreater(r["after"], 3, "the eastbound ones after it")
 
     def test_walkers_wait_for_a_gap_between_the_trams(self):
         # (#1309: with no tram about, at once; while trams call one after another, till their limit and no longer)
@@ -257,9 +318,10 @@ class Program(unittest.TestCase):
         rec = record({"t": "tram", "c": "car"}, [("t", "c")])
         J = {"graph": "g", "junctions": [rec]}
         body = json.dumps(J)
-        good = {"graph": "g", "junctions": f"{zlib.crc32(body.encode()):08x}", "plans": [jp.from_record(rec)]}
+        good = {"format": 1, "graph": "g", "junctions": f"{zlib.crc32(body.encode()):08x}", "plans": [jp.from_record(rec)]}
         other = jp.from_record(record({"t": "tram", "x": "car"}, [("t", "x")]))
-        cases = {"good": good, "none": None, "graph": {**good, "graph": "h"}, "build": {**good, "junctions": "00000000"}, "groups": {**good, "plans": [other]}, "short": {**good, "plans": []}}
+        cases = {"good": good, "none": None, "graph": {**good, "graph": "h"}, "build": {**good, "junctions": "00000000"}, "groups": {**good, "plans": [other]}, "short": {**good, "plans": []},
+                 "unread": {}, "format": {**good, "format": 2}, "no plans": {k: v for k, v in good.items() if k != "plans"}}
         r = self.page.evaluate("""async ([J, body, cases]) => { const { readPlans } = await import('/src/coreProgram.js'), bytes = new TextEncoder().encode(body);
           return Object.fromEntries(Object.entries(cases).map(([k, f]) => { const r = readPlans(f, J, bytes, new Set()); return [k, [r.plans?.size ?? null, r.why]]; })); }""", [J, body, cases])
         self.assertEqual(r.pop("good"), [1, None])
@@ -269,35 +331,61 @@ class Program(unittest.TestCase):
 
     @unittest.skipUnless(CITY, "no city files in data/ (python -I tools/fetch_data.py)")
     def test_every_record(self):
-        # (every record of the city 600 s, each tram group calling every 90 s, checking out 6 s into its go: no two conflicting
-        # groups open, nobody waits past their limit, every group gets its go)
+        # (every record of the city 600 s, a tram for each tram group every 90 s, called and checked out by its wire contacts where
+        # the record has them, 6 s into its go. Watched from outside, by the plan's seconds: no two conflicting groups open, no
+        # intergreen or least green cut, nobody waits past their limit and the half second to the next decision, every
+        # group gets its go. A shared section's way that is taken is outside the limit)
         plans, J, _ = jp.records()
         res = self.page.evaluate("""async ([recs, plans]) => {
-          const { CoreProgram } = await import('/src/coreProgram.js'), out = { bad: [], worst: { tram: 0, car: 0, walk: 0 }, trams: [] };
+          const { CoreProgram } = await import('/src/coreProgram.js'), out = { bad: [], worst: { tram: 0, car: 0, walk: 0 }, trams: [], wired: 0 };
           recs.forEach((rec, n) => {
-            const P = new CoreProgram(plans[n], rec), trams = P.trams.map((g) => g.id), went = new Set(), out1 = [];
-            const shut = new Map(P.groups.filter((g) => !g.on && g.always).map((g) => [g, 0]));
+            const P = new CoreProgram(plans[n], rec), G = P.groups, trams = P.trams.map((g) => g.id), went = new Set(), run = [];
+            const wire = (kind, id) => (rec.contacts ?? []).find((c) => c.kind === kind && c.groups.includes(id))?.id ?? null;
+            const was = new Map(G.map((g) => [g.id, g.on])), at = new Map(G.map((g) => [g.id, -1e6])), red = new Map();
+            const waited = (g, w, what) => { out.worst[g.kind] = Math.max(out.worst[g.kind], w); if (w > g.bound + 0.5 + 1e-6) out.bad.push([rec.ctl, g.id, what, w, g.bound]); };
+            for (const g of G) if (g.always && !g.on) red.set(g.id, 0);
             for (let k = 0; k < 1200; k++) {
               const t = k / 2;
-              trams.forEach((id, i) => { if (t >= 30 && (t - 30 - 13 * i) % 90 === 0) { const who = `${id}#${t}`; P.request(id, P.clock, who); out1.push({ id, who, asked: t, go: null }); } });
-              for (const g of P.groups) if (g.button && k % 60 === 0) P.request(g.id);
+              trams.forEach((id, i) => {
+                if (t < 30 || (t - 30 - 13 * i) % 90 !== 0) return;
+                const x = { id, who: `${id}#${t}`, from: t, go: null, in: wire('in', id), enter: wire('enter', id), out: wire('out', id) };
+                if (x.in) { P.pulse(x.in, P.clock, x.who); out.wired++; } else P.request(id, P.clock, x.who);
+                run.push(x);
+              });
+              for (const g of G) if (g.button && k % 60 === 0) { P.request(g.id); if (!g.on && !red.has(g.id)) red.set(g.id, t); }
               P.update(0.5);
-              for (const x of out1) {
-                if (x.go === null && P.byId.get(x.id).on) { x.go = P.clock; out.worst.tram = Math.max(out.worst.tram, x.go - x.asked); out.trams.push(x.go - x.asked); }
-                if (x.go !== null && !x.out && P.clock >= x.go + 6) { x.out = true; P.leave(x.id, x.who); }
+              const now = P.clock;
+              for (const x of run) {
+                const g = P.byId.get(x.id);
+                if (x.go === null && g.blocked) x.from = now;
+                if (x.go === null && g.on) { x.go = now; waited(g, now - x.from, 'tram'); out.trams.push(now - x.from); }
+                if (x.go !== null && x.enter && !x.entered && now >= x.go + 3) { x.entered = true; P.pulse(x.enter, now, x.who); }
+                if (x.go !== null && !x.gone && now >= x.go + 6) { x.gone = true; if (x.out) P.pulse(x.out, now, x.who); else P.leave(x.id, x.who); }
+                if (x.go === null) waited(g, now - x.from, 'tram, still');
               }
-              for (const g of P.groups) {
+              for (const [a, b, ab, ba] of plans[n].ig) for (const [f, g, s] of [[a, b, ab], [b, a, ba]]) {
+                if (f < g && P.open(f) && P.open(g)) out.bad.push([rec.ctl, f, g, 'both open', now]);
+                if (P.byId.get(g).on && !was.get(g)) {
+                  const ran = P.byId.get(f).on ? -1 : was.get(f) ? 0 : now - at.get(f);   // (s since the other's end)
+                  if (ran < s - 1e-6) out.bad.push([rec.ctl, f, g, 'too soon', ran, s]);
+                }
+              }
+              for (const g of G) {
+                if (g.on && !was.get(g.id)) { went.add(g.id); at.set(g.id, now); if (red.has(g.id)) { waited(g, now - red.get(g.id), 'waited'); red.delete(g.id); } }
+                if (!g.on && was.get(g.id)) { if (at.get(g.id) > 0 && now - at.get(g.id) < g.min - 1e-6) out.bad.push([rec.ctl, g.id, 'short', now - at.get(g.id), g.min]); at.set(g.id, now); if (g.always) red.set(g.id, now); }
                 if (g.on) went.add(g.id);
-                if (g.since !== null && !g.blocked) { const w = P.now - g.since; out.worst[g.kind] = Math.max(out.worst[g.kind], w); if (w > g.bound + 10.01) out.bad.push([rec.ctl, g.id, 'waits', w, g.bound]); }
-                if (g.on) for (const f of g.foes) if (f.g.on) out.bad.push([rec.ctl, g.id, f.g.id, 'both']);
+                if (red.has(g.id)) waited(g, now - red.get(g.id), 'waits');
+                was.set(g.id, g.on);
               }
             }
-            for (const g of P.groups) if (!went.has(g.id)) out.bad.push([rec.ctl, g.id, 'never']);
+            for (const g of G) if (!went.has(g.id)) out.bad.push([rec.ctl, g.id, 'never']);
           });
+          out.n = out.bad.length; out.bad = out.bad.slice(0, 12);
           out.mean = out.trams.reduce((a, b) => a + b, 0) / out.trams.length; delete out.trams;
           return out; }""", [J["junctions"], plans])
-        print(f"\n  every record on the core: the longest waits {res['worst']}, a tram's mean {res['mean']:.1f} s", file=sys.stderr)
-        self.assertEqual(res["bad"][:5], [])
+        print(f"\n  every record on the core: the longest waits {res['worst']}, a tram's mean {res['mean']:.1f} s; {res['wired']} called by wire contact", file=sys.stderr)
+        self.assertEqual(res["bad"], [], res["n"])
+        self.assertGreater(res["wired"], 1000)
 
 
 if __name__ == "__main__":

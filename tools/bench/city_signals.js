@@ -25,8 +25,8 @@
 // - `all`: { passed: heads passed by every tram near, ours too, stood: s they stood at one, over60: such stands }, the mean wait;
 // - `reds`: by kind the longest [s, controller, group, x, y]: a car's head not at green, a walkers' the same (one with a button
 //   from the press), a tram's a tram standing at it;
-// - `caught`: when a group goes, the cars and walkers let in by a group it conflicts with and still there: { starts, car, walk,
-//   worst: [[controller, how many]] };
+// - `caught`: when a group goes, the cars on their way through and the walkers on the crossing that a group it conflicts with let in,
+//   past the meeting point or not: { starts, car, walk, worst: [[controller, how many]] };
 // - `stepMs`: ms of the controllers' step for a second of the game.
 function signalWatch(A) {
   const J = A.junctions, T = A.trams, R = A.ride, X = A.traffic?.traffic, at = new Map(J.recs.map((r) => [r.rec.ctl, r]));
@@ -41,13 +41,14 @@ function signalWatch(A) {
   };
   const step = J.step;
   J.step = (dt) => { const t = performance.now(); step.call(J, dt); ms += performance.now() - t; secs += dt; };
-  // (one tram: its heads passed since the last look, its stand at the next)
+  // (one tram: its heads passed since the last look, its stand at the next: the s it stands at red with nothing said of why, one
+  // stand till it is past the head, so a go it cannot use parts it in no two. Only the first at the line: 15 m)
   const tram = (who, route, s, v) => {
     const w = were.get(who), b = J.bind(route);
     if (w && w.route === route) for (const x of b.signals) if (x.s > w.s && x.s <= s) all.passed++;
     were.set(who, { route, s });
     const x = b.signals.find((q) => q.s > s), here = x && x.s - s < 15 && v < 0.1 && J.aspect(x) !== 'go' ? x : null, k = stood.get(who);
-    if (k && k.x !== here) { all.stood += k.s; if (k.s > 60) all.over60++; keep('tram', k.s, k.x.ctl, k.x.g); stood.delete(who); }
+    if (k && k.x !== x) { all.stood += k.s; if (k.s > 60) all.over60++; keep('tram', k.s, k.x.ctl, k.x.g); stood.delete(who); }
     if (here) { const q = stood.get(who); if (q) q.s += 0.5; else stood.set(who, { x: here, s: 0.5 }); }
   };
   return {
@@ -58,7 +59,7 @@ function signalWatch(A) {
       if (T) for (const [v, n] of T.near) tram(v, n.R, n.place.s, n.v);
       for (const c of J.ctl.values()) for (const g of c.J.groups) {
         const key = `${c.born}|${g.id}`, on = c.J.open(g.id), a = c.J.aspect(g.id);
-        if (g.kind !== 'tram' && at.has(c.J.ctl)) {
+        if (g.kind !== 'tram' && at.has(c.J.ctl) && !g.id.includes('~')) {   // (a street or a crossing assumed has no head)
           const waits = a !== 'green' && (!g.button || c.J.waiting(g.id) > 0);
           if (!waits) since.delete(key); else if (!since.has(key)) since.set(key, J.clock); else keep(g.kind, J.clock - since.get(key), c.J.ctl, g.id);
         }

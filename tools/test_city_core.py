@@ -185,7 +185,7 @@ class CityCore(unittest.TestCase):
             said, errors = [], []
             page.on("console", lambda m, said=said: said.append(m.text))
             page.on("pageerror", lambda e, errors=errors: errors.append(str(e)))
-            page.route("**/data/city.plans.json*", lambda r, plans=plans: r.fulfill(status=plans[0], body=plans[1], content_type="application/json"))
+            page.route("**/data/city.plans.json*", lambda r, _, plans=plans: r.fulfill(status=plans[0], body=plans[1], content_type="application/json"))
             page.goto(f"{self.url}/?line=city&seed=1&core=1&trams=0&traffic=off")
             page.wait_for_function("() => window.ride?.junctions")
             r = page.evaluate("() => ({ program: window.ride.junctions.program, text: window.ride.signal?.text ?? null })")

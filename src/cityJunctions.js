@@ -349,7 +349,8 @@ export class CityJunctions {
     return m;
   }
 
-  // the tram is on another route: where its pantographs were is forgotten (its calls stay the controllers')
+  // the tram is on another route: where its pantographs were is forgotten (its calls stay today's controllers'; the core,
+  // which knows whose they are, drops them)
   forget(who) {
     for (const c of this.ctl.values()) c.J.gone(who);
     (typeof who === 'object' ? this.objs : this.seen).delete(who);
