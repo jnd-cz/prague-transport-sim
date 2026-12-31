@@ -31,7 +31,9 @@ Otevřete http://localhost:8742. Nic se nesestavuje: jsou to prosté moduly ES, 
 - Hra se otevře s menu nad městem, tam, kde jste naposledy jeli (poprvé na klidné zastávce Dědina, jejíž okolí se
   načte rychle). Pořadí z jízdního řádu
   nebo volná jízda z menu začne hned na místě, bez načítání stránky; „Zpět do menu“ jízdu pozastaví a menu ukáže
-  nad ní. Hry na pěti postavených linkách zůstávají v seznamu linek jako starší režim: každá načítá vlastní svět.
+  nad ní. Hry na čtyřech postavených linkách (9 ze Sídliště Řepy na Spojovací, 17, 22 a 23) zůstávají v seznamu
+  linek jako starší režim, než je město nahradí: každá načítá vlastní svět. Hra na lince 37 skončila; po její trati
+  jezdí ve městě linky 8, 12 a 31.
   Jejich označníky uvádějí denní linky, které na zastávce staví; tramvaje těchto linek jedou před vámi.
 - **Volná jízda** (první v seznamu linek v menu): celá síť, bez jízdního řádu. Napište název výchozí zastávky (klidně
   bez diakritiky), vyberte nástupiště podle zastávek, které po něm následují, a Zahájit: tramvaj stojí u toho
@@ -78,9 +80,8 @@ Otevřete http://localhost:8742. Nic se nesestavuje: jsou to prosté moduly ES, 
   S podrobným modelem tramvaje (výchozím) jsou cestující vidět: okny sedí a stojí ve voze, po schodech vystupují a
   nastupují, čekající jdou z nástupiště ke dveřím a v pravém zrcátku uvidíte, kdo ještě nastupuje. Ty nad 105 vůz jen
   počítá a vidět jsou jen na schodech a venku.
-- Změna linky: spoj může na trase linky a na konečné změnit číslo (linka 9 pokračuje na Nákladovém nádraží Žižkov jako 10):
-  cestující mohou zůstat ve voze, vystoupí jen ti, kdo tu vystupují i jinak; přepnou se směrové tabule i údaje na obrazovce
-  a tramvaj odjíždí jako 10.
+- Změna linky: vůz může na konečné dostat jiné číslo a jet dál jako jiná linka (třeba z 5 je 6): cestující na konečné
+  vystoupí, přepnou se směrové tabule i údaje na obrazovce a tramvaj odjíždí pod novým číslem.
 
 ### Klávesy
 

@@ -16,11 +16,12 @@ import unittest
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import game_lines  # noqa: E402
 import gpu  # noqa: E402
 import serve  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-LINES = [9, 17, 22, 23, 37]
+LINES = [int(n) for n in game_lines.LINES]
 
 CHECK = """async (lines) => {
   const M = await import('/src/models.js');

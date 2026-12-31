@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The run picker in the game (#985 step 3): the day's trips listed with where each is driven, the city's page first
-wherever the graph covers the trip's route (the user, 2026-12-10): a trip of line 37 or of a line not built opens the
+wherever the graph covers the trip's route (the user, 2026-12-10): a trip of line 23 or of a line not built opens the
 city's page on its run at its time. The picker is on top and open; the line list has the free ride first and the built
 lines under the legacy group; a fresh visit without a line asked for opens the city's page, its menu on the free ride
 (#1202). The runs that end for a one-ended car at a track's end (Libuš) say so.
@@ -34,7 +34,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-@unittest.skipUnless(os.path.exists(os.path.join(ROOT, "data", "line37.json")) and
+@unittest.skipUnless(os.path.exists(os.path.join(ROOT, "data", "line23.json")) and
                      (os.path.exists(PACKAGE) or os.path.exists(tram_feed.GTFS_ZIP)), "needs data/ and raw/PID_GTFS.zip")
 class Picker(unittest.TestCase):
     def test_the_day_listed_and_a_trip_driven_on_the_citys_page(self):
@@ -56,7 +56,7 @@ class Picker(unittest.TestCase):
             page.set_default_timeout(600000)
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.route("**/data/tram.gtfs.zip", lambda route: route.fulfill(path=package))
-            page.goto(f"{base}/index.html?line=37")
+            page.goto(f"{base}/index.html?line=23")
             page.wait_for_function(LOADED)
             if os.path.exists(os.path.join(ROOT, "data", "city.depots.json")):
                 # (the depots nearest by track reach the page: line 4's Radlická runs get Motol, #985 step 5)
@@ -69,16 +69,16 @@ class Picker(unittest.TestCase):
             self.assertTrue(menu["open"] and menu["above"], menu)
             self.assertEqual(menu["first"], "city")
             self.assertIn("Legacy", menu["group"] or "")
-            self.assertIn("37", menu["lines"])
-            self.assertEqual(menu["value"], "37")  # (a line asked for in the address: its legacy game picked)
-            self.assertEqual(page.input_value("#pickLine"), "37")
+            self.assertIn("23", menu["lines"])
+            self.assertEqual(menu["value"], "23")  # (a line asked for in the address: its legacy game picked)
+            self.assertEqual(page.input_value("#pickLine"), "23")
             # (by time by default, #1202; by line and run below: each row's run number first)
             self.assertEqual(page.input_value("#pickMode"), "hour")
             page.select_option("#pickMode", "line")
             note = page.inner_text("#pickNote")
             options = page.evaluate("[...document.getElementById('pickList').options].map((o) => [o.value, o.text, o.disabled, o.title])")
             city = [o for o in options if "on the city's page" in o[1]]
-            # (line 37's trips, its timetable's and the pull-outs: on the city's page wherever the graph covers them)
+            # (line 23's trips, its timetable's and the pull-outs: on the city's page wherever the graph covers them)
             self.assertGreaterEqual(len(city), 110, note)
             self.assertTrue(all(o in city or o[2] for o in options), [o for o in options if o not in city][:3])
             # Only the trip into Libuš carries the warning, even when the same tram leaves Libuš and returns (#1382).
@@ -88,8 +88,8 @@ class Picker(unittest.TestCase):
             departures = [o for o in options if "Libuš →" in o[1]]
             self.assertTrue(departures and not any("⚠" in o[1] or "two-way" in o[3] for o in departures), departures[:3])
             self.assertTrue(ends and all("→ Libuš" in o[1] and "two-way" in o[3] for o in ends), ends[:3])
-            # a trip of line 37 opens the city's page on its run, at its first stop and time
-            page.select_option("#pickLine", "37")
+            # a trip of line 23 opens the city's page on its run, at its first stop and time
+            page.select_option("#pickLine", "23")
             options = page.evaluate("[...document.getElementById('pickList').options].map((o) => [o.value, o.text])")
             city = [o for o in options if "on the city's page" in o[1]]
             run, shown = city[5][1].split()[:2]

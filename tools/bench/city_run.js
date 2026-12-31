@@ -303,7 +303,9 @@ function dayTrips(date = null) {
 // whole (the trips end at the line file's last stop), trips (how many run() drives), dep, date }.
 // `weather`: the menu's (dry, rain, leaves, snow); `traffic`: its level (low, medium, high, off), both in the run's
 // address over the menu's
+// A route with no line file (NO_LINE_FILE: 8, 10 and 31 of `--lines city`) is driven by its busiestTrip, `whole` null.
 export async function open(route, seed, { weather = 'dry', traffic = 'low' } = {}) {
+  if (NO_LINE_FILE.has(String(route))) return openTrip(await busiestTrip(route), seed, { weather, traffic });
   const [day, L] = await Promise.all([dayTrips(), json(`/data/line${route}.json`)]);
   const trip = await lineGameTrip(route);
   if (!trip) throw new Error(`no trip of the pinned feed's ${day.date} is line ${L.line}'s drive in the line game (its trip 40, or 0), the graph covering it`);
@@ -314,6 +316,23 @@ export async function open(route, seed, { weather = 'dry', traffic = 'low' } = {
   const k = ends.slice(0, 2).findIndex((st) => st.name === last);
   return { trip, line: String(L.line), whole: k >= 0, trips: k >= 0 ? k + 1 : 1, dep: day.trips.find((t) => t[0] === trip)[3], date: day.date,
     weather, traffic, cars: !!window.ride.traffic };
+}
+
+// The routes the city's checks drive without a line's file (#1436; tools/headless.py CITY_ROUTES), each with the way it is
+// driven (data/city.routes.json `direction`): 31 from Spojovací over Krejcárek, as the retired line 37 drove there.
+export const NO_LINE_FILE = new Map([['8', 0], ['10', 0], ['31', 1]]);
+const NOON = 43200;
+
+// The trip of line `route` to drive where no line file says which: on the feed's first day, of the shape with the most trips
+// that way (the first by name of two alike), the one leaving nearest noon. A new timetable keeps the rule, not the trip.
+export async function busiestTrip(route, way = NO_LINE_FILE.get(String(route)) ?? 0) {
+  const [day, routes] = await Promise.all([dayTrips(), json('/data/city.routes.json')]);
+  const that = new Set(routes.routes.filter((r) => r.route === String(route) && r.direction === way).map((r) => r.shape));
+  const by = new Map();
+  for (const t of day.trips) if (that.has(t[7])) by.set(t[7], [...(by.get(t[7]) ?? []), t]);
+  const mine = [...by].sort((a, b) => b[1].length - a[1].length || (a[0] < b[0] ? -1 : 1))[0]?.[1];
+  if (!mine) throw new Error(`no trip of line ${route} that way on ${day.date} the graph covers`);
+  return mine.reduce((a, b) => (Math.abs(b[3] - NOON) < Math.abs(a[3] - NOON) ? b : a))[0];
 }
 
 // A run named by its trip (#1308: tools/headless.py `city@TRIP[@DAY]`): the timetable's trip `trip` (its trip_id) on

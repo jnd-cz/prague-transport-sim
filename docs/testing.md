@@ -106,22 +106,24 @@ run (exit code 1 on a failure; the thresholds are `judge` in the tool) and the r
 ```bash
 python -P -E tools/headless.py --lines 17,23 --checks u3,redruns --seeds 1-3
 python -P -E tools/headless.py --lines 23 --checks traffic,lint --seeds 22,7,1234
-python -P -E tools/headless.py --lines 9,17,22,23,37 --checks u3,lint --jobs 3
-python -P -E tools/headless.py --lines 9,17,22,23,37 --checks canted
-python -P -E tools/headless.py --lines 9,17,22,23,37 --checks crossing
+python -P -E tools/headless.py --lines 9,17,22,23 --checks u3,lint --jobs 3
+python -P -E tools/headless.py --lines 9,17,22,23 --checks canted
+python -P -E tools/headless.py --lines 9,17,22,23 --checks crossing
 ```
 
 **Which page a change belongs to** (#1512) is read by `tools/tiers.py` from the pages' imports: what the city's ride
-steps asks for the city's routes (`--lines city`, seeds 1-5), what a line's page loads for the five lines, what both
+steps asks for the city's routes (`--lines city`, seeds 1-5), what a line's page loads for the built lines, what both
 load for both, each with the checks its page has. A script the city's ride imports counts as stepped until a row of
-`tools/tiers.py` or its `CITY_SHOWN` says it is only drawn. By day run one route (`--lines city17`), the five at night.
+`tools/tiers.py` or its `CITY_SHOWN` says it is only drawn. By day run one route (`--lines city17`), all at night.
 
 `crossing` counts 20 m route sections where a drawn pedestrian surface is above a sampled rail head;
 it also reports missing rail samples and the independently mapped evidence for survey adjustments.
 
 **On the city's page** (#1308): `--lines city17` is line 17's drive in the line game as a run of the timetable over the
-city's graph, and `--lines city` the five lines' drives, a matrix of its own beside the line game's (keyed
-`linecity17-…` in the baselines, the same judge and `--compare`). A line's drive is its trip 40 in the line game (0 on
+city's graph, and `--lines city` all of `CITY_ROUTES`, a matrix of its own beside the line game's (keyed
+`linecity17-…` in the baselines, the same judge and `--compare`). Three of its routes have no line file: 8 and 31, which
+drive 8.2 of the retired line 37's 9.6 km (Hloubětín to Lehovec is line 12's), and 10, for Vinohradská. Each drives, of its
+busiest route that day, the trip leaving nearest noon (`city_run.js` `busiestTrip`, #1436). A line's drive is its trip 40 in the line game (0 on
 line 23, which has fewer) as the pinned feed has it, through the run's trips to the line file's last stop: on line 9
 two, out as `9_30679_261012` and back as line 10's `10_16921_261012`, as its line file's round trip (the user's word,
 2026-12-21; before, `cityN` took the trip leaving nearest 08:00, another trip at another hour). Its checks are those
@@ -215,7 +217,7 @@ uses an already-running server.
 
 ## Baselines
 
-For a complete five-route city run, `python -P -E tools/city_checkpoint.py reports/RUN` checks the local
+For a complete city run of every route, `python -P -E tools/city_checkpoint.py reports/RUN` checks the local
 files against the expected checks and seeds. Add `--checkpoint NAME --candidate COMMIT` to verify the stored
 revision, measured inputs, counts and locations against that candidate. This is read-only. Exit 1 means
 a complete run with failed checks, 2 means incomplete or inconsistent evidence. A local-only check does
@@ -232,7 +234,7 @@ file or browser error means a new measurement. Custom servers cannot resume. Omi
 Regression checks compare a run with main's stored baseline (#89, #156, #282; `/regress` picks the lines and checks):
 
 ```bash
-python -P -E tools/headless.py --lines 9,17,22,23,37 --checks u3,redruns,traffic,lint --compare
+python -P -E tools/headless.py --lines 9,17,22,23 --checks u3,redruns,traffic,lint --compare
 ```
 
 - **What is stored:** the key counts of each run and their places, under a key of what the counts depend on

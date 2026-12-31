@@ -271,8 +271,10 @@ class Archive(unittest.TestCase):
         name = php("cut", tram_feed.GTFS_ZIP, out).stdout.strip()
         got, want = texts(out), texts(tram_feed.OUT)
         self.assertEqual(got, want)
-        self.assertTrue(name.startswith("20261021-20261103-"), name)
-        self.assertEqual(name, page_name(got, "20261021", "20261103"))
+        with zipfile.ZipFile(tram_feed.GTFS_ZIP) as z:
+            first, last = V.feed_dates(z)
+        self.assertTrue(name.startswith(f"{first}-{last}-"), name)
+        self.assertEqual(name, page_name(got, first, last))
 
 
 

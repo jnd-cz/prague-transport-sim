@@ -54,7 +54,7 @@ class Report(unittest.TestCase):
 
 class Build(unittest.TestCase):
     def test_every_line_is_validated_and_has_its_furniture_and_the_signals_stay_line_17s(self):
-        for line in ("9", "17", "22", "23", "37"):
+        for line in rebuild.ALL_LINES:
             names = [w[0] for w in rebuild.writers(line)]
             self.assertIn("osm_validate.py", names)
             self.assertEqual(names[-1], "osm_validate.py")  # (after the steps that write what they read)

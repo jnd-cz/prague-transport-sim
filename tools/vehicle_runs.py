@@ -116,6 +116,12 @@ def feed_dates(z):
         return None
 
 
+def first_day(path=GTFS_ZIP):
+    """A feed file's first day, its release day, as a date."""
+    with zipfile.ZipFile(path) as z:
+        return dt.datetime.strptime(feed_dates(z)[0], "%Y%m%d").date()
+
+
 def active_services(z, date):
     ymd, wd = date.strftime("%Y%m%d"), WEEKDAYS[date.weekday()]
     active = set()

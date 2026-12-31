@@ -19,6 +19,7 @@ import zipfile
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from game_lines import LINES  # noqa: E402
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 import serve  # noqa: E402
 import test_vehicle_runs as T  # noqa: E402
@@ -129,7 +130,8 @@ class Page(unittest.TestCase):
     @unittest.skipUnless(os.path.exists(PINNED), "needs raw/PID_GTFS.zip (python -I tools/snapshot.py fetch)")
     def test_the_pinned_feed_on_a_weekday_and_a_saturday(self):
         facts = V.read_facts()
-        for date in (dt.date(2026, 10, 21), dt.date(2026, 10, 24)):
+        first = V.first_day(PINNED)
+        for date in (first, first + dt.timedelta((5 - first.weekday()) % 7 or 7)):
             _, py = python_runs(PINNED, date)
             _, js, ms = self.page_runs("/raw/PID_GTFS.zip", date, facts)
             print(f"  {date}: {len(js)} runs, {sum(len(r['stitched']) for r in js)} stitches, in the worker {ms} ms")
@@ -142,9 +144,9 @@ class Page(unittest.TestCase):
             self.assertLess(ms, LIMIT_MS)
 
     @unittest.skipUnless(os.path.exists(PINNED), "needs raw/PID_GTFS.zip (python -I tools/snapshot.py fetch)")
-    def test_every_timetable_trip_of_the_five_lines_gets_its_card(self):
-        # (the built lines' timetables are the pinned feed's of 2026-10-21, tools/build_line.py service_date)
-        date = dt.date(2026, 10, 21)
+    def test_every_timetable_trip_of_the_built_lines_gets_its_card(self):
+        # (the built lines' timetables are the pinned feed's of its first day, tools/build_line.py service_date)
+        date = V.first_day(PINNED)
         trips, stops, _ = V.load(PINNED, date)
         res, *_ = V.runs(trips, stops, V.places(stops), V.read_facts())
         card = {t.id: (v["digit"] if v["digit"] is not None else r["digit"], r["number"])
@@ -159,7 +161,7 @@ class Page(unittest.TestCase):
             out[n] = cardsFor(trips, runs, d.line, d.stops[0].name, d.timetable).map((c) => c && [c.depot, c.run, c.trip]);
           }
           return out;
-        }""", [date.isoformat(), V.read_facts(), ["9", "17", "22", "23", "37"]])
+        }""", [date.isoformat(), V.read_facts(), list(LINES)])
         for line, cards in got.items():
             self.assertTrue(cards, line)
             self.assertNotIn(None, cards, f"line {line}: a timetable trip without its card")
@@ -213,12 +215,13 @@ class Page(unittest.TestCase):
         js = self.cut_hashes_js("/raw/PID_GTFS.zip")
         self.assertEqual(js["out"], self.cut_hashes_py(PINNED))
         print(f"  the page's cut of the pinned feed: {js['size'] / 1e6:.1f} MB")
-        got = self.page.evaluate("""async (facts) => {
+        first = V.first_day(PINNED)
+        got = self.page.evaluate("""async ([facts, first]) => {
           const { readFeed, vehicleRuns } = await import('/src/gtfsRuns.js');
-          const feed = await readFeed(await window.cutZip.arrayBuffer(), '2026-10-21');
+          const feed = await readFeed(await window.cutZip.arrayBuffer(), first);
           return vehicleRuns(feed, facts).map((r) => r.trips);
-        }""", V.read_facts())
-        trips, stops, _ = V.load(PINNED, dt.date(2026, 10, 21))
+        }""", [V.read_facts(), first.isoformat()])
+        trips, stops, _ = V.load(PINNED, first)
         res, *_ = V.runs(trips, stops, V.places(stops), V.read_facts())
         self.assertEqual(got, [[t.id for t in r["trips"]] for r in res])
 
@@ -431,7 +434,7 @@ class Page(unittest.TestCase):
 
     @unittest.skipUnless(os.path.exists(PINNED), "needs raw/PID_GTFS.zip (python -I tools/snapshot.py fetch)")
     def test_the_pinned_feeds_pack_gives_its_days(self):
-        for pk, gt, ref in self.pack_case(PINNED, [dt.date(2026, 10, 21), dt.date(2026, 10, 22)]):
+        for pk, gt, ref in self.pack_case(PINNED, [V.first_day(PINNED) + dt.timedelta(k) for k in (0, 1)]):
             self.same_day(pk, gt, ref)
             print(f"  {pk['date']} from the pack: {len(pk['trips'])} tram trips, {len(pk['runs'])} runs, in the worker {pk['ms']} ms "
                   f"(from the zip: {gt['ms']} ms)")

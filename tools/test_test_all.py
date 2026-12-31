@@ -98,9 +98,9 @@ class Plan(unittest.TestCase):
             (_, smoke), (_, whole) = test_all.without_lines([("smoke", rows), ("functional", rows)])[0]
             self.assertEqual([r[0] for r in smoke], ["test_city_ride_traffic.py", "test_free_ride.py"])
             self.assertEqual(whole, rows, "only the smoke run leaves it out")
-            self.assertEqual(test_all.without_lines([("smoke", rows)])[1], [("test_frame_rate.py", "needs data/line37.json")])
+            self.assertEqual(test_all.without_lines([("smoke", rows)])[1], [("test_frame_rate.py", "needs data/line23.json")])
             os.makedirs(os.path.join(root, "data"))
-            Path(root, "data", "line37.json").touch()
+            Path(root, "data", "line23.json").touch()
             self.assertEqual(test_all.without_lines([("smoke", rows)]), ([("smoke", rows)], []))
 
 

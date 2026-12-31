@@ -355,8 +355,8 @@ Sections (`tools/test_readme.py` holds this list to the headings):
 
 ### PID timetable (GTFS)
 
-- **PID GTFS**, service date fixed at 2026-10-21. Line 22 needs `--headsign "Zahradní Město"`. Line 9 is
-  built as a 9 → 10 run. Line 37 (a substitute line) has no OSM relation: built from its GTFS shapes,
+- **PID GTFS**, service date the pinned feed's first day. Line 22 needs `--headsign "Zahradní Město"`. Line 9 was
+  built as a 9 → 10 run until the timetable of 4 January 2027. Line 37 (a substitute line, retired with it, #1436) has no OSM relation: built from its GTFS shapes,
   which run between the two tracks in places; the matcher prefers the right-hand track (regular
   service always uses it, `data/truth.json`).
 - **PID GTFS `route_stops.txt` lists no route at stops only some trips serve** (#407): Pražský hrad and

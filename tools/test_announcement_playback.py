@@ -266,9 +266,11 @@ class AnnouncementPlayback(unittest.TestCase):
                 const name = 'Nákladové nádraží Žižkov';
                 const stops = ['U469Z1P', 'U469Z2P', 'U469Z3P', 'U469Z4P', 'unknown'].map(id => ({id, name}));
                 const calls = callsForRun(pack, 'city', stops);
+                // (a line file's calls, the last at the other platform)
+                pack.lines['9'] = [pack.lines['9'][0], {id: 'U469Z4P', name, request: false}];
                 const diverted = pack.lines['9'].map(s => s.name === name ? {...s, id: 'U469Z1P'} : s);
                 return [calls.map(c => c[0]), calls.slice(0,-1).map(c => c[2]),
-                        callsForRun(pack, '9', diverted)[29][0]];
+                        callsForRun(pack, '9', diverted)[1][0]];
             }""")
             pack = json.loads((OUTPUT / "manifest.json").read_text(encoding="utf-8"))
             base = pack["names"]["Nákladové nádraží Žižkov"]

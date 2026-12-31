@@ -16,9 +16,9 @@ data/city.junctions.json or the city's tiles).
   together, and no tram is left standing.
 - **Not through one another** (line 23's route): driven by hand into the tram standing ahead, held there until ours
   is at it, ours stops at its tail and the run loses the line game's 400 points once.
-- **The rule** (line 37's route): the autopilot stands at a head at stop; driven past it by hand, the run loses the
+- **The rule** (line 8's route, Starý Hloubětín; line 37's until 4 January 2027): the autopilot stands at a head at stop; driven past it by hand, the run loses the
   line game's 200 points once.
-- **A head just past a stop's sign** (line 37's route): the autopilot serves the stop at its sign, and the controller has
+- **A head just past a stop's sign** (line 8's route, Starý Hloubětín; line 37's until 4 January 2027): the autopilot serves the stop at its sign, and the controller has
   its call when the doors close.
 """
 import faulthandler
@@ -381,7 +381,7 @@ class CitySignals(unittest.TestCase):
         }""")
 
     def test_1_module(self):
-        self.open("37")
+        self.open("8")
         r = self.page.evaluate(MODULE)
         print(f"\n  {r['recs']} junctions with a tram head, {r['heads']} heads; two routes through one: {r.get('shapes')}", file=sys.stderr)
         self.assertGreaterEqual(r["recs"], 400)
@@ -460,9 +460,9 @@ class CitySignals(unittest.TestCase):
         self.assertEqual(r["collisions"], 0, "the autopilot drove into a tram")
 
     def test_3_passed_at_stop(self):
-        self.open("37")
+        self.open("8")
         r = self.drive(PUSH)
-        print(f"\n  line 37's route: stood {r.get('stoodAt')} m before a head at stop; passed by hand: {r}", file=sys.stderr)
+        print(f"\n  line 8's route: stood {r.get('stoodAt')} m before a head at stop; passed by hand: {r}", file=sys.stderr)
         self.assertEqual(self.errors, [])
         self.assertTrue(r["atRed"], "the autopilot met no head at stop on the whole trip")
         self.assertEqual(r["before"], 0)
@@ -479,9 +479,9 @@ class CitySignals(unittest.TestCase):
         # the head line 37's route stood 37 s at Nademlejnská and 26 s at Starý Hloubětín for the call by hand, #1195);
         # no timetable's trams: one standing at the platform's front has ours serve the stop behind it, short of the sign
         # (Starý Hloubětín with #1285's right of way)
-        self.open("37", trams=False)
+        self.open("8", trams=False)
         r = self.drive(SIGN)
-        print(f"\n  line 37's route, heads within 3 m past a stop's sign: {r}", file=sys.stderr)
+        print(f"\n  line 8's route, heads within 3 m past a stop's sign: {r}", file=sys.stderr)
         self.assertEqual(self.errors, [])
         self.assertTrue(r["done"])
         self.assertGreaterEqual(len(r["met"]), 2, "no head hung just past a served stop's sign on the route")

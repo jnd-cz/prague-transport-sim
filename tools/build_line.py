@@ -85,6 +85,7 @@ XY = 3
 # and emulation code (osm_local.answer_key).
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from atomic import replacing  # noqa: E402
+import game_lines  # noqa: E402
 from geo import Frame  # noqa: E402
 from gtfs_runs import pair_continuations  # noqa: E402
 from route import path_ext  # noqa: E402
@@ -1374,7 +1375,7 @@ def main():
     idx = {}
     if os.path.exists(idx_path):
         with open(idx_path, encoding="utf-8") as f:
-            idx = {l["line"]: l for l in json.load(f)}
+            idx = {l["line"]: l for l in game_lines.listed(json.load(f))}
     idx[LINE] = {"line": LINE, "from": stops[0]["name"], "to": stops[-1]["name"],
                  "km": round(path.length / 1000, 1), "stops": len(stops)}
     if THEN:

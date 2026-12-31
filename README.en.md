@@ -31,7 +31,9 @@ A fresh clone first needs the game data: [Set up](DEVELOPING.md#set-up).
 - The game opens with the menu over the city, where you last drove (the first time at Dědina, a quiet stop whose
   surroundings load quickly). A run of the
   timetable or the free ride from the menu begins right there, with no page load; "Back to menu" pauses the ride and
-  shows the menu over it. The games on the five built lines stay in the line list as legacy: each loads its own world.
+  shows the menu over it. The games on the four built lines (9 from Sídliště Řepy to Spojovací, 17, 22 and 23) stay in
+  the line list as legacy until the city replaces them: each loads its own world. The game on line 37 has ended; lines
+  8, 12 and 31 run over its track in the city.
   Their stop posts list the day lines serving each stop; trams of those lines run ahead of you.
 - **Free ride** (first in the menu's line list): the whole network, no timetable. Type a start stop's name (without
   diacritics is fine), pick its platform by the stops that follow it, and Start: the tram stands at that platform,
@@ -81,9 +83,8 @@ A fresh clone first needs the game data: [Set up](DEVELOPING.md#set-up).
   With the detailed tram model (the default) you see them: sitting and standing through the windows, getting off and
   on by the steps, those waiting walking from the platform to the doors, and in the right mirror who is still
   boarding. Those above the 105 a car only counts are seen on the steps and outside only.
-- Line changes: a trip can change its number along the line's route and at a terminus (line 9 continues as 10 at Nákladové
-  nádraží Žižkov): passengers may stay aboard, only those who would get off there anyway do; the route boxes and the HUD
-  switch, the tram departs as 10.
+- Line changes: at a terminus a tram can take another number and go on as another line (a 5 becomes a 6, say): the
+  passengers get off at the terminus, the route boxes and the HUD switch, and the tram departs under its new number.
 
 ### Keys
 

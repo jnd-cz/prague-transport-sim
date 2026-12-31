@@ -99,11 +99,13 @@ from concurrent.futures import ThreadPoolExecutor
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from dtm_packages import DTM, HOLD, select_packages  # noqa: E402
+from game_lines import LINES  # noqa: E402
 import stepcache  # noqa: E402
 import step_inputs  # noqa: E402
 
 PY = [sys.executable, "-P", "-E"]
-BUILD = {"9": ["--line", "9", "--then", "10"], "22": ["--line", "22", "--headsign", "Zahradní Město"]}
+BUILD = {"22": ["--line", "22", "--headsign", "Zahradní Město"]}   # (line 9 by itself since the timetable of 4 January
+# 2027, where it runs to Spojovací and goes on as no other line; before, `--then 10`: #1436)
 ALIAS = {"track": "build_line", "heights": "line_heights", "structures": "line_structures", "ground": "ground_mesh"}
 CACHE = None  # (stepcache.Cache of ROOT, made by main)
 FORCE = set()  # steps that run whatever their records say ("*": all)
@@ -662,7 +664,7 @@ def ground(lines):
     return f"ground, network and build ID of {', '.join(lines)}: done in {(time.time() - t) / 60:.1f} min, {ran_text(ran, len(times))}"
 
 
-ALL_LINES = ("9", "17", "22", "23", "37")   # (a rebuild of them all, a batch's, also builds the city's tiles)
+ALL_LINES = LINES   # (tools/game_lines.py; a rebuild of them all, a batch's, also builds the city's tiles)
 CITY_TILES = ["city_ground.py", "--city", "--build", "--changed", "--publish"]
 CITY_TILES_S = 20 * 60   # s: the city's 866 tiles built whole (heavy.py --history, city_ground's two full runs: 18.7 min)
 TILE_OBJECTS = ["tile_objects.py"]   # (the buildings, walls and trees per tile, with their heights from the tiles' ground)

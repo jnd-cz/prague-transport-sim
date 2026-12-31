@@ -18,7 +18,7 @@ from shot import site  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 LIMIT = 180_000  # (ms a page load may take)
 # (Libeň: the railway deck over the street, its top at ~212 m, the street under it at ~204 m)
-PLACE = 'line=37&seed=158&keepgeo&review'
+PLACE = 'line=city&seed=158&keepgeo&review'
 VIEW = (f'{PLACE}&from=5925,672,206&at=5960,700,207&hide=buildings&xray=decks&mark=5947,694:under%20the%20deck'
         '&path=5935,684;5947,694;5960,706&heights=dem')
 SECTION = f'{PLACE}&at=5947,694,132,25,45&section=5915,662,5979,726,3'

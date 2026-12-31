@@ -3,7 +3,7 @@
 of the city's page, each in a fresh page, and which of the turns no car could make before got cars.
 
     python -I tools/heavy.py --expect 10m "#1508 city17" -- python -P -E tools/lane_turns.py --route 17 --seeds 1
-    # Add --queues for a third drive with just compactqueue=1. Use --route city for the five routes, up to two at once.
+    # Add --queues for a third drive with just compactqueue=1. Use --route city for all its routes, up to two at once.
     python -P -E tools/lane_turns.py --read reports/lane_turns/17.json        # the table again from a kept result
 
 A drive is tools/headless.py's of `city17` (tools/bench/city_run.js) with its checks u3, redruns, stops and traffic, once as the

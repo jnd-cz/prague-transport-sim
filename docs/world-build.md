@@ -180,11 +180,10 @@ outputs valid. Check the timeline for skips.
 The single steps:
 
 ```bash
-python -P -E tools/build_line.py --line 37         # no OSM route relation: from its GTFS shapes
 python -P -E tools/build_line.py --line 22 --headsign "Zahradní Město"
 python -P -E tools/build_line.py --line 23         # any Prague tram line
 python -P -E tools/build_line.py --line 17 --refresh  # recompute the OSM answers cached in raw/line17/
-python -P -E tools/build_line.py --line 9 --then 10   # a vehicle run: 9, continuing as 10 at the terminus
+python -P -E tools/build_line.py --line 9 --then 10   # a vehicle run: 9, continuing as 10 (autumn 2026, not built now)
 python -P -E tools/line_heights.py 17 22           # top of rail (#197), after the lines' survey sidecars
 ```
 
@@ -223,9 +222,9 @@ verifies the store and commits `data/MANIFEST.json`. Local experiments stay unpu
 With `--then`, the route is not taken from the OSM relations (they describe the regular route, not
 diversions) but from the PID GTFS shapes of the two trips, matched onto the whole Prague OSM tram
 network; trips are paired only when the next trip in the GTFS vehicle block starts at the same terminus
-on the selected pattern. Unmatched or ambiguous trips are reported by the build. The current line 9 is
-such a run: Sídliště Řepy → Nákladové nádraží Žižkov as 9, back to Řepy via Vinohradská as 10
-(track repairs, autumn 2026).
+on the selected pattern. Unmatched or ambiguous trips are reported by the build. Line 9 was
+such a run in autumn 2026: Sídliště Řepy → Nákladové nádraží Žižkov as 9, back to Řepy via Vinohradská as 10
+(track repairs). From the timetable of 4 January 2027 it is built by itself, to Spojovací (#1436).
 Stop platforms come from OSM (`public_transport=platform`) for all lines.
 
 The script finds the line's OSM route relations by `ref`, takes the GTFS direction-0 headsign
@@ -242,7 +241,8 @@ its trips' first and last stop (#715 step 2, #937); `--match-osm` matches the li
 instead, as before. The line file keeps the route (`route`: its pieces over the city graph, each with its `s` along the
 drawn path), and the lists the graph has are read along it (`tools/edge_lists.py`): the bridges and tunnels here, the
 posted speeds in `osm_speeds`; `tools/bench/edge_lists.py` compares them with the line's own. Built lines: 9, 17, 22,
-23, 37.
+23 (`tools/game_lines.py`). Line 37 is retired (#1436): its last files stay in `data/` and in the manifest, unbuilt, because
+the city's fills, decks and lifts are still read from every `line*.json` and `line*.dtm.json` (one-game.md B1, B2).
 
 ## The city's steps
 

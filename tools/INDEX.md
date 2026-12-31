@@ -31,7 +31,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `check_package.py` (-P -E, browser): A contributor's folder of street models checked, with a report in Czech and English (#726).
 - `check_runs.py` (-I): Local test_all.py results and exact-input recovery (#1385). One atomic journal per invocation.
 - `city_cache.py` (-P -E): Checked intermediate results for directed track paths and network tiles (#1381).
-- `city_checkpoint.py` (-P -E, browser): Read back a five-route city checkpoint and check each result against stored counts and… · docs/testing.md › Baselines
+- `city_checkpoint.py` (-P -E, browser): Read back a city checkpoint of every route and check each result against stored counts… · docs/testing.md › Baselines
 - `city_coverage.py` (-P -E, browser): Which functions of src/ the city's page runs on a short tour, held against tools/one_game.py's list of what only the
 - `city_ground.py` (-P -E): A tile's ground built from the city's files, and the same over many tiles (#715 stage C… · docs/heavy-jobs.md › Choose a queue turn
 - `city_heads.py` (-P -E): The city's signal heads where they stand (#1035): the tram heads, each tied to the crossings it guards and to the
@@ -103,6 +103,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `font_files.py` (-P -E): The font files the game brings itself (assets/fonts/, #1600): what each holds and whether it is the pinned file.
 - `fork_review.py` (-P -E): Switch tips where the drawn track has trouble, for the review page (#237):
 - `frametime.py` (-P -E, browser): The frame time and the draw calls with each tram model (tools/bench/frametime.js… · docs/heavy-jobs.md › Choose a queue turn
+- `game_lines.py` (-I): The line games that are built and played, and those that are retired: what tools/rebuild.py bui… · docs/world-build.md › A line's route
 - `gate_feet_review.py` (-P -E): The poles the maintainer placed at a gate that the build would move over 1 m, or leave out, for their review (#1234): a
 - `geo.py` (-P -E): The one coordinate conversion of the world (docs/decisions/2026-10-29-city-frame-and-tiles.md, #7). · AGENTS.md › Data
 - `geo_cells.py` (-I): A fixed lattice of cells over the city frame (#326): the feature services' answers are asked and named per cell, so

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The game's menu in tabs (#896): python -P -E tools/test_menu.py [--line 37] [--shots DIR]
+"""The game's menu in tabs (#896): python -P -E tools/test_menu.py [--line 23] [--shots DIR]
 The real game at phone and desktop size: it opens on Drive with Start visible, every tab shows its panel and every
 control of the old single card is in its tab, the tabs work by keyboard, nothing runs off the side. The kept
 settings survive a reload and Reset clears them; the performance summary's ask / always / never is the Data tab's.
@@ -23,7 +23,7 @@ import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 import serve  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LINE, SHOTS = "37", None
+LINE, SHOTS = "23", None
 SIZES = {"phone": ((390, 844), True), "desktop": ((1280, 720), False)}
 TABS = ["drive", "gameplay", "graphics", "audio", "vehicles", "controls", "data", "about"]
 # where the old card's controls went (the issue's table), and the buttons

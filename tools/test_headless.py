@@ -155,9 +155,9 @@ class Jobs(unittest.TestCase):
             self.assertEqual(got, code)
             self.assertIn(said, text) if said else self.assertNotIn("not compared", text)
 
-    def test_city_is_the_five_routes(self):
+    def test_city_is_all_its_routes(self):
         ran, _, _ = self.main("--lines", "city", "--checks", "u3,stops", "--seeds", "1")
-        self.assertEqual(sorted({j[0] for j in ran}, key=headless.line_order), [f"city{r}" for r in headless.CITY_ROUTES])
+        self.assertEqual(sorted({j[0] for j in ran}, key=headless.line_order), sorted((f"city{r}" for r in headless.CITY_ROUTES), key=headless.line_order))
         self.assertEqual({j[1] for j in ran}, {"drive"})  # (one drive per route and seed, as the line game's)
 
     def test_the_line_games_jobs_unchanged(self):
@@ -483,11 +483,12 @@ class OnThePage(unittest.TestCase):
                               try { await B.openTrip(t, 1, { day }); refused.push(null); } catch (e) { refused.push(String(e)); }
                             }
                           }
-                          // (line 9's file is a round trip: its trip is the way out, to another last stop; its drive
-                          // the run's first two trips, back as line 10)
+                          // (until the timetable of 4 January 2027 line 9's file is a round trip, `then`: its trip is the way
+                          // out, to another last stop; its drive the run's first two trips, back as line 10)
                           const nine = again ? await B.lineGameTrip('9', 40) : null;
                           const city9 = again ? await B.open('9', 1) : null;
-                          return { trip, o, on, r, rel, dep: L.timetable[40][0], refused, nine, city9 };
+                          const round = (await (await fetch('/data/lines.json')).json()).some((l) => l.line === '9' && l.then);
+                          return { trip, o, on, r, rel, dep: L.timetable[40][0], refused, nine, city9, round };
                         }""", k == 1)
                         self.assertEqual(errors, [])
                         runs.append(r)
@@ -505,7 +506,7 @@ class OnThePage(unittest.TestCase):
                     self.assertIn("no trip no_such_trip on", b["refused"][0])
                     self.assertIn("the pinned feed has no day 2031-01-01", b["refused"][1])
                     self.assertRegex(b["nine"] or "", r"^9_")
-                    self.assertEqual((b["city9"]["trip"], b["city9"]["trips"], b["city9"]["whole"]), (b["nine"], 2, True))
+                    self.assertEqual((b["city9"]["trip"], b["city9"]["trips"], b["city9"]["whole"]), (b["nine"], 2 if b["round"] else 1, True))
                 finally:
                     browser.close()
         finally:

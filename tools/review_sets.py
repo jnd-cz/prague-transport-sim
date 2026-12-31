@@ -33,6 +33,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
+import game_lines  # noqa: E402
 import board  # noqa: E402  (gh, git and the PRs' question sections)
 import review_rule  # noqa: E402  (a set's classes, #729)
 
@@ -56,9 +57,9 @@ def lines_of(root=ROOT):
     """The game's lines (data/lines.json), as strings."""
     try:
         with open(os.path.join(root, "data", "lines.json"), encoding="utf-8") as f:
-            return [str(x["line"]) for x in json.load(f)]
+            return [str(x["line"]) for x in game_lines.listed(json.load(f))]
     except (OSError, ValueError, KeyError, TypeError):
-        return ["9", "17", "22", "23", "37"]
+        return list(game_lines.LINES)
 
 
 def findings(d):

@@ -33,7 +33,7 @@ from collections import defaultdict
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))  # (python -P leaves tools/ out)
-LINES = ("9", "17", "22", "23", "37")
+from game_lines import LINES  # noqa: E402
 PLACEMENT = os.path.join(ROOT, "data", "city.placement.json")
 
 RUN = """async ([line, key]) => {

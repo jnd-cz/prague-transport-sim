@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Articulated vehicles on the track (#579, src/articulated.js): python -P -E tools/test_articulated.py [--lines 9,17,22,23,37]
+"""Articulated vehicles on the track (#579, src/articulated.js): python -P -E tools/test_articulated.py [--lines 9,17,22,23]
 (its own server on a free port, a page with no game in it). Checks:
 - the T3 (one section, two free bogies): on the straight as before; on a 20 m curve both pivots on it 6.4 m apart in a
   straight line, each bogie turned by asin(3.2 / R) against the body; on a 200 m crest both pivots on the profile;
@@ -203,7 +203,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--lines", default="9,17,22,23,37")
+    ap.add_argument("--lines", default="9,17,22,23")
     args = ap.parse_args()
     lines = [x for x in args.lines.split(",") if x]
     missing = [x for x in lines if not os.path.exists(os.path.join(ROOT, "data", f"line{x}.json"))]

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Read back a five-route city checkpoint and check each result against stored counts and places (#1385).
+"""Read back a city checkpoint of every route and check each result against stored counts and places (#1385).
 
     python -P -E tools/city_checkpoint.py reports/candidate [--checkpoint alpha-7] [--candidate COMMIT]
 

@@ -5,7 +5,7 @@ autumn day and driven by the autopilot to the trip's end by tools/bench/city_sig
 line whose route the feed has no such trip of takes the trip of that line from the first stop that runs furthest.
 
     python -I tools/heavy.py --expect 25m "#1195 city signals" -- python -P -E tools/bench/city_signals.py --json OUT
-    python -P -E tools/bench/city_signals.py [--lines 9,17,22,23,37] [--seeds 1] [--time 08:00] [--trams 0] [--in-back M] [--secs 7200]
+    python -P -E tools/bench/city_signals.py [--lines 9,17,22,23,8] [--seeds 1] [--time 08:00] [--trams 0] [--in-back M] [--secs 7200]
                                              [--junctions FILE]
 
 Per run: heads passed, heads the tram stood at and the seconds there, the seconds held by what the autopilot stopped
@@ -22,6 +22,7 @@ the build puts it at the sign (#1195's question).
 changed rule, measured before its data is published; nothing in data/ is written).
 """
 import argparse
+from collections import Counter
 import faulthandler
 import json
 import os
@@ -31,6 +32,7 @@ from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
+NO_LINE_FILE = {"8": 0, "10": 0, "31": 1}   # (city_run.js NO_LINE_FILE: the line, the way it is driven)
 
 # the day's trips as the page reads them: [[id, line, first, dep, last, arr, head, shape], ...] and which the graph covers
 TRIPS = """async () => {
@@ -39,12 +41,17 @@ TRIPS = """async () => {
   const [routes, depots, truth] = await Promise.all([j('/data/city.routes.json'), j('/data/city.depots.json'), j('/data/truth.json')]);
   const day = await readRuns(await (await fetch('/data/tram.gtfs.zip')).arrayBuffer(), { ...truth.vehicleRuns, track: depots.stops }, null, { calls: true, ids: true });
   const covered = new Set(routes.routes.filter((r) => r.status === 'covered').map((r) => r.shape));
-  return { date: day.date, trips: day.trips.filter((t) => covered.has(t[7])) };
+  return { date: day.date, trips: day.trips.filter((t) => covered.has(t[7])), way: Object.fromEntries(routes.routes.map((r) => [r.shape, r.direction])) };
 }"""
 
 
-def ends(line):
-    """(line's name in the feed, first stop, last stop) of the line game's route."""
+def ends(line, day):
+    """(line's name in the feed, first stop, last stop) of the line game's route; of a line without one, those of its shape
+    with the most trips that day, the way it is driven (as city_run.js busiestTrip, #1436)."""
+    if line in NO_LINE_FILE:
+        shapes = Counter(t[7] for t in day["trips"] if str(t[1]) == line and day["way"].get(t[7]) == NO_LINE_FILE[line])
+        top = min(shapes, key=lambda s: (-shapes[s], s))
+        return next((line, t[2], t[4]) for t in day["trips"] if t[7] == top)
     with open(ROOT / "data" / f"line{line}.json", encoding="utf-8") as f:
         d = json.load(f)
     return str(d["line"]), d["stops"][0]["name"], d["stops"][-1]["name"]
@@ -73,7 +80,7 @@ def moved_back(body, m):
 
 def open_run(page, url, day, line, seed, at, trams=True):
     """The page opened on the run over a line game's route; (the trip, whether it is the whole route) or (None, why)."""
-    name, first, last = ends(line)
+    name, first, last = ends(line, day)
     trip, whole = pick(day["trips"], name, first, last, at)
     if not trip:
         return None, f"no trip of line {name} from {first} the graph covers"
@@ -150,7 +157,7 @@ def row(r):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--lines", default="9,17,22,23,37")
+    ap.add_argument("--lines", default="9,17,22,23,8")
     ap.add_argument("--seeds", default="1")
     ap.add_argument("--time", default="08:00")
     ap.add_argument("--trams", default="1")

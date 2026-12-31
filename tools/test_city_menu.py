@@ -214,9 +214,9 @@ def main():
         # ---------------------------------------------------------------- a run from the run picker
         page.wait_for_function(PICKER)
         page.select_option("#pickMode", "line")  # (by line and run: the run's number first in each row)
-        lines37 = page.evaluate("[...document.getElementById('pickLine').options].map((o) => o.value)")
-        if "37" in lines37:
-            page.select_option("#pickLine", "37")
+        lines8 = page.evaluate("[...document.getElementById('pickLine').options].map((o) => o.value)")
+        if "8" in lines8:
+            page.select_option("#pickLine", "8")
         options = page.evaluate("[...document.getElementById('pickList').options].map((o) => [o.value, o.text, o.disabled])")
         city = [o for o in options if "on the city's page" in o[1] and not o[2]]
         run, shown = city[5][1].split()[:2]
