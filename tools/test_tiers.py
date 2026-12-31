@@ -152,7 +152,7 @@ class Rows(unittest.TestCase):
             self.assertEqual(used, {"tools/bench/e.js": {"tools/run.js"}})
 
     # The city's routes beside the lines (#1512, gap T1 of docs/one-game.md): each page's matrix by what the page loads
-    LINES, CITY = "--lines 9,17,22,23,37 ", "--lines city "
+    LINES, CITY = "--lines 9,17,22,23 ", "--lines city "
 
     def asked(self, *paths):
         return [c for c in tiers.commands(tiers.kinds(paths, BUILD)) if "headless.py" in c]
@@ -251,7 +251,7 @@ class Rows(unittest.TestCase):
         self.assertIn("# in no rule (ground_mesh.build)", c)
 
     def test_the_lines_come_from_the_manifest(self):
-        self.assertEqual(tiers.lines(os.path.join(ROOT, "no such checkout")), ["9", "17", "22", "23", "37"])
+        self.assertEqual(tiers.lines(os.path.join(ROOT, "no such checkout")), ["9", "17", "22", "23"])
         self.assertTrue(set(tiers.lines()) >= {"9"})
 
     def test_agents_md_points_to_the_table(self):

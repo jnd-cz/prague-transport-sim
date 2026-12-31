@@ -64,7 +64,7 @@ class Cut(unittest.TestCase):
     def test_the_pinned_feed_gives_the_same_runs(self):
         tram_feed.cut(PINNED, self.dst)
         self.assertLess(os.path.getsize(self.dst), 10e6)
-        for date in (dt.date(2026, 10, 21), dt.date(2026, 10, 25)):
+        for date in (V.first_day(PINNED) + dt.timedelta(k) for k in (0, 4)):
             self.assertEqual(run_trips(self.dst, date), run_trips(PINNED, date), str(date))
 
 

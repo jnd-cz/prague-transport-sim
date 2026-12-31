@@ -226,13 +226,13 @@ class Synthetic(unittest.TestCase):
 class Pinned(unittest.TestCase):
     def test_two_days_of_the_pinned_feed(self):
         with tempfile.TemporaryDirectory() as tmp:
-            net, tm = P.read_feed(V.GTFS_ZIP, dt.date(2026, 10, 21), 4)
+            net, tm = P.read_feed(V.GTFS_ZIP, V.first_day(), 4)
             P.tram_runs(V.GTFS_ZIP, tm)
             names = P.pack(net, tm, tmp, "x")
             sizes = [os.path.getsize(os.path.join(tmp, n)) for n in names]
             net2 = P.decode_network(read(tmp, names[0]))
             tm2 = P.decode_timetable(read(tmp, names[1]), net2)
-        print(f"  the pinned feed, 2026-10-21 and 3 days on, every mode: network {sizes[0] / 1e6:.2f} MB, "
+        print(f"  the pinned feed, {V.first_day()} and 3 days on, every mode: network {sizes[0] / 1e6:.2f} MB, "
               f"timetable {sizes[1] / 1e6:.2f} MB; {len(tm['trips'])} trips, {len(tm['runs'])} tram chainings")
         self.assertEqual(net2, net)
         for i in (0, 3):

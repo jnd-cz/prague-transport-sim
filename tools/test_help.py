@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Help in the game's menu (#330): python -P -E tools/test_help.py [--line 37] [--shots DIR]
+"""Help in the game's menu (#330): python -P -E tools/test_help.py [--line 23] [--shots DIR]
 The real game on a phone and a desktop page, Czech and English: the entry opens the player's guide in the
 language of the setting, the language can change while it is open, nothing runs off the side, Esc and the
 button close it; What's new opens the changelog of the same language in the same panel (#931). The renderer and
@@ -22,7 +22,7 @@ import serve  # noqa: E402
 import menu_ui  # noqa: E402  (the menu's controls in their tabs, #896)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LINE, SHOTS = "37", None
+LINE, SHOTS = "23", None
 
 
 def table_rows(readme):

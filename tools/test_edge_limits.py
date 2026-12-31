@@ -35,8 +35,8 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))  # (python -P leaves tools/ out)
 import edge_limits as EL  # noqa: E402
+from game_lines import LINES  # noqa: E402
 
-LINES = ("9", "17", "22", "23", "37")
 LIMITS = os.path.join(ROOT, "data", "city.limits.json")
 # metres a line whose curve limit differs with no cause named: a radius dipping under a whole km/h between two of the
 # page's whole metres, which the build reads every GRID m (7 of the five lines' 85,000 on 2026-12-07: 23 km/h for 24 at

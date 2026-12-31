@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A run is the same at any frame rate and in any view (#722): python -P -E tools/test_frame_rate.py [--line 37]
+"""A run is the same at any frame rate and in any view (#722): python -P -E tools/test_frame_rate.py [--line 23]
 (its own server on a free port; needs data/). The real page and its own frame loop (src/main.js frame()), driven by a
 made-up clock once the shift has started: one seed and the autopilot, at 20 and at 60 frames a second, in the cab and
 in the chase view. After the same number of game steps, our tram, the clock, every car, walker and AI tram stand
@@ -20,7 +20,7 @@ from headless import serve, stop_server  # noqa: E402
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LINE, SEED, STEPS = "37", 7, 900  # 900 steps of 1/30 s: 30 s of game time
+LINE, SEED, STEPS = "23", 7, 900  # 900 steps of 1/30 s: 30 s of game time
 
 # Before the page's scripts: requestAnimationFrame and performance.now as they are until __manual(), then a made-up
 # clock that moves only by __frame(ms), which runs the frame callbacks waiting for it.

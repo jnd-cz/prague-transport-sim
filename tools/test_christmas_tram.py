@@ -68,7 +68,7 @@ RUN = '''async () => {
     off: ['2026-11-28', '2027-01-07', '2026-07-01', '2025-11-29', '', null, 'tomorrow'].map(S.christmasSeason),
     thursday: names('2026-12-24'), again: names('20261224'), saturday: names('2026-12-26'), friday: names('2026-12-25'),
     listed21: names('2026-12-29'), listed9: names('2026-12-30'), lacks: names('2026-12-28'), no21: names('2026-12-29', vehicles.filter((v) => v.line !== '21')),
-    monday: names('2026-12-07'), tuesday: names('2026-12-08'), weekend: names('2027-01-02'),
+    newYear: names('2027-01-01'), school: names('2027-01-04'), last: names('2027-01-06'), monday: names('2026-12-07'), tuesday: names('2026-12-08'), weekend: names('2026-12-12'),
     stretches: names('2026-12-24', [...vehicles, { line: '9', run: 4, cars: 2 }, { line: 23, run: '7', cars: 1 }]),
     no23: names('2026-12-24', vehicles.filter((v) => v.line !== '23')), none: names('2026-12-24', []),
     single: await car(single, 0), lead: await car(pair, 0), trailer: await car(pair, 1), ms: Math.round(performance.now() - t0),
@@ -105,9 +105,10 @@ class ChristmasTram(unittest.TestCase):
         self.assertEqual(self.got["off"], [False] * 7)
 
     def test_a_listed_day_has_the_operators_runs(self):
-        """The runs the operator's page names for a day (dpp.cz/vanoce, read 2026-12-24): Thursday 24 December 2026 ran a
+        """The runs the operator's page names for a day (dpp.cz/vanoce, read 2026-12-24 and 2026-12-31): Thursday 24 December 2026 ran a
         Saturday's timetable with 8083 on 23/7 (not the working days' 23/2) and the pair on 9/4; the holidays 23/10; the
-        pair on line 21 on 29 December, 8083 that day on its standing run; every vehicle of a listed run."""
+        pair on line 21 on 29 December, 8083 that day on its standing run; on 1 January, a Sunday's timetable, 8083 on the
+        weekend's; the pair on line 15 on 4 January and on 9/11 on the last day; every vehicle of a listed run."""
         g = self.got
         self.assertEqual(g["thursday"], ["single 23/7", "pair 9/4"])
         self.assertEqual(g["thursday"], g["again"])
@@ -115,11 +116,14 @@ class ChristmasTram(unittest.TestCase):
         self.assertEqual(g["saturday"], ["single 23/10", "pair 9/4"])
         self.assertEqual(g["listed21"], ["single 23/2", "pair 21/5"])
         self.assertEqual(g["listed9"], ["single 23/2", "pair 9/14"])
+        self.assertEqual(g["newYear"], ["single 23/13", "pair 9/4"])
+        self.assertEqual(g["school"], ["single 23/2", "pair 15/13"])
+        self.assertEqual(g["last"], ["single 23/2", "pair 9/11"])
         # (a run cut at a depot break is two vehicles; the line a string or a number, the run too)
         self.assertEqual(g["stretches"], ["single 23/7", "single 23/7", "pair 9/4", "pair 9/4"])
         self.assertEqual(g["runs"], ["single on 23/7 (the operator's list of the day)", "pair on 9/4 (the operator's list of the day)"])
         self.assertEqual(g["has"], 2)
-        self.assertEqual(len(g["days"]), 9)
+        self.assertEqual(len(g["days"]), 15)
         for day, in_season, well_formed in g["days"]:
             self.assertTrue(in_season and well_formed, day)
 

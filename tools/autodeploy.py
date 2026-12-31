@@ -16,7 +16,7 @@ checks depend on (tools/baseline_store.py: the game, the checks, the data manife
 once, and publishes it to the data store for `headless.py --compare` (#157). Not while another heavy
 job runs on this computer (headless.py, rebuild.py) or memory is short; a merge of docs or tools only
 costs nothing, and several merges in a day cost one run. Two halves (HALVES), each published as it ends (#1512): the
-five line games' drives on the city's page (`--lines city`, #1308: the checks that page has, CITY_CHECKS), then the
+routes on the city's page (`--lines city`, #1308: the checks that page has, CITY_CHECKS), then the
 line games. One that fails or is cut off leaves the other published, and the next night measures only what the store does not have.
 
 --install registers a Windows scheduled task (every MIN minutes, default 10, while you are logged
@@ -32,6 +32,9 @@ import sys
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+from game_lines import LINES as GAME  # noqa: E402
+
 CONFIG = os.path.join(ROOT, "deploy.local.json")
 LOG = os.path.join(ROOT, "reports", "autodeploy.log")
 STATE = os.path.join(ROOT, "reports", "autodeploy.json")
@@ -39,7 +42,7 @@ TASK = "tram-autodeploy"
 RETRY = 3600  # s after a failed deploy of the same commit
 NIGHT = range(1, 5)  # local hours in which the nightly baseline may start
 # (stops rides on the u3 drive at no extra run, #708: a tram or autopilot change compares it with main's)
-LINES, CHECKS = "9,17,22,23,37", "u3,redruns,stops,traffic,lint,surfaces,canted,crossing,giveway"
+LINES, CHECKS = ",".join(GAME), "u3,redruns,stops,traffic,lint,surfaces,canted,crossing,giveway"
 # (the line games' drives as runs on the city's page, #1308: a matrix of their own, keyed linecity17-… in the same
 # baseline; since 2026-12-21 each line game's own trip, before the trip leaving nearest 08:00)
 CITY, CITY_CHECKS = "city", "u3,redruns,stops,traffic,lint,giveway"

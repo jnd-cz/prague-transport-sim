@@ -5,21 +5,22 @@
     python -P -E tools/headless.py --lines city17 --checks u3,stops --seeds 1-5 --out reports/city17 --resume
     python -P -E tools/headless.py --lines 23 --checks traffic --seeds 22,7,1234
     python -P -E tools/headless.py --lines 17 --checks lint            # static lints (no seed)
-    python -P -E tools/headless.py --lines 9,17,22,23,37 --checks u3,lint --jobs 4   # 4 pages at once
-    python -P -E tools/headless.py --lines 9,17,22,23,37 --checks canted             # rail/bed visibility
-    python -P -E tools/headless.py --lines 9,17,22,23,37 --checks crossing           # pedestrian surfaces over rails
+    python -P -E tools/headless.py --lines 9,17,22,23 --checks u3,lint --jobs 4   # 4 pages at once
+    python -P -E tools/headless.py --lines 9,17,22,23 --checks canted             # rail/bed visibility
+    python -P -E tools/headless.py --lines 9,17,22,23 --checks crossing           # pedestrian surfaces over rails
     python -P -E tools/headless.py --lines 17 --checks heights   # top of rail against the staged heights, junctions (#197)
-    python -P -E tools/headless.py --lines 9,17,22,23,37 --checks limits   # the speed limits and what sets them (#211)
-    python -P -E tools/headless.py --lines 9,17,22,23,37 --checks giveway  # cars giving way against the trams' bodies (#602)
-    python -P -E tools/headless.py --lines 9,17,22,23,37 --checks lanes    # the cars' lanes on the drawn street: steps, tilts (#1018)
-    python -P -E tools/headless.py --lines 9,17,22,23,37 --checks u3 --seeds 1 --player --gpu   # as a player loads (#710)
-    python -P -E tools/headless.py --lines city --checks u3,redruns,stops   # the five routes as runs on the city's page (#1308)
+    python -P -E tools/headless.py --lines 9,17,22,23 --checks limits   # the speed limits and what sets them (#211)
+    python -P -E tools/headless.py --lines 9,17,22,23 --checks giveway  # cars giving way against the trams' bodies (#602)
+    python -P -E tools/headless.py --lines 9,17,22,23 --checks lanes    # the cars' lanes on the drawn street: steps, tilts (#1018)
+    python -P -E tools/headless.py --lines 9,17,22,23 --checks u3 --seeds 1 --player --gpu   # as a player loads (#710)
+    python -P -E tools/headless.py --lines city --checks u3,redruns,stops   # its routes as runs on the city's page (#1308)
     python -P -E tools/headless.py --lines 17,city17 --checks u3,stops   # line 17's drive on both pages, side by side
     python -P -E tools/headless.py --lines city@9_26298_261219@2026-12-20 --timetables alpha   # a player's trip on its day (#1471)
 
 The city's page (#1308): `--lines city17` is line 17's drive in the line game as a run of the timetable over the
 city's graph (its trip 40, 12:49 from Levského, as the pinned feed has it, tools/bench/city_run.js open; on line 9 the
-run's first two trips, out as 9 and back as 10, its line file's round trip), `--lines city` the five lines'. Its
+run's first two trips, out as 9 and back as 10, its line file's round trip), `--lines city` the routes of
+CITY_ROUTES, a line without a line file by its busiest route's trip nearest noon. Its
 checks (CITY_CHECKS) are the drive's as the city's page has them: u3 (our collisions with the timetable's trams, our
 heads passed at stop, two trams one inside another, conflicting groups open together, the switches ours passed, and
 where the ride has cars the line game's car counts on our track), redruns (the timetable's trams' heads passed at
@@ -65,7 +66,7 @@ prints baseline -> now per run as a table for the PR (reports/headless/compare.m
 baseline was not measured on the code, data and facts of main (the merge base). Main's baseline is
 measured at night (tools/autodeploy.py), not by PRs:
 
-    python -P -E tools/headless.py --lines 9,17,22,23,37 --checks u3,redruns,traffic,lint,surfaces --compare
+    python -P -E tools/headless.py --lines 9,17,22,23 --checks u3,redruns,traffic,lint,surfaces --compare
 
 What --compare reads (#282, #709): --against NAME that checkpoint's run. Otherwise, per run, main's baseline of the
 merge base, committed or published; where there is none, the run is measured on demand at the merge base in a pinned
@@ -171,7 +172,11 @@ CALLS = {
 # benches; the checks its page has (the lints of the line game's own build, of its world and its line file, are not the
 # city's)
 CITY = "city"
-CITY_ROUTES = ("9", "17", "22", "23", "37")  # `--lines city`: the line games' drives (the nightly's, tools/autodeploy.py)
+# `--lines city` (the nightly's, tools/autodeploy.py): the line games' drives, and three lines without a line file, each
+# by a trip of the day (city_run.js busiestTrip), for the track the line games no longer drive (#1436): 8 and 31 for the
+# retired line 37's (8.2 of its 9.6 km; Hloubětín to Lehovec is line 12's), 10 for Vinohradská, line 9's way back until
+# the timetable of 4 January 2027
+CITY_ROUTES = ("9", "17", "22", "23", "8", "10", "31")
 CITY_CHECKS = ("u3", "redruns", "stops", "load10", "load90", "traffic", "giveway", "autumn", "rain", "winter", "lint")
 CITY_WEATHER = {"autumn": "leaves", "rain": "rain", "winter": "snow"}  # (city_run.js WEATHERS: the ride's weather)
 
@@ -1314,7 +1319,7 @@ def recover(jobs, folder, identity, player, separate):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--lines", default="17", help="the line games' (17), or a line game's drive as a run on the city's page "
-                    "(city17; city: the five lines', #1308), or a run by its trip of the pinned feed (city@17_39061_261007; "
+                    "(city17; city: all its routes, #1308), or a run by its trip of the pinned feed (city@17_39061_261007; "
                     "city@TRIP@YYYY-MM-DD on another day of the feed)")
     ap.add_argument("--checks", default="u3,redruns", help="u3, redruns, stops, autumn, rain, winter, load10, load90, traffic, lint, canted, crossing, surfaces, spacing, heights, lanes")
     ap.add_argument("--seeds", help=f"default 1-3; {SPREAD_SEEDS} with --baseline or --compare (the seed spread)")
@@ -1383,7 +1388,7 @@ def main():
     names = [n for x in names for n in ([CITY + r for r in CITY_ROUTES] if x == CITY else [x])]
     for x in names:
         if is_city(x) and not x[len(CITY):].isdigit() and not city_trip(x):
-            raise SystemExit(f"not a route or a run on the city's page: {x!r} (city17: line 17's route, city: the five, "
+            raise SystemExit(f"not a route or a run on the city's page: {x!r} (city17: line 17's route, city: all of CITY_ROUTES, "
                              "city@17_39061_261007: a trip of the pinned feed, city@TRIP@YYYY-MM-DD: on that day)")
         if is_city(x) and (no := [c for c in checks if c not in CITY_CHECKS]):
             raise SystemExit(f"{', '.join(no)}: not on the city's page: they read the line game's own build; "

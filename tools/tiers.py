@@ -24,6 +24,7 @@ TOOLS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(TOOLS)
 sys.path.insert(0, TOOLS)
 
+import game_lines  # noqa: E402
 import ground_rules  # noqa: E402 (which places a ground change is tried on, #865)
 import test_all  # noqa: E402 (how a test runs: a page test needs --browser)
 
@@ -145,7 +146,7 @@ KINDS = [
     ("static check", (), "the checks that load it on every line, --compare; every move needs a reason",
      "seeded checks, the rebuild"),
     # (the city's page, by its imports: city_steps(), city_benches(); #1512)
-    ("city drive", (), "the checks the city's page has of the seeded ones, on its five routes, seeds 1-5, --compare",
+    ("city drive", (), "the checks the city's page has of the seeded ones, on its routes, seeds 1-5, --compare",
      "the lines' matrix, unless the change is simulation too"),
     ("city static check", (), "the checks that load it on the city's routes, --compare; every move needs a reason", "seeded checks"),
     ("tool", ("tools/*", "src/junctionCore.js"),  # (the controller's prototype: no page loads it yet, #33)
@@ -155,12 +156,12 @@ TRAM = ("src/tram.js", "src/tr37.js", "src/electric.js", "src/autopilot.js", "sr
 
 
 def lines(root=ROOT):
-    """The built lines, from the manifest's files (line9.json …)."""
+    """The built lines, from the manifest's files (line9.json …), without the retired ones' (tools/game_lines.py)."""
     try:
         files = json.load(open(os.path.join(root, "data", "MANIFEST.json"), encoding="utf-8"))["files"]
     except (OSError, ValueError, KeyError):
-        return ["9", "17", "22", "23", "37"]
-    return sorted({m[1] for f in files if (m := re.fullmatch(r"line(\d+)\.json", f))}, key=int)
+        return list(game_lines.LINES)
+    return sorted({m[1] for f in files if (m := re.fullmatch(r"line(\d+)\.json", f))} - set(game_lines.RETIRED), key=int)
 
 
 def world_tools(root=ROOT):

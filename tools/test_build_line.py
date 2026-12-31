@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Test build_line's terrain grid from the snapshot (#223): python -I tools/test_build_line.py."""
+import base64
 import json
 import os
 import struct
@@ -49,11 +50,13 @@ class Terrain(unittest.TestCase):
         p.start()
         self.addCleanup(p.stop)
 
-    def cache(self, xmin, ymin, xmax, ymax):
+    def cache(self, xmin, ymin, xmax, ymax, folder='', v=250.0):
         w, h = round((xmax - xmin) / 10), round((ymax - ymin) / 10)
-        with open(os.path.join(self.tmp.name, 'terrain5514.tif'), 'wb') as f:
-            f.write(tiff(w, h, 250.0))
-        with open(os.path.join(self.tmp.name, 'terrain5514.json'), 'w') as f:
+        at = os.path.join(self.tmp.name, folder)
+        os.makedirs(at, exist_ok=True)
+        with open(os.path.join(at, 'terrain5514.tif'), 'wb') as f:
+            f.write(tiff(w, h, v))
+        with open(os.path.join(at, 'terrain5514.json'), 'w') as f:
             json.dump({'extent': {'xmin': xmin, 'ymin': ymin, 'xmax': xmax, 'ymax': ymax}}, f)
 
     def test_missing_is_an_error_naming_the_file(self):
@@ -66,6 +69,23 @@ class Terrain(unittest.TestCase):
         self.cache(0, 0, 100, 50)
         t = build_line.fetch_terrain(Jtsk(), 0, 100, 0, 50)
         self.assertEqual((t['nx'], t['ny'], t['base']), (10, 5, 250))
+
+    def test_a_new_route_takes_the_other_lines_grids(self):
+        # (#1436: line 9 by itself has no grid of its own; two others hold its box but for 200 m at the margin's edge)
+        self.cache(-1000, -1000, 100, 1000, 'raw/line37', 250.0)
+        self.cache(0, -1000, 1000, 800, 'raw/line17', 300.0)
+        t = build_line.fetch_terrain(Jtsk(), -1000, 1000, -1000, 1000)
+        self.assertEqual((t['nx'], t['ny'], t['base']), (200, 200, 250))
+        z = struct.unpack('<40000h', base64.b64decode(t['data']))
+        self.assertEqual({z[0], z[199], z[200 * 199 + 50], z[200 * 199 + 199]}, {0, 500})
+        self.assertEqual(z[200 * 100 + 105], 500)   # (where two hold a cell, the first by name)
+        self.assertEqual((min(z), max(z)), (0, 500))   # (the corner none holds, from its neighbours)
+
+    def test_other_lines_grids_that_miss_the_route_are_not_enough(self):
+        self.cache(-1000, -1000, 100, 1000, 'raw/line37')
+        with self.assertRaises(SystemExit) as e:
+            build_line.fetch_terrain(Jtsk(), -1000, 1000, -1000, 1000)
+        self.assertIn('terrain5514.tif: not in raw/', str(e.exception))
 
     def test_a_few_cells_short_is_kept(self):
         # the route's ends moved: 20 m short of a 700 m margin

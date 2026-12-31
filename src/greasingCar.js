@@ -15,8 +15,10 @@
 //   each held until its rear has left it (`paced`; src/cityRuns.js heldBehind). Held up, it makes its time up at those
 //   limits (its `pace`, src/cityTrams.js step), having no stops to wait at.
 // - **Its days** (`sheetOf`): every day of the season but 24 and 31 December, a working day's sheet on working days, the
-//   weekend's on Saturdays, Sundays and the holidays. The sheets are dated 23 and 25 December 2026; that the season's
-//   other days, and other seasons, run the same is assumed, and F8 says so.
+//   weekend's on Saturdays, Sundays and the holidays. The sheets are dated 4 January 2027 (working
+//   days; the page's of 23 December before it had other minutes) and 25 December 2026; that the season's other days, and
+//   other seasons, run the same is assumed, and F8 says so. The operator's page (read 2026-12-31) has it out on every day
+//   of the list but 31 December.
 import { christmasSeason } from './season.js';
 import { Ways, runProfile, heldBehind, VMAX } from './cityRuns.js';
 import { T3 } from './tram.js';

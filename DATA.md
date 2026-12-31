@@ -112,7 +112,7 @@ the tool changes that produced it.
 snapshot): the build would not come from the snapshot it names. Publish a snapshot with the new files first;
 `--allow-drift` overrides it on purpose and writes the difference into the note. The build tools read only the
 snapshot: `geoportal.py`, `city_terrain.py` and `build_line.py` (its 10 m terrain grid, also when the cached grid
-covers less than half of its margin around the route) stop at an answer, tile or grid missing from `raw/` and name it,
+covers less than half of its margin around the route, and the other lines' grids do not hold the box either, #1436) stop at an answer, tile or grid missing from `raw/` and name it,
 and download it only with `--fetch` (#223).
 
 **Tiles** (#715 stage D): the city's tiles as the page fetches them, two files a tile in `data/tiles/` (maintainer,
@@ -151,7 +151,8 @@ whole Budovy 3D layer, the surface and terrain rasters and `truth.json` `landmar
 **A new source snapshot** (new OSM, GTFS, survey packages, …), a deliberate step:
 1. Refresh the inputs in `raw/` (each group's `refresh` in the manifest; OSM: download Geofabrik's
    `czech-republic-latest.osm.pbf` + `.md5`, `python -P -E tools/osm_local.py cut <file>`, remove the old
-   files; GTFS: `https://data.pid.cz/PID_GTFS.zip`, and adjust `SERVICE_DATE` in `tools/build_line.py`).
+   files; GTFS: `https://data.pid.cz/PID_GTFS.zip`, downloaded on the working day to pin: the build takes the feed's
+   first day, `service_date` in `tools/build_line.py`).
    For a DTM refresh, remove the superseded month's ZIPs and extracted package folders for the replaced
    districts from `raw/dtm/` before rebuilding; an available snapshot pair keeps priority over a newer one.
 2. Rebuild with `tools/rebuild.py` and check the lines (lints, benches). `build_line.py` alone leaves a line without

@@ -49,25 +49,25 @@ SMOKE = {"test_frame_rate.py": ["FrameRate.test_cars_drawn_between_the_steps_at_
 SMOKE_NEEDS = ("data/tiles.json", "data/city.routes.json", "data/city.placement.json", "data/city.lanes.json",
                "data/city.roads.json", "data/city.heads.json", "data/city.junctions.json", "data/tram.gtfs.zip")
 # The line game's drive alone needs a line's file: without it the city's still run, and it is reported as skipped.
-SMOKE_LINE = {"test_frame_rate.py": "data/line37.json"}
+SMOKE_LINE = {"test_frame_rate.py": "data/line23.json"}
 
 # tests that read data this checkout may not have (a fresh clone has only data/MANIFEST.json and
 # data/truth.json; snapshot.py data-fetch brings data/, fetch brings raw/)
 NEEDS = {
     "test_audio_pause.py": "data/line23.json",
-    "test_free_camera.py": "data/line37.json",
+    "test_free_camera.py": "data/line23.json",
     "test_geo_js.py": "raw/proj/cz_cuzk_table_-y-x_3_v1710.tif",
-    "test_height_styles.py": "data/line37.json",
+    "test_height_styles.py": "data/line23.json",
     "test_idle.py": "data/line23.json",
     "test_mirror_game.py": "data/line17.json",
     "test_perf.py": "data/line17.json",
     "test_review.py": "data/line17.json",
-    "test_review_view.py": "data/line37.json",
+    "test_review_view.py": "data/line17.json",
     "test_touch.py": "data/line17.json",
     "test_cab_view.py": "data/line17.json",
     "test_panel.py": "data/line17.json",
     "test_gamepad.py": "data/line17.json",
-    "test_run_picker.py": "data/line37.json",
+    "test_run_picker.py": "data/line22.json",
     "test_run_ride.py": "data/tram.gtfs.zip",
     "test_run_end.py": "data/tram.gtfs.zip",
     "test_city_continue.py": "data/tram.gtfs.zip",

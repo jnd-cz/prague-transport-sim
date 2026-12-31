@@ -10,8 +10,8 @@ Sources:
 Usage:  python -P -E tools/build_line.py --line N [--headsign "..."] [--refresh] [--fetch]
         python -P -E tools/build_line.py --line 9 --then 10      (one vehicle run: 9, continuing as 10)
 The sources come from the pinned snapshot in raw/; output goes to data/lineN.json. A terrain grid that is
-not in raw/, or covers too little of the route's box, is an error unless --fetch downloads it (then publish
-a new snapshot before data-publish). --refresh redoes the cached OSM answers; with --fetch it also
+not in raw/, or covers too little of the route's box, is put together from the other lines' grids; where these do
+not hold it either, that is an error unless --fetch downloads it (then publish a new snapshot before data-publish). --refresh redoes the cached OSM answers; with --fetch it also
 downloads the terrain again.
 
 With --then, the path is not taken from the OSM route relations (they describe the regular
@@ -21,6 +21,7 @@ track network; the corridor queries then use the matched OSM ways.
 import base64
 import csv
 import datetime as dt
+import glob
 import io
 import json
 import math
@@ -52,7 +53,7 @@ THEN = _arg("--then", None)  # the vehicle continues as this line at the terminu
 GTFS_ONLY = "--gtfs" in sys.argv
 GTFS_ROUTE = f"L{LINE}"
 GTFS_DIRECTION = "0"
-SERVICE_DATE = dt.date(2026, 10, 21)
+SERVICE_DATE = None  # the day of the timetable built from, where it is not the feed's first (service_date)
 GTFS_ZIP = os.path.join(RAW, "PID_GTFS.zip")
 # per-line download cache (line 22 keeps the original location)
 if THEN:
@@ -85,11 +86,13 @@ XY = 3
 # and emulation code (osm_local.answer_key).
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from atomic import replacing  # noqa: E402
+import game_lines  # noqa: E402
 from geo import Frame  # noqa: E402
 from gtfs_runs import pair_continuations  # noqa: E402
 from route import path_ext  # noqa: E402
 import placement  # noqa: E402
 import sources  # noqa: E402
+from vehicle_runs import feed_dates  # noqa: E402
 from stop_signs_review import pole, sign_state  # noqa: E402  (a stop sign fact's state, #670; its pole, #685)
 try:
     import osm_local
@@ -142,13 +145,25 @@ def pick_relations(headsign):
     return main["id"], back["id"] if back else None
 
 
+def service_date():
+    """The day the build takes its trips from: the pinned feed's first (feed_info.txt), its release day, the one the feed
+    lays out run by run (tools/vehicle_runs.py rule 1), so a new pin moves it (#1436); SERVICE_DATE where that is set."""
+    if SERVICE_DATE:
+        return SERVICE_DATE
+    with zipfile.ZipFile(GTFS_ZIP) as z:
+        first = feed_dates(z)
+    if not first:
+        raise SystemExit("raw/PID_GTFS.zip names no first day (feed_info.txt): set SERVICE_DATE in tools/build_line.py")
+    return dt.datetime.strptime(first[0], "%Y%m%d").date()
+
+
 def gtfs_headsign():
     """Direction-0 headsign with the most trips on the service date (or --headsign)."""
     if "--headsign" in sys.argv:
         return _arg("--headsign", "")
     z = zipfile.ZipFile(GTFS_ZIP)
     rd = lambda n: csv.DictReader(io.TextIOWrapper(z.open(n), encoding="utf-8-sig"))
-    ymd, wd = SERVICE_DATE.strftime("%Y%m%d"), SERVICE_DATE.strftime("%A").lower()
+    ymd, wd = service_date().strftime("%Y%m%d"), service_date().strftime("%A").lower()
     active = {c["service_id"] for c in rd("calendar.txt") if c["start_date"] <= ymd <= c["end_date"] and c[wd] == "1"}
     for c in rd("calendar_dates.txt"):
         if c["date"] == ymd:
@@ -376,6 +391,36 @@ def read_tiff_f32(data):
     return out
 
 
+def terrain_of_others(e0, n0, e1, n1):
+    """(grid, extent) of the box (S-JTSK, whole cells) put together from the grids raw/ holds for the other lines, or None
+    where they miss a cell nearer the route than half the margin. They are one export on one lattice: where two overlap
+    they hold the same heights (all 734,461 cells in line 9's box, 2026-12-31, #1436), so a line whose route is new needs
+    no download. A cell none holds, out in the margin, is no data: filled from its neighbours like the export's own."""
+    s = DEM_STEP
+    nx, ny = round((e1 - e0) / s), round((n1 - n0) / s)
+    grid, had = [[-9999.0] * nx for _ in range(ny)], [bytearray(nx) for _ in range(ny)]
+    for meta_path in sorted(glob.glob(os.path.join(ROOT, "raw", "**", "terrain5514.json"), recursive=True)):
+        with open(meta_path) as f:
+            ext = json.load(f)["extent"]
+        if ext["xmax"] <= e0 or ext["xmin"] >= e1 or ext["ymax"] <= n0 or ext["ymin"] >= n1 or ext["xmin"] % s or ext["ymax"] % s:
+            continue
+        with open(meta_path[:-5] + ".tif", "rb") as f:
+            g = read_tiff_f32(f.read())
+        if round((ext["xmax"] - ext["xmin"]) / s) != len(g[0]) or round((ext["ymax"] - ext["ymin"]) / s) != len(g):
+            continue   # (cells of another size)
+        c0, r0 = round((ext["xmin"] - e0) / s), round((n1 - ext["ymax"]) / s)
+        for r in range(max(0, r0), min(ny, r0 + len(g))):
+            row = g[r - r0]
+            for c in range(max(0, c0), min(nx, c0 + len(row))):
+                if not had[r][c]:
+                    grid[r][c], had[r][c] = row[c - c0], 1
+    k = min(int(DEM_MARGIN / 2 / s), (nx - 1) // 2, (ny - 1) // 2)
+    if not all(all(row[k:nx - k]) for row in had[k:ny - k]):
+        return None
+    print(f"terrain: {nx}x{ny} grid put together from the other lines' ({sum(nx - sum(r) for r in had)} cells of its margin in none)")
+    return grid, {"xmin": e0, "ymin": n0, "xmax": e1, "ymax": n1}
+
+
 def fetch_terrain(P, x_min, x_max, y_min, y_max):
     """Bare-earth elevation grid (DEM_STEP m) for the box (game metres) on the S-JTSK grid: cell edges
     at whole multiples of DEM_STEP in S-JTSK, as the survey data. Cached in raw/terrain5514.*"""
@@ -392,7 +437,8 @@ def fetch_terrain(P, x_min, x_max, y_min, y_max):
         short = max(0.0, ext["xmin"] - e0, ext["ymin"] - n0, e1 - ext["xmax"], n1 - ext["ymax"])
     # a cached grid a few cells short (the route's ends moved) still leaves most of the margin; one short
     # by more than half of it no longer surrounds the route (a cache miss used to download silently, #223)
-    if not have or short > DEM_MARGIN / 2 or (REFRESH and FETCH):
+    made = terrain_of_others(e0, n0, e1, n1) if (not have or short > DEM_MARGIN / 2) and not FETCH else None
+    if not made and (not have or short > DEM_MARGIN / 2 or (REFRESH and FETCH)):
         rel = os.path.relpath(path, ROOT).replace(os.sep, "/")
         if not FETCH:
             why = "not in raw/" if not have else f"covers the route's box {short:.0f} m short of its {DEM_MARGIN:.0f} m margin"
@@ -415,12 +461,15 @@ def fetch_terrain(P, x_min, x_max, y_min, y_max):
         with replacing(meta_path, "w") as f:
             json.dump(meta, f)
         print(f"terrain: {rel} downloaded: publish a snapshot with it before data-publish")
-    elif short:
+    elif short and not made:
         print(f"terrain: the cached grid covers the route's box {short:.0f} m short of the margin (kept)")
-    with open(path, "rb") as f:
-        grid = read_tiff_f32(f.read())
-    with open(meta_path) as f:
-        ext = json.load(f)["extent"]
+    if made:
+        grid, ext = made
+    else:
+        with open(path, "rb") as f:
+            grid = read_tiff_f32(f.read())
+        with open(meta_path) as f:
+            ext = json.load(f)["extent"]
     h, w = len(grid), len(grid[0])
     de = (ext["xmax"] - ext["xmin"]) / w
     dn = (ext["ymax"] - ext["ymin"]) / h
@@ -454,7 +503,7 @@ def fetch_terrain(P, x_min, x_max, y_min, y_max):
 def gtfs_open():
     z = zipfile.ZipFile(GTFS_ZIP)
     rd = lambda n: csv.DictReader(io.TextIOWrapper(z.open(n), encoding="utf-8-sig"))
-    ymd, wd = SERVICE_DATE.strftime("%Y%m%d"), SERVICE_DATE.strftime("%A").lower()
+    ymd, wd = service_date().strftime("%Y%m%d"), service_date().strftime("%A").lower()
     active = {c["service_id"] for c in rd("calendar.txt") if c["start_date"] <= ymd <= c["end_date"] and c[wd] == "1"}
     for c in rd("calendar_dates.txt"):
         if c["date"] == ymd:
@@ -498,7 +547,7 @@ def plan_run(first, then):
     ta = sorted(by[(first, pa)], key=lambda t: secs(st[t][-1]["arrival_time"]))
     tb = sorted(by[(then, pb)], key=lambda t: secs(st[t][0]["departure_time"]))
     pairs, rejected, unused = pair_continuations(trips, st, ta, tb)
-    print(f"service date {SERVICE_DATE.isoformat()}")  # (read by tools/audit_run_timetable.py)
+    print(f"service date {service_date().isoformat()}")  # (read by tools/audit_run_timetable.py)
     for a, b, gap in pairs:
         print(f"paired {a} {st[a][-1]['arrival_time']} -> {b} {st[b][0]['departure_time']} "
               f"block {trips[a]['block_id']}, gap {gap}s")
@@ -1010,8 +1059,8 @@ def main():
     def rd(name):
         return csv.DictReader(io.TextIOWrapper(z.open(name), encoding="utf-8-sig"))
 
-    ymd = SERVICE_DATE.strftime("%Y%m%d")
-    wd = SERVICE_DATE.strftime("%A").lower()
+    ymd = service_date().strftime("%Y%m%d")
+    wd = service_date().strftime("%A").lower()
     active = set()
     for c in rd("calendar.txt"):
         if c["start_date"] <= ymd <= c["end_date"] and c[wd] == "1":
@@ -1361,7 +1410,7 @@ def main():
     idx = {}
     if os.path.exists(idx_path):
         with open(idx_path, encoding="utf-8") as f:
-            idx = {l["line"]: l for l in json.load(f)}
+            idx = {l["line"]: l for l in game_lines.listed(json.load(f))}
     idx[LINE] = {"line": LINE, "from": stops[0]["name"], "to": stops[-1]["name"],
                  "km": round(path.length / 1000, 1), "stops": len(stops)}
     if THEN:

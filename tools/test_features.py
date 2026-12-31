@@ -251,7 +251,7 @@ class Build(unittest.TestCase):
         city = [st[0] for st in rebuild.CITY]
         self.assertIn(["features.py", "--city"], city)
         self.assertLess(city.index(["dtm.py", "--city"]), city.index(["features.py", "--city"]))
-        for line in ("9", "17", "22", "23", "37"):
+        for line in rebuild.ALL_LINES:
             self.assertNotIn("features.py", [st[0] for st in rebuild.after(line)])
             self.assertNotIn("dtm_points.py", [w[0] for w in rebuild.writers(line)])  # (it fetches; the layer is features.py's)
         self.assertEqual(sources.LAYERS["furniture"][:5], ("truth", "dtm-ti-wms", "dtmpoints", "zps", "osm"))

@@ -48821,7 +48821,7 @@
     "source": "the maintainer's photo of 20 December 2025, 16:33: 5572 stands in the Těšnov loop, on its northern straight by the photo's position; the front's metre there is read off the graph, not off the photo. The sheets' Florenc between Bílá labuť and Bílá labuť is 3 min of driving after the stand, and the graph's shortest way between the two platforms of Bílá labuť runs round this loop (read 2026-12-24)"
    }
   ],
-  "source": "the run sheets linked from https://www.dpp.cz/vanoce (read 2026-12-24) begin and end at Vozovna Pankrác; run board 401 on the maintainer's photo of 12 December 2026 (digit 4: Pankrác)"
+  "source": "the run sheets linked from https://www.dpp.cz/vanoce (read 2026-12-24, and again 2026-12-31 with the working days' of 4 January 2027) begin and end at Vozovna Pankrác; run board 401 on the maintainer's photo of 12 December 2026 (digit 4: Pankrác)"
  },
  "tunnels": {
   "note": "What the maintainer or a cited source says of a tunnel, over the rule (tools/tile_tunnels.py, #1152): by a point on the tunnel (`at`, x, y in the city frame, within 20 m of its axis), `name`, `shape` (`round`: a vault springing low; `square`: a box), `source`. A tunnel with no fact takes the rule's shape: round under 12 m of ground or more, else square. `opening`: a box's mouth opens along a wall round its cutting's end, the wall's line in plan [[x, y], ...] from one side's far end round to the other's (within 6 m of the mouth's ring), where the survey's wall lines do not close round it (tools/tile_tunnels.py opened).",

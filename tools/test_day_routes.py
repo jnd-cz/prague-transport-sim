@@ -14,7 +14,6 @@ kilometre off its stops, run by their stops' order (routeMatch.js stopsRoute), a
     tram.gtfs.zip; the pack's raw/PID_GTFS.zip)
 """
 import csv
-import datetime as dt
 import functools
 import http.server
 import io
@@ -31,6 +30,7 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 import serve  # noqa: E402
+import vehicle_runs  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NEEDS = ["city.routes.json", "city.speeds.json", "city.depots.json", "tram.gtfs.zip"]
@@ -272,7 +272,7 @@ class DayRoutes(unittest.TestCase):
     def test_the_pinned_feeds_pack_keeps_the_files_routes(self):
         self.need(raw=True)
         import timetable_pack as P
-        day = dt.date(2026, 10, 21)
+        day = vehicle_runs.first_day(PINNED_FEED)
         net, tm = P.read_feed(PINNED_FEED, day, 1)
         P.tram_runs(PINNED_FEED, tm)
         names = P.pack(net, tm, self.tmp.name, "x")

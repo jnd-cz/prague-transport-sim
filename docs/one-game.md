@@ -9,11 +9,15 @@ python -I tools/one_game.py            # the code by module; --units lists each 
 python -I tools/one_game.py --write    # writes the tables of this file again
 ```
 
-"The line game" is `index.html?line=9|17|22|23|37`. "The city" is the same page without a line or with `?line=city`.
+"The line game" is `index.html?line=9|17|22|23`. "The city" is the same page without a line or with `?line=city`.
 "Listed" means that ROADMAP.md's parity list names the gap.
 
 ## In short
 
+- **Line 37 has gone first** (the maintainer, 31 December 2026, #1436: "adjust these and in general work towards retiring line
+  games altogether"): not in the menu, not built, not measured (`tools/game_lines.py`), and line 9 is built by itself to
+  Spojovací. Its last files stay in `data/` until step 7, because B1 and B2 read them. Lines 8, 10 and 31 are driven on the
+  city without a line's file (T10). The measured sizes and times below are of the five lines, before that.
 - **The line game cannot go yet.** 14 issues of the parity list are open. This reading found **59 more gaps** that the
   list does not hold (R, P, D, M, E, T and B below). 21 of them, in bold, should be closed first; the rest are small. Six
   have an open issue of their own already, named with them.
@@ -136,7 +140,7 @@ The others are small, or can be dropped by a decision.
 | T7 | `redruns` on the city has no `avoidable`, `warnPasses` or `holds` | `headless.py:271-281` |
 | **T8** | No page test on the city for: gamepad, touch pedals, zoom, the cab camera, the panel, the HUD, the help, the mirror, liveries, added vehicles, sample sounds, the sound in a pause, drawing while paused | section 3.6 |
 | **T9** | Tools that open only a line: `shot.py`, `flicker.py`, `frametime.py`, `mirror_bench.py`, `rides_limits.py`, `profile_check.py`, `submission_check.py`, `track_structure_review.py`, `place_watch.py` (#1338) | section 3.5 |
-| **T10** | The city's own checks read `lineN.json` for their route (`city9` and the like) | `headless.py:603-616`; `bench/city_run.js:294`, `:319`; `bench/city_signals.py:48` |
+| **T10** | The city's own checks read `lineN.json` for their route (`city9`, `17`, `22`, `23`). **Begun (#1436):** 8, 10 and 31 are driven by the day's trip of their busiest route (`busiestTrip`); the four can follow, with a new baseline | `headless.py:603-616`; `bench/city_run.js:294`, `:319`; `bench/city_signals.py:48` |
 | T11 | Five city tests open the line benches' `batch.html` as an empty page | `test_city_signals.py:304` and others |
 
 **The build**
@@ -170,7 +174,7 @@ on line 17's run.
 
 Sizes are lines of code, tests apart. Every step that changes `src/` or `tools/bench/` needs a new baseline of the city's
 five routes before a compare, because the baseline's key covers both. "City compare" is
-`headless.py --lines city9,city17,city22,city23,city37`.
+`headless.py --lines city`.
 
 | | Step | Needs | Size | Checks | Gain |
 |---|---|---|---|---|---|
@@ -647,7 +651,7 @@ part (**port**). The tables leave out `tools/test_`.
 | `placement_page.py` | 115 | 69.7 | page's placement = the build's, five lines | goes: the line's own placement goes; test_city_placement, test_placement_along stay |
 | `repeat.py` | 113 | 48.4 | a seed's run repeats every 5 s of game time (#1304) | test_headless (same seed twice), test_city_watch; the 5 s digest **port** |
 | `review.py` | 615 | 39.2 | review mode on a phone, answers saved (#136) | test_review_city (partly); shared findings, height findings **port** |
-| `review_view.py` | 163 | 22.4 | review address views &hide &xray &section … (#1020), line 37 | **port** (test_review_city opens the city's review; to check which views it reads) |
+| `review_view.py` | 163 | 22.4 | review address views &hide &xray &section … (#1020), line 17 (37 until #1436) | **port** (test_review_city opens the city's review; it has no `heights=dem`, E2) |
 | `shift_rain.py` | 126 | 44.3 | a shift in rain starts, 2 seeds (#1188) | test_city_weather |
 | `sounds.py` | 273 | 53.5 | sound events, sample pack, impacts (#528) | **port** (test_contactor_pack covers the shipped pack) |
 | `submission_check.py` | 180 | 30.5 | package sent, checked, played (#580) | **port** (tools/submission_check.py opens a line) |

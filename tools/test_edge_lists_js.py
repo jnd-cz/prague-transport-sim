@@ -21,11 +21,11 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves tools/ out)
 import edge_lists as E  # noqa: E402
+from game_lines import LINES  # noqa: E402
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 import serve  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LINES = ("9", "17", "22", "23", "37")
 
 RUN = """async ([line, key, n5, n1, nh, hstep, nc, cstep]) => {
   const L = await import('/src/edgeLists.js');

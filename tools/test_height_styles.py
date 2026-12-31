@@ -129,7 +129,7 @@ class HeightStyles(unittest.TestCase):
         page = self.browser.new_page()
         try:
             page.route('**/data/truth.json',lambda route:route.fulfill(status=404,body='missing'))
-            page.goto(self.url+'/?line=37')
+            page.goto(self.url+'/?line=23')
             page.wait_for_function("() => document.getElementById('loadPct')?.textContent==='Cannot start'",timeout=30000)
             self.assertTrue(page.locator('#loading').is_visible())
             self.assertIn('data/truth.json',page.locator('#loadStep').inner_text())
@@ -143,7 +143,7 @@ class HeightStyles(unittest.TestCase):
         try:
             page.add_init_script('window.patience = { pauses: [0.1, 0.1] }')  # (src/patient.js: asked for three times, #1590)
             page.route('**/data/truth.json',lambda route:(asked.append(1),route.abort('connectionrefused')))
-            page.goto(self.url+'/?line=37')
+            page.goto(self.url+'/?line=23')
             page.wait_for_function("() => document.getElementById('loadPct')?.textContent==='Cannot start'",timeout=30000)
             self.assertIn('data/truth.json, network error',page.locator('#loadStep').inner_text())
             self.assertEqual(len(asked),3)

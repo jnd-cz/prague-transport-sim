@@ -25,9 +25,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 import serve  # noqa: E402
 
-# (on Ruská, where 5572 passes at 15:44 by the working day's sheet: a minute later it is 300 m on, clear of our own tram)
+# (on Ruská, where 5572 passes at 15:54 by the working day's sheet of 4 January 2027: a minute later it is 300 m on, clear of our own tram)
 AT = (1820.4, -1974.9)
-TIME = "15:45"
+TIME = "15:55"
 FOR = 90      # s the page is stepped on from there
 LATE = 60     # s behind its sheet at most (held up by a signal or a tram, as the timetable's in tools/test_city_trams.py)
 MOST_DRAWS, MOST_TRIANGLES = 13, 25000  # (as built: 12 and 20,700)
@@ -69,7 +69,7 @@ UNIT = '''async () => {
 # (a page a program drives keeps the timetable's day, src/cityDrive.js `dayFixed`: a player's browser has no such flag)
 PLAYER = "Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })"
 URL = f"?line=city&at={AT[0]},{AT[1]}&time={TIME}"
-RIDES = [("july", "2026-07-01", ""), ("working", "2026-12-23", ""), ("seeded", "2026-12-23", "&seed=1"), ("again", "2026-12-23", ""), ("weekend", "2026-12-25", ""), ("picked", "2026-12-23", "&day=2026-10-23")]
+RIDES = [("july", "2026-07-01", ""), ("working", "2027-01-04", ""), ("seeded", "2027-01-04", "&seed=1"), ("again", "2027-01-04", ""), ("weekend", "2026-12-25", ""), ("picked", "2027-01-04", "&day=2026-10-23")]
 BRIEF = '''() => { const A = window.ride, F = A.trams.fleet, kept = F === window.fleet0; window.fleet0 ??= F.vehicles.some((x) => x.works) ? F : undefined;
   return { vehicles: F.vehicles.length, works: F.vehicles.filter((x) => x.works).length, status: A.greasing && { ...A.greasing }, look: cityPage.ride.facts().lookDay, kept }; }'''
 
@@ -94,7 +94,7 @@ CITY = '''async ([TIME0, FOR]) => {
   // its plan against the sheet: each stop passed in its minute, the times of its moves
   const get = async (f) => (await fetch(f)).json(), { greasingRun } = await import('/src/greasingCar.js');
   const [file, routes, speeds, limits, stops] = await Promise.all(['src/greasingRun.json', 'data/city.routes.json', 'data/city.speeds.json', 'data/city.limits.json', 'data/city.stops.json'].map(get));
-  const G = greasingRun({ file, graph: g, routes, dir: speeds.dir, limits, names: stops.stops, date: '2026-12-23' });
+  const G = greasingRun({ file, graph: g, routes, dir: speeds.dir, limits, names: stops.stops, date: '2027-01-04' });
   const p = F.plan(v), on = [];
   out.why = v.why; out.moves = p.map((m) => [m.kind, m.t0, m.t1]); out.off = []; out.passes = 0; out.stands = 0;
   for (const m of p) if (m.kind === 'trip') {
@@ -238,18 +238,18 @@ def main():
             if gone:
                 print(f"no data/{gone[0]}: python -I tools/snapshot.py data-fetch (the city's page skipped)")
             else:
-                rides, driven = city(browser, base, check), city(browser, base, check, [("driven", "2026-12-23", "")], False)["driven"]
+                rides, driven = city(browser, base, check), city(browser, base, check, [("driven", "2027-01-04", "")], False)["driven"]
                 off, on, seeded, again, weekend, picked = (rides[name] for name, _, _ in RIDES)
                 print(json.dumps(on))
                 print(json.dumps({k: {x: v[x] for x in ("vehicles", "works", "look", "kept")} for k, v in rides.items()}))
                 check(off["works"] == 0 and off["status"] is None and off["bytes"] == {}, f"outside the season: {off}")
                 check(on["works"] == 1 and on["vehicles"] == off["vehicles"] + 1, f"{on['vehicles']} vehicles in the season, {off['vehicles']} outside it, {on['works']} of them 5572")
-                check(on["look"] == "2026-12-23" and on["status"] and on["status"]["sheet"] == "workday" and not on["status"]["assumed"], f"23 December's sheet: {on['look']}, {on['status']}")
+                check(on["look"] == "2027-01-04" and on["status"] and on["status"]["sheet"] == "workday" and not on["status"]["assumed"], f"4 January's sheet: {on['look']}, {on['status']}")
                 check(seeded["works"] == 0 and seeded["status"] is None and seeded["vehicles"] == off["vehicles"] and seeded["look"] < "2026-11", f"a seeded ride after it: {seeded}")
                 check(again["works"] == 1 and again["kept"], f"an ordinary ride after the seeded one: {again}")
                 check(weekend["works"] == 1 and not weekend["kept"] and weekend["status"] and weekend["status"]["sheet"] == "weekend", f"25 December: {weekend}")
                 check(picked["works"] == 0 and picked["status"] is None and picked["look"] == "2026-10-23", f"a day picked on purpose: {picked}")
-                check(driven["works"] == 0 and driven["status"] is None and driven["bytes"] == {} and driven["look"] < "2026-11", f"a page a program drives, on 23 December: {driven}")
+                check(driven["works"] == 0 and driven["status"] is None and driven["bytes"] == {} and driven["look"] < "2026-11", f"a page a program drives, on 4 January: {driven}")
                 for r in (on, weekend):  # (the sheets' Florenc is the loop at Těšnov, where the timetable's line 7 waits too)
                     check(r["over"]["looks"] > 100 and not r["over"]["on"] and r["over"]["loop"] == 2, f"5572 on other waiting trams, or out of the loop's queue: {r['over']}")
                 if on["works"]:

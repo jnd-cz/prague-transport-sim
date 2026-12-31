@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The free ride from the game's menu (#1146; src/freeMenu.js, src/ridePlan.js, src/rideGuide.js, src/cityDrive.js):
 python -P -E tools/test_free_menu.py
-(tools/serve.py's handler on a free port; needs data/ with the city's files and line 37's).
+(tools/serve.py's handler on a free port; needs data/ with the city's files and line 23's).
 
 - The menu, at a phone's and a desktop's width: "Free ride" in the line's list shows its form and hides the line's
   own controls; a start stop found by its name without its diacritics, its platforms named by the stops after them;
@@ -31,7 +31,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 import serve  # noqa: E402
 
-LINE = "37"  # (the menu is the line page's: its world behind it)
+LINE = "23"  # (the menu is the line page's: its world behind it)
 SIZES = {"phone": ((390, 844), True), "desktop": ((1280, 720), False)}
 # three start stops, both directions each (platform ids of data/city.placement.json)
 STARTS = {"Anděl": ["U1040Z1P", "U1040Z2P"], "Malostranská": ["U360Z1P", "U360Z2P"], "Palmovka": ["U529Z1P", "U529Z2P"]}
