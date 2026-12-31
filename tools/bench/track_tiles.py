@@ -48,6 +48,20 @@ BENCH = """async ([names, rounds]) => {
 }"""
 
 
+def plain_beds(names, root=ROOT):
+    """The tiles whose bed wants the pattern and whose file has none, but for `names`: beside an index that says every tile has it the page draws
+    those plain. (A bed in asphalt has no pattern of its own, #1409.)"""
+    out, beds = [], {*track_pattern.PATTERNED, "setts"}
+    for p in sorted((root / "data" / "tiles").glob("*.ground.bin")):
+        with open(p, "rb") as f:
+            head = f.read(12)
+            layout = tile_file.unpack(head + f.read(int.from_bytes(head[8:12], "little")))[0]["layout"]
+        name = p.name.removesuffix(".ground.bin")
+        if name not in names and beds & set(layout.get("draw", {}).get("bed", ())) and (layout.get("track") or {}).get("format") != track_pattern.FORMAT:
+            out.append(name)
+    return out
+
+
 def overlay(built, names, to, root=ROOT):
     """The built tiles and an index with their digests, that says every tile has the pattern, as files of data/ under `to`."""
     index = tile_file.load_index(str(root))
@@ -84,6 +98,9 @@ def main():
     a = ap.parse_args()
     if a.overlay:
         overlay(a.built, a.tiles, a.overlay)
+        if left := plain_beds(set(a.tiles)):
+            print(f"{len(left)} more tiles have a bed of setts, panels, grass or ballast and are not laid out: with ?bed=1 the page draws them without the pattern. "
+                  "Pictures and rides that see them need all the tiles.")
         return
     import tempfile
     from playwright.sync_api import sync_playwright

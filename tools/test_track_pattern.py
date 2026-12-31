@@ -321,6 +321,23 @@ class Section(unittest.TestCase):
             tp.read(blob, {**lay, "track": {"format": 99}})
 
 
+class Bench(unittest.TestCase):
+    def test_the_tiles_left_out_of_an_overlay(self):
+        """tools/bench/track_tiles.py names the tiles whose bed the page would draw plain: not one in asphalt, not one that has the pattern."""
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "bench"))
+        import tempfile
+        import tile_file
+        import track_tiles
+        with tempfile.TemporaryDirectory() as d:
+            to = Path(d) / "data" / "tiles"
+            to.mkdir(parents=True)
+            for name, bed, track in (("setts", ["embedded", "setts"], None), ("given", ["grass"], None), ("asphalt", ["embedded"], None),
+                                     ("none", [], None), ("done", ["panels"], {"format": tp.FORMAT})):
+                layout = {"classes": {"bed": len(bed)}} | ({"draw": {"bed": bed}} if bed else {}) | ({"track": track} if track else {})
+                (to / f"{name}.ground.bin").write_bytes(tile_file.pack({"layout": layout}, b""))
+            self.assertEqual(track_tiles.plain_beds({"given"}, Path(d)), ["setts"])
+
+
 class Same(unittest.TestCase):
     def test_the_names_are_the_pages(self):
         text = (Path(__file__).resolve().parent.parent / "src" / "groundDraw.js").read_text(encoding="utf-8")
