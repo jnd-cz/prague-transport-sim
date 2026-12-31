@@ -113,6 +113,26 @@ class Segments:
         o = np.lexsort((self.rank[k], i))
         return i[o], k[o], d[o], t[o]
 
+    def nearest(self, x, y, reach, least=0.0, tree=None, of=None):
+        """pairs() with each point's nearest segments alone (all that tie), and every one within `least` m. tree, of: a tree of some of the segments,
+        and their numbers."""
+        tree = self.tree if tree is None else tree
+        none = np.zeros(0, int), np.zeros(0, int), np.zeros(0), np.zeros(0)
+        if tree is None or not len(x):
+            return none
+        P = shapely.points(x, y)
+        (i, _), d = tree.query_nearest(P, max_distance=reach + 1e-6, all_matches=False, return_distance=True)
+        if not len(i):
+            return none
+        # (asked again a little farther: what ties at a node is told by rank, not by the last bit)
+        j, k = tree.query(P[i], predicate="dwithin", distance=np.maximum(d, least) + 1e-6)
+        i, k = i[j], k if of is None else of[k]
+        d, t = self.off(k, x[i], y[i])
+        keep = d <= reach
+        i, k, d, t = i[keep], k[keep], d[keep], t[keep]
+        o = np.lexsort((self.rank[k], i))
+        return i[o], k[o], d[o], t[o]
+
     def off(self, k, x, y):
         t = np.clip(((x - self.a[k, 0]) * self.v[k, 0] + (y - self.a[k, 1]) * self.v[k, 1]) / self.l2[k], 0.0, 1.0)
         # (to the nm: at a node two edges are as near, and the last bit is no reason to take one of them)
@@ -357,6 +377,7 @@ class Frame:
         self.acc0, self.ph0, self.ph1 = flat(E)
         self.run = np.array([doc["run"][e] for e in use], int)[S.edge] if use else np.zeros(0, int)
         self.dir = np.array([doc["dir"][e] for e in use], float)[S.edge] if use else np.zeros(0)
+        self.trees = {}     # (per run its own segments')
         self.junction = [doc["junction"][e] for e in use]
         self.in_junction = np.array([bool(q) for q in self.junction], bool)
 
@@ -381,7 +402,7 @@ class Frame:
         """(each place's segment or -1, own): own = 2 x its run, + 1 in setts laid as a junction's, -1 with no track near."""
         x, y = np.asarray(x, float), np.asarray(y, float)
         seg, own = np.full(len(x), -1), np.full(len(x), -1)
-        i, k, d, _ = self.S.pairs(x, y, OWN)
+        i, k, d, _ = self.S.nearest(x, y, OWN, HOLD)
         held = np.where(d < HOLD, self.run[k], np.iinfo(int).max)
         f = ties.firsts(i, self.S.rank[k], d, held)
         i, k = i[f], k[f]
@@ -396,24 +417,41 @@ class Frame:
         """(d, s) of places on the given run of each: by its nearest edge. NaN where the run is farther than FIELD + OWN."""
         x, y, run = np.asarray(x, float), np.asarray(y, float), np.asarray(run)
         d_, s_ = np.full(len(x), np.nan), np.full(len(x), np.nan)
-        i, k, d, _ = self.S.pairs(x, y, FIELD + OWN)
-        keep = self.run[k] == run[i]
-        i, k, d = i[keep], k[keep], d[keep]
-        f = ties.firsts(i, self.S.rank[k], d)
-        i, k = i[f], k[f]
-        off, _, s = self.at(k, x[i], y[i])
-        d_[i], s_[i] = off * self.dir[k], s
+        for r in np.unique(run).tolist():
+            at = np.flatnonzero(run == r)
+            i, k, d, _ = self._of(r, x[at], y[at], FIELD + OWN)
+            f = ties.firsts(i, self.S.rank[k], d)
+            i, k = at[i[f]], k[f]
+            off, _, s = self.at(k, x[i], y[i])
+            d_[i], s_[i] = off * self.dir[k], s
         return d_, s_
 
+    def _of(self, r, x, y, reach):
+        """Segments.nearest among run r's."""
+        if r not in self.trees:
+            of = np.flatnonzero(self.run == r)
+            self.trees[r] = (shapely.STRtree(shapely.linestrings(np.stack([self.S.a[of], self.S.b[of]], 1))), of,
+                             (*np.minimum(self.S.a[of], self.S.b[of]).min(0), *np.maximum(self.S.a[of], self.S.b[of]).max(0))) if len(of) else (None, of, None)
+        tree, of, _ = self.trees[r]
+        return self.S.nearest(x, y, reach, 0.0, tree, of) if tree is not None else (np.zeros(0, int), np.zeros(0, int), np.zeros(0), np.zeros(0))
+
     def by_run(self, x, y, reach):
-        """(point, segment, m apart) of each run's nearest segment to each place."""
-        i, k, d, _ = self.S.pairs(x, y, reach)
-        if not len(i):
-            return i, k, d
-        # (as ties.firsts, a pair of point and run at a time)
-        o = np.lexsort((self.S.rank[k], d, self.run[k], i))
-        f = o[np.r_[True, (np.diff(i[o]) != 0) | (np.diff(self.run[k[o]]) != 0)]]
-        return i[f], k[f], d[f]
+        """(point, segment, m apart) of each run's nearest segment to each place, by point and run."""
+        out = []
+        for r in np.unique(self.run).tolist():
+            self._of(r, x[:0], y[:0], reach)
+            b = self.trees[r][2]
+            at = np.flatnonzero((x >= b[0] - reach) & (x <= b[2] + reach) & (y >= b[1] - reach) & (y <= b[3] + reach))
+            if not len(at):
+                continue
+            i, k, d, _ = self._of(r, x[at], y[at], reach)
+            f = ties.firsts(i, self.S.rank[k], d)
+            out.append((at[i[f]], k[f], d[f]))
+        if not out:
+            return np.zeros(0, int), np.zeros(0, int), np.zeros(0)
+        i, k, d = (np.concatenate(v) for v in zip(*out))
+        o = np.argsort(i, kind="stable")     # (the runs came in their order)
+        return i[o], k[o], d[o]
 
     def field(self, x, y):
         """In a junction's area: whose rows lie at each place, a run or -1."""
