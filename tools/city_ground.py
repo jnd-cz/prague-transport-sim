@@ -408,7 +408,6 @@ def build_block(key, tiles, margin=BLOCK_MARGIN, block=BLOCK, mesh=None, threads
     V, F, cls = built["V"], built["F"], built["cls"]
     cen = V[F].mean(1) / gpl.Q
     te, tn = tile_index(cen[:, 0], cen[:, 1])
-    covered = sorted({int(sl["areas"][i][0]) for i in built.get("covered") or []})   # (the city file's indexes)
     code, data, done = code_id(), data_id(), []
     for e, n in tiles:
         m = np.flatnonzero((te == e) & (tn == n))
@@ -426,7 +425,7 @@ def build_block(key, tiles, margin=BLOCK_MARGIN, block=BLOCK, mesh=None, threads
         box = tile_box(e, n)
         rec = {"tile": name, "e": e, "n": n, "bytes": len(blob), "layout": lay["tiles"][0]["layout"],
                "digest": mesh_digest(V[used], fl, cls[m]), "built": gpl.measures(V[used], fl, cls[m], box),
-               "border": border_of(V[used], box), "covered": covered,
+               "border": border_of(V[used], box),
                "run": {"block": block, "margin": margin, "key": list(key), "tiles": len(tiles), "code": code, "data": data}}
         with open(os.path.join(out, f"{name}.bin"), "wb") as f:
             f.write(blob)
@@ -728,7 +727,7 @@ def assemble(tiles, out=None, root=ROOT):
     from atomic import replacing
     from geo import ORIGIN
     out = out or GROUND_DIR
-    parts, rows, off, missing, covered = [], [], 0, [], set()
+    parts, rows, off, missing = [], [], 0, []
     for name in sorted(tiles):
         rec = built_tile(name, out)
         if rec is None:
@@ -737,7 +736,6 @@ def assemble(tiles, out=None, root=ROOT):
         with open(os.path.join(out, f"{name}.bin"), "rb") as f:
             b = f.read()
         rows.append({"name": name, "e": rec["e"], "n": rec["n"], "offset": off, "bytes": len(b), "layout": rec["layout"]})
-        covered.update(rec.get("covered") or [])
         parts.append(b)
         off += len(b)
     layout = {"tile": gm.TILE, "origin": list(ORIGIN), "unit": 1 / gm.Q, "vertices": int(sum(t["layout"]["vertices"] for t in rows)),
@@ -750,7 +748,6 @@ def assemble(tiles, out=None, root=ROOT):
                 names.setdefault(c, set()).update(v)
         if names:
             layout[name] = {c: sorted(v) for c, v in names.items()}
-    layout["covered"] = sorted(covered)
     layout["provenance"] = sources.stamp("city_ground.py", {
         "ground": sources.single("terrain", "ipr-dtm", layout["triangles"], "triangles: the city mesh (IPR), the survey, the beds, "
                                  "the building plots, welded; built in blocks of tiles")})
