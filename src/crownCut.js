@@ -2,8 +2,8 @@
 // The outside view (V) sees our tram through the trees (#1665): the leaves between the camera and our set, and those
 // over the street close beside it, are left out; the rest of each crown stays. The camera orbits the tram at a height
 // where an avenue's crowns stand (a pair's 14 m over the rail), and they hid the tram whole for hundreds of metres.
-// Not the camera moved instead: in an avenue crowns stand on both sides and at every height the view looks from, so a
-// camera that kept clear of them would sink and climb from tree to tree, and the player's own orbit would be overruled.
+// The crowns opened and not the camera moved: the view stays where the player put it. A camera pushed aside by what stands
+// in its way would clear most of it too (a trial, 2026-12-31), and is the maintainer's proposal for an issue of its own.
 // Cut by the fragment, not by the tree: a crown fades at the opening's edge as the tram goes by, none pops in or out.
 // The opening is a cone from the camera round the set (CUT.dir its axis, CUT.at its half-angle's tangent, how far it
 // goes and whether it is open), blunt at the camera, so that a crown the camera stands in is open round it too.
