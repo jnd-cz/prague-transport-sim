@@ -8,6 +8,7 @@ import math
 import os
 import sys
 import unittest
+from unittest import mock
 
 import numpy as np
 
@@ -682,53 +683,6 @@ class Tool(unittest.TestCase):
         q = T.as_written(np.array([0.0, 0]), np.array([12.0, 0]), [20, 0, -20, 0, 1], kn)
         self.assertAlmostEqual(float(q[:, 1].max()), 1.0, places=2)
 
-    def test_a_path_over_an_island_is_led_round_it(self):
-        """An island 4 m by 2 m between two lanes in line: the path passes it with a car's width clear and turns no tighter than a
-        car can; one the road leaves no room for keeps its curve (#1505)."""
-        import junction_paths as jp
-        import shapely
-
-        class Ground:
-            cell, sq = 300.0, {(i, j) for i in (-1, 0) for j in (-1, 0)}
-            wide = 10.0
-
-            def at(self, x, y):
-                return np.where((np.abs(y) < self.wide) & ~((np.abs(x) < 2) & (np.abs(y) < 1)), 1, 0).astype(np.uint8)
-        none = np.zeros(0)
-        st = (np.zeros(0, dtype=object), none.astype(int), none, none.reshape(0, 2), shapely.STRtree([]), none.astype(int))
-        east = np.array([1.0, 0.0])
-
-        def led(ground):
-            p0, p1 = np.array([-15.0, 0.0]), np.array([15.0, 0.0])
-            lines = [T.bezier(p0, east, p1, east, 10, 10)]
-            knots, n = T.ways_round([(0, p0, east, p1, east, 10, 10, "shift")], lines, [(0, 1)], None, st, ground)
-            return knots, n, lines[0]
-        knots, n, q = led(Ground())
-        self.assertEqual((sorted(knots), n["led round, no fault left"]), ([0], 1))
-        self.assertEqual(jp.check([q], Ground())[0], {})
-        self.assertGreaterEqual(jp.sharpest(q), T.R_MIN)
-        np.testing.assert_allclose((q[0], q[-1]), ((-15, 0), (15, 0)), atol=1e-6)
-        tight = Ground()
-        tight.wide = 1.5
-        knots, n, q = led(tight)
-        self.assertEqual((knots, sum(v for k, v in n.items() if k.startswith("left"))), ({}, 1))
-        self.assertEqual(float(np.abs(q[:, 1]).max()), 0.0)
-
-    def test_a_way_round_is_nowhere_worse_than_the_curve_before(self):
-        x = np.linspace(-15, 15, 61)
-        straight, eased = np.stack([x, 0 * x], axis=1), np.stack([x, 1.5 * np.exp(-(x / 7) ** 2)], axis=1)
-        corner = np.array([[-15.0, 0], [0, 0], [0, 15]])
-        over = {"middle over a sidewalk"}
-        self.assertIsNone(T.worse_way(straight, eased, over, set(), 5, 0))
-        self.assertIsNone(T.worse_way(straight, eased, over, {"side over a sidewalk"}, 5, 2))
-        self.assertEqual(T.worse_way(straight, eased, over, over, 5, 6), "further over a kerb")
-        self.assertEqual(T.worse_way(straight, eased, set(), over, 0, 1), "further over a kerb")
-        self.assertEqual(T.worse_way(straight, corner, over, set(), 5, 0), "a turn too sharp")
-        self.assertIsNone(T.worse_way(corner, corner, over, set(), 5, 0))        # (as sharp as it was)
-        self.assertEqual(T.worse_way(straight, eased, over, {"detour"}, 5, 0), "too long a way")
-        self.assertIsNone(T.worse_way(straight, eased, over, {"s-bend"}, 5, 0))
-        self.assertEqual(T.worse_way(straight, eased, over, {"s-bend", *over}, 5, 2), "out and back, and no kerb the less")
-
     def test_a_way_back_runs_round_the_island_s_end(self):
         # a lane ending heading south at the origin, the next lane 8.75 m east heading north, 1 m further back: the way
         # back run on 19 m past the further end turns on a half circle of half the gap, its tip no tighter
@@ -956,6 +910,195 @@ class Fit(unittest.TestCase):
         self.assertIn("more on a fault", T.left_why(a, b, tight[:1], tight[1:], False))
         far = [T.bezier(*x[1:], 11.0, 11.0) for x in (a, b)]
         self.assertIn("no curve of the handles tried", T.left_why(a, b, far[:1], far[1:], False))
+
+
+class Round(unittest.TestCase):
+    """A path over a kerb or an island is led round it, and nothing about it gets worse (#1505)."""
+
+    class Ground:
+        """Road `wide` m either side of the x axis, with an island 4 m by 2 m about the origin."""
+        cell, sq = 300.0, {(i, j) for i in (-1, 0) for j in (-1, 0)}
+
+        def __init__(self, wide=10.0, low=None):
+            self.wide, self.low = wide, -wide if low is None else low
+
+        def at(self, x, y):
+            return np.where((y < self.wide) & (y > self.low) & ~((np.abs(x) < 2) & (np.abs(y) < 1)), 1, 0).astype(np.uint8)
+
+    E = np.array([1.0, 0.0])
+
+    def led(self, ground, beside=(), tracks=(), ways=None, against=None, **kw):
+        """The path from (-15, 0) to (15, 0) beside others straight at these y; returns the knots, the counts and the lines."""
+        import shapely
+        ys = (0.0, *beside)
+        ends = [(np.array([-15.0, y]), np.array([15.0, y])) for y in ys]
+        lines = [T.bezier(a, self.E, b, self.E, 10, 10) for a, b in ends]
+        parts = [(c, a, self.E, b, self.E, 10, 10, "shift") for c, (a, b) in enumerate(ends)]
+        # (against: a lane the other way, its line and its number after the paths' own)
+        m = 2 * len(ys)
+        L = {"edge": list(range(m + 1)), "w": [300] * (m + 1), "dir": [1] * (m + 1), "kind": [0] * (m + 1)}
+        st = T.strips(L, {} if against is None else {m: np.asarray(against, float)})
+        tl = np.array([shapely.LineString(q) for q in tracks], dtype=object)
+        knots, counts = T.ways_round(parts, lines, [(2 * c, 2 * c + 1) for c in range(len(ys))], L, st, ground,
+                                     (tl, shapely.STRtree(tl)) if len(tl) else None, ways=ways, **kw)
+        return knots, counts, lines
+
+    def why(self, counts):
+        return sorted(k for k in counts if k.startswith("left: "))
+
+    def test_round_an_island(self):
+        import junction_paths as jp
+        knots, n, (q,) = self.led(self.Ground())
+        self.assertEqual((sorted(knots), n["led round, no fault left"]), ([0], 1))
+        self.assertEqual(jp.check([q], self.Ground())[0], {})
+        self.assertGreaterEqual(jp.sharpest(q), T.R_MIN)
+        np.testing.assert_allclose((q[0], q[-1]), ((-15, 0), (15, 0)), atol=1e-6)
+
+    def test_no_room_no_way(self):
+        knots, n, (q,) = self.led(self.Ground(1.5))
+        self.assertEqual((knots, len(self.why(n)), float(np.abs(q[:, 1]).max())), ({}, 1, 0.0))
+
+    def test_a_path_whose_lane_ends_off_the_road_is_left(self):
+        knots, n, _ = self.led(self.Ground(), judged={0: False})
+        self.assertEqual((knots, n["paths over a kerb or an island once fitted"]), ({}, 0))
+
+    def test_not_into_the_path_beside(self):
+        # (road for a way round above alone; a path 3.2 m above is come at, one 7 m above is not)
+        ground = self.Ground(10, low=-1.2)
+        self.assertEqual(sorted(self.led(ground, beside=(7.0,))[0]), [0])
+        knots, n, _ = self.led(ground, beside=(3.2,))
+        self.assertEqual((knots, self.why(n)), ({}, ["left: in another path's way"]))
+        self.assertEqual(n["pairs of paths a car's way apart or less, before"], n["pairs of paths a car's way apart or less, now"])
+
+    def test_not_into_a_path_led_round_before_it(self):
+        # (two islands 5 m apart and road between them alone: the first path takes the room, there is none for a second)
+        class Between(self.Ground):
+            def at(self, x, y):
+                return np.where((y > -1.2) & (y < 6.2) & ~((np.abs(x) < 2) & ((np.abs(y) < 1) | (np.abs(y - 5) < 1))), 1, 0).astype(np.uint8)
+        with mock.patch.object(T.Others, "nearer", lambda *a: None):
+            self.assertEqual(sorted(self.led(Between(), beside=(5.0,))[0]), [0, 1])
+        knots, n, (a, b) = self.led(Between(), beside=(5.0,))
+        import shapely
+        self.assertEqual((len(knots), self.why(n)), (1, ["left: in another path's way"]))
+        self.assertGreaterEqual(shapely.LineString(a).distance(shapely.LineString(b)), T.IN_THE_WAY)
+
+    def test_not_over_the_other_way_s_lane(self):
+        # (3 m of it: fewer points on a fault than over the island, and still head on)
+        ground = self.Ground(10, low=-1.2)
+        self.assertIn(0, self.led(ground, against=[(-0.8, 3.0), (0.8, 3.0)])[0])          # (a lane his way)
+        knots, n, _ = self.led(ground, against=[(0.8, 3.0), (-0.8, 3.0)])
+        self.assertEqual((knots, self.why(n)), ({}, ["left: against the other way's lane"]))
+
+    def test_each_stiffness_is_tried_on_what_is_measured(self):
+        import junction_paths as jp
+        seen, asked, real = [], [], jp.way_round
+
+        def round_(*a, **k):
+            seen.append(k["stiff"])
+            return real(*a, **k)
+        with mock.patch.object(jp, "way_round", round_), mock.patch.object(T, "worse_way", lambda old, new, was, now: asked.append((was, now)) or "no"):
+            self.led(self.Ground())
+        self.assertEqual(seen, sorted(set(seen)))
+        self.assertGreaterEqual(len(seen), 3)
+        was, now = asked[0]
+        self.assertAlmostEqual(was["middle"], 4, delta=0.6)
+        self.assertGreater(was["side"], 4)
+        self.assertEqual((now["middle"], now["side"], now["faults"]), (0, 0, set()))
+
+    def test_two_paths_that_were_in_each_other_s_way_stay_free_to_move(self):
+        ground = self.Ground(10, low=-1.2)
+        self.assertIn(0, self.led(ground, beside=(1.7,))[0])
+
+    def test_not_along_a_track_against_its_trams(self):
+        ground = self.Ground(10, low=-1.2)
+        track = [np.array([[-40.0, 3.0], [40.0, 3.0]])]
+        self.assertEqual(sorted(self.led(ground, tracks=track, ways={0: {1}})[0]), [0])
+        knots, n, _ = self.led(ground, tracks=track, ways={0: {-1}})
+        self.assertEqual((knots, self.why(n)), ({}, ["left: on the rails against the trams, or over one more track"]))
+
+    def test_metres_against_the_trams(self):
+        import shapely
+        tl = np.array([shapely.LineString([(-40, 1), (40, 1)])], dtype=object)
+        track, q = (tl, shapely.STRtree(tl)), T.bezier(np.array([-15.0, 0]), self.E, np.array([15.0, 0]), self.E, 10, 10)
+        up = np.array([[0.0, -10], [0, 10]])
+        self.assertAlmostEqual(T.against_trams([q], track, {0: {-1}})[0], 30, delta=0.5)
+        self.assertEqual(T.against_trams([q, up, None], track, {0: {1}}).tolist(), [0, 0, 0])
+        self.assertEqual(T.against_trams([q, up], track, {}).tolist(), [0, 0])
+        self.assertEqual(T.against_trams([up], track, {0: {-1}}).tolist(), [0])
+        self.assertEqual(T.against_trams([q], track, {0: {-1}}, {"bridges": [[(0, 80)]], "tunnels": [[]]}).tolist(), [0])
+
+    def test_every_batch_is_led(self):
+        """Two paths far apart over two islands, a batch each."""
+        class Two(self.Ground):
+            def at(self, x, y):
+                return np.where((np.abs(x) < 2) & ((np.abs(y) < 1) | (np.abs(y - 40) < 1)), 0, 1).astype(np.uint8)
+        before, T.FIT_BATCH = T.FIT_BATCH, 1
+        try:
+            self.assertEqual(sorted(self.led(Two(), beside=(40.0,))[0]), [0, 1])
+        finally:
+            T.FIT_BATCH = before
+
+    def test_nowhere_worse_than_the_curve_before(self):
+        x = np.linspace(-15, 15, 61)
+        straight, eased = np.stack([x, 0 * x], axis=1), np.stack([x, 1.5 * np.exp(-(x / 7) ** 2)], axis=1)
+        wild = np.stack([x, 3 * np.sin(x / 4)], axis=1)
+        corner = np.array([[-15.0, 0], [0, 0], [0, 15]])
+        over, wheel = {"middle over a sidewalk"}, {"side over a sidewalk"}
+
+        def of(faults=(), middle=0.0, side=0.0, against=0.0, tracks=0):
+            return {"faults": set(faults), "middle": middle, "side": side, "against": against, "tracks": tracks}
+        bad = of(over, 5, 6)
+        self.assertIsNone(T.worse_way(straight, eased, bad, of()))
+        self.assertIsNone(T.worse_way(straight, eased, bad, of(wheel, 0, 2)))
+        for new, was, now, why in ((eased, bad, of(over, 6, 0), "further over a kerb"), (eased, bad, of(over, 5, 7), "further over a kerb"),
+                                   (eased, of(wheel, 0, 6), of(over, 3, 0), "further over a kerb"),       # (a wheel, then all of it)
+                                   (eased, of(), of(wheel, 0, 1), "further over a kerb"),
+                                   (eased, bad, of(against=1), "on the rails against the trams, or over one more track"),
+                                   (eased, bad, of(tracks=2), "on the rails against the trams, or over one more track"),
+                                   (corner, bad, of(), "a turn too sharp"), (eased, bad, of({"kink"}), "a turn too sharp"),
+                                   (eased, bad, of({"detour"}), "too long a way"), (wild, bad, of(), "too long a way"),
+                                   (eased, bad, of({"s-bend", *wheel}, 0, 2), "out and back, and no kerb the less")):
+            self.assertEqual(T.worse_way(straight, new, was, now), why)
+        self.assertIsNone(T.worse_way(corner, corner, bad, of()))        # (as sharp as it was)
+        self.assertIsNone(T.worse_way(straight, eased, bad, of({"s-bend"})))
+
+    def test_the_file_holds_the_way_round(self):
+        """The city's build on a crossing with an island on the way straight on: what the file holds, drawn, runs clear of it."""
+        import junction_paths as jp
+        R, P, C = Tool().cross()
+        R["edges"]["xy"] = [[int(v * 1000) for v in (P[e][0][0], P[e][0][1], P[e][1][0] - P[e][0][0], P[e][1][1] - P[e][0][1])] for e in range(4)]
+
+        class Ground(self.Ground):
+            def at(self, x, y):       # (the lane east lies 1.5 m south of the street's line)
+                return np.where((np.abs(x) < 0.8) & (np.abs(y + 1.2) < 0.6), 0, 1).astype(np.uint8)
+
+        def built():
+            return T.build(C, R, {"heads": []}, {"junctions": []}, {"edges": {"xy": [[-50000, -30500, 100000, 0]]}}, surface=Ground(), log=lambda *_: None)
+        ends_of, real = {}, T.ways_round
+
+        def round_(*a, **k):
+            got = real(*a, **k)
+            ends_of.update({c: T.knot_handles(kn) for c, kn in got[0].items()})
+            return got
+        with mock.patch.object(T, "ways_round", round_):
+            doc, numbers = built()
+        with mock.patch.object(T, "ways_round", lambda *a, **k: ({}, {})):
+            _, without = built()
+        n = numbers["junctions"]["paths led round a kerb or an island"]
+        self.assertGreater(n.get("led round, no fault left", 0), 0)
+        led = [k[0] for k in doc["connectors"]["k"]]
+        pairs, _, lines = jp.drawn(doc, R)
+        got, seen = jp.check(lines, Ground())
+        self.assertTrue(led and set(led) <= set(seen))
+        for k in doc["connectors"]["k"]:       # (the ends' handles are the knots': a reader without knots draws those)
+            c = k[0]
+            self.assertTrue(any(doc["connectors"]["c"][5 * c:5 * c + 4]))
+            np.testing.assert_array_equal(doc["connectors"]["c"][5 * c:5 * c + 4], ends_of[c])
+        clear = [c for c in led if not set(got.get(c, ())) & set(jp.OBSTACLES)]
+        self.assertGreaterEqual(len(clear), n["led round, no fault left"])
+        # (and the count of the paths left on a fault is of the paths as the file has them)
+        left = [x["junctions"]["paths fitted in their junction"]["on a fault, by the curve kept"] for x in (without, numbers)]
+        self.assertLess(left[1], left[0])
 
 
 if __name__ == "__main__":

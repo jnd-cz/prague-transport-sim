@@ -1300,7 +1300,7 @@ def opposite_lefts(parts, lines):
     left = [c for c, p0, t0_, p1, t1, *_ in parts if lines[c] is not None and LEFT_OVER < turn(t0_, t1) < BACK]
     if len(left) < 2:
         return []
-    geo = shapely.linestrings(np.asarray([lines[c] for c in left]))
+    geo = np.asarray([shapely.LineString(lines[c]) for c in left], dtype=object)
     part = {pt[0]: pt for pt in parts}
     out = []
     for i, j in zip(*(v.tolist() for v in shapely.STRtree(geo).query(geo))):
@@ -1382,16 +1382,23 @@ def apart(parts, lines, scaled, kept, own, L, st, surface=None, track=None):
             kept.pop(c, None)
             if nm:
                 kept[c] = nm
-    after = opposite_lefts(parts, lines)
-    by = lambda rows: [sum(1 for *_, g, sp in rows if g < CAR and lo <= sp < hi)   # noqa: E731
-                       for lo, hi in zip((0.0,) + SPANS, SPANS + (math.inf,))]
     return {"pairs": len(pairs), "in each other's way by the fitted curves (crossing, or under a car's width apart)": len(want),
             "of them crossing": sum(g == 0 for g, _, _ in want), "pairs moved apart": moved,
-            "in each other's way now": sum(g < CAR for *_, g, _ in after), "of them crossing now": sum(g == 0 for *_, g, _ in after),
             "pairs no curves parted, by why": dict(sorted(why.items())),
             "by the two turns' span, m": [f"under {SPANS[0]:g}"] + [f"{a:g} to {b:g}" for a, b in zip(SPANS, SPANS[1:])] + [f"over {SPANS[-1]:g}"],
             "pairs by span": [sum(1 for *_, sp in pairs if lo <= sp < hi) for lo, hi in zip((0.0,) + SPANS, SPANS + (math.inf,))],
-            "in each other's way by span, before": by(pairs), "in each other's way by span, now": by(after)}
+            "in each other's way by span, before": lefts_by_span(pairs), **lefts_now(parts, lines)}
+
+
+def lefts_by_span(rows):
+    return [sum(1 for *_, g, sp in rows if g < CAR and lo <= sp < hi) for lo, hi in zip((0.0,) + SPANS, SPANS + (math.inf,))]
+
+
+def lefts_now(parts, lines):
+    """The opposite left turns in each other's way as the paths now are (`apart`'s counts, and once more after `ways_round`)."""
+    after = opposite_lefts(parts, lines)
+    return {"in each other's way now": sum(g < CAR for *_, g, _ in after), "of them crossing now": sum(g == 0 for *_, g, _ in after),
+            "in each other's way by span, now": lefts_by_span(after)}
 
 
 def left_why(a, b, qa, qb, fits):
@@ -1490,75 +1497,187 @@ ROUND_TURN = math.radians(60)   # a way round turns this much more at the most t
 ROUND_POINTS = 64   # a way round is judged on this many points, as the curve it takes the place of
 ROUND_STIFF = (6.0, 20.0, 60.0)   # the stiffness a way round is drawn with, the next where the one before is refused: wider bends,
                     # nearer to the kerbs
+IN_THE_WAY = 2.4    # m between two paths under which the game's cars wait for each other (src/traffic.js `_conflictOf`)
 
 
-def ways_round(parts, lines, own, L, st, surface=None, track=None, judged=None):
+def evened(q, n):
+    """A line's n points, as far apart each."""
+    import junction_paths as jp
+    q, _ = jp.evenly(np.asarray(q, float))
+    return np.stack([np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(q)), q[:, k]) for k in (0, 1)], axis=1)
+
+
+def against_trams(lines, track, ways, structures=None):
+    """Per path (its points) the m it runs on a track on the ground against every tram the timetable sends there: within ON_RAILS
+    of its axis and within 30 degrees of it. ways: `track_ways`; a track no route runs is against nobody."""
+    import junction_paths as jp
+    out = np.zeros(len(lines))
+    tl, tree = track
+    for c, q in enumerate(lines):
+        if q is None:
+            continue
+        e, _ = jp.evenly(np.asarray(q, float))
+        t = np.gradient(e, axis=0)
+        t /= np.maximum(np.hypot(t[:, 0], t[:, 1]), 1e-9)[:, None]
+        pts = shapely.points(e)
+        hit = set()
+        for i, te in zip(*(v.tolist() for v in tree.query(pts, predicate="dwithin", distance=ON_RAILS))):
+            w = ways.get(te)
+            if not w or i in hit:
+                continue
+            m = float(shapely.line_locate_point(tl[te], pts[i]))
+            if structures and track_level(structures, te, m):
+                continue
+            a, b = (shapely.get_coordinates(shapely.line_interpolate_point(tl[te], m + d))[0] for d in (-1.0, 1.0))
+            u = (b - a) / (float(np.hypot(*(b - a))) or 1.0)
+            cos = float(u @ t[i])
+            if abs(cos) >= ON_TURN and (1 if cos > 0 else -1) not in w:
+                hit.add(i)
+        out[c] = jp.STEP * len(hit)
+    return out
+
+
+class Others:
+    """The other paths through the junctions about a path that is moved, each where it now is (#1505)."""
+
+    def __init__(self, lines, own, lev):
+        self.ids = [c for c, q in enumerate(lines) if q is not None]
+        self.geo = {c: shapely.LineString(lines[c]) for c in self.ids}
+        self.tree = shapely.STRtree([self.geo[c] for c in self.ids])
+        self.own, self.lev = own, lev if len(lev) else None
+        self.moved = defaultdict(set)    # {a square of 50 m: the paths moved that touch it}
+        self.at = set()
+
+    def squares(self, g, reach=0.0):
+        x0, y0, x1, y1 = g.bounds
+        return [(i, j) for i in range(int((x0 - reach) // 50), int((x1 + reach) // 50) + 1)
+                for j in range(int((y0 - reach) // 50), int((y1 + reach) // 50) + 1)]
+
+    def apart(self, c, d):
+        """Whether c and d are two paths a car on one may be in the way of a car on the other by their curves alone: between other
+        lanes at both ends (from one lane they part, into one they meet), on one level."""
+        (a, b), (e, f) = self.own[c], self.own[d]
+        return c != d and a != e and b != f and (self.lev is None or bool({self.lev[a], self.lev[b]} & {self.lev[e], self.lev[f]}))
+
+    def nearer(self, c, q):
+        """The first path that c drawn as q would be in the way of and was not: under IN_THE_WAY, where the game's cars begin to
+        wait, or under CAR, where they would touch (`apart`); else None. Two paths that were so near already wait as before."""
+        g = shapely.LineString(q)
+        near = {self.ids[i] for i in self.tree.query(g, predicate="dwithin", distance=IN_THE_WAY).tolist()} - self.at
+        near |= {d for k in self.squares(g, IN_THE_WAY) for d in self.moved.get(k, ())}
+        for d in sorted(near):
+            if self.apart(c, d):
+                gap = float(shapely.distance(g, self.geo[d]))
+                was = float(shapely.distance(self.geo[c], self.geo[d])) if gap < IN_THE_WAY else 0.0
+                if any(gap < near <= was for near in (IN_THE_WAY, CAR)):
+                    return d
+        return None
+
+    def move(self, c, q):
+        if c in self.at:
+            for k in self.squares(self.geo[c]):
+                self.moved[k].discard(c)
+        self.geo[c] = shapely.LineString(q)
+        self.at.add(c)
+        for k in self.squares(self.geo[c]):
+            self.moved[k].add(c)
+
+    def in_the_way(self):
+        """How many pairs of paths lie nearer than IN_THE_WAY, and how many of them cross."""
+        geo = np.asarray([self.geo[c] for c in self.ids], dtype=object)
+        a, b = shapely.STRtree(geo).query(geo, predicate="dwithin", distance=IN_THE_WAY)
+        two = np.asarray([i < j and self.apart(self.ids[i], self.ids[j]) for i, j in zip(a.tolist(), b.tolist())], dtype=bool)
+        return int(two.sum()), int((shapely.distance(geo[a[two]], geo[b[two]]) == 0).sum()) if two.any() else 0
+
+
+def ways_round(parts, lines, own, L, st, surface=None, track=None, judged=None, ways=None, structures=None):
     """The paths still over a kerb or an island once fitted, led round it (#1505): two handles bend a curve one way, and a
     corner, a refuge or the head of an island between two lanes' ends needs more. Each is the cheapest way over the road
     drawn smooth (tools/junction_paths.py `way_round`), and kept only where fewer of its points lie on a fault (`faults`:
-    the other lanes' strips too) and nothing about it is worse than before (`worse_way`, on both as the page draws them).
-    parts: `fit`'s, with the handles it kept. Returns ({path: knots}, the counts); the paths' lines are replaced."""
+    the other lanes' strips too), nothing about it is worse than before (`worse_way`, on both as the file holds them) and it
+    comes in the way of no other path it was clear of (`Others`). parts: the car paths', `fit`'s, with the
+    handles it kept; judged: as there, only a path with both ends on the survey's road is led round. ways, structures:
+    `track_ways` and the track's levels. Returns ({path: knots}, the counts); the paths' lines are replaced."""
     import junction_paths as jp
     n = Counter()
     if surface is None:
         return {}, dict(n)
     surf = {"a sidewalk", "an island or green"}
     want = [pt for pt in parts if pt[7] not in ("none", "back") and lines[pt[0]] is not None and (judged is None or judged.get(pt[0], True))]
-
-    def even(q):
-        q, _ = jp.evenly(np.asarray(q))
-        return np.stack([np.interp(np.linspace(0, 1, ROUND_POINTS), np.linspace(0, 1, len(q)), q[:, k]) for k in (0, 1)], axis=1)
     tree = track[1] if track else None
-    now = [even(lines[pt[0]]) for pt in want]
+    now = [evened(lines[pt[0]], ROUND_POINTS) for pt in want]
     bad, names = faults(now, [own[pt[0]] for pt in want], L, st, surface, track)
     hit = [i for i in range(len(want)) if surf & names[i]]
     n["paths over a kerb or an island once fitted"] = len(hit)
+    others = Others(lines, own, st[5])
+    n["pairs of paths a car's way apart or less, before"], n["of them crossing, before"] = others.in_the_way()
     out, why = {}, {}
 
-    def lead(ids, stiff, over, was):
+    def told(those):
+        """Per path what `worse_way` asks of it: its faults, the m over a kerb, the m against the trams, the tracks crossed."""
+        far = {}
+        got = jp.check(those, surface, tree, metres=far)[0]
+        rails = against_trams(those, track, ways, structures) if track and ways else np.zeros(len(those))
+        over = Counter(c for c, _, _ in over_track(those, track)) if track else {}
+        return [{"faults": set(got.get(m, ())), "middle": far.get(m, {}).get("middle", 0.0), "side": far.get(m, {}).get("side", 0.0),
+                 "against": float(rails[m]), "tracks": over.get(m, 0)} for m in range(len(those))]
+
+    def lead(ids, stiff, over, was, is_):
         """The paths `ids` led round, drawn with `stiff`; returns those refused."""
         kn = [over[i] and jp.way_round(*(np.asarray(v) for v in want[i][1:5]), surface, tree, stiff=stiff, over=over[i]) for i in ids]
         drawn = [as_written(k[0][0], k[-1][0], knot_handles(k), k) if k else None for k in kn]
-        new, got = faults([None if q is None else even(q) for q in drawn], [own[want[i][0]] for i in ids], L, st, surface, track)
-        far = [{}, {}]
-        held = [jp.check(those, surface, tree, metres=m)[0] for those, m in zip(([was[i] for i in ids], drawn), far)]
+        new, got = faults([None if q is None else evened(q, ROUND_POINTS) for q in drawn], [own[want[i][0]] for i in ids], L, st, surface, track)
         left = []
-        for m, (i, k, q, b, nm) in enumerate(zip(ids, kn, drawn, new, got)):
+        for i, k, q, b, nm, say in zip(ids, kn, drawn, new, got, told(drawn)):
             c = want[i][0]
             no = "no better way" if q is None or b >= bad[i] else "against the other way's lane" if "an oncoming lane" in nm - names[i] else \
-                worse_way(was[i], q, *(set(h.get(m, ())) for h in held), *(f.get(m, 0.0) for f in far))
+                worse_way(was[i], q, is_[i], say) or ("in another path's way" if others.nearer(c, q) is not None else None)
             if no:
                 left.append(i)
                 why.setdefault(i, no)
+                if no == "in another path's way":
+                    why[i] = no
                 continue
             why.pop(i, None)
+            others.move(c, q)
             out[c], lines[c] = k, q
             n["led round, no fault left" if not nm & surf else "led round, less of it on a fault"] += 1
         return left
-    # (a batch of paths at a time, each one's way over the road looked for once)
-    for ids in (hit[a:a + FIT_BATCH] for a in range(0, len(hit), FIT_BATCH)):
-        over = {i: jp.road_way(*(np.asarray(v) for v in want[i][1:5]), surface, tree) for i in ids}
-        was = {i: as_written(want[i][1], want[i][3], path_handles(want[i])) for i in ids}
-        for stiff in ROUND_STIFF:
-            ids = lead(ids, stiff, over, was)
+
+    def all_of(hit):
+        # (a batch of paths at a time, each one's way over the road looked for once)
+        for ids in (hit[a:a + FIT_BATCH] for a in range(0, len(hit), FIT_BATCH)):
+            over = {i: jp.road_way(*(np.asarray(v) for v in want[i][1:5]), surface, tree) for i in ids}
+            was = {i: as_written(want[i][1], want[i][3], path_handles(want[i])) for i in ids}
+            is_ = dict(zip(ids, told([was[i] for i in ids])))
+            for stiff in ROUND_STIFF:
+                ids = lead(ids, stiff, over, was, is_)
+    all_of(hit)
+    # (two paths side by side past one island: the first had no room beside the second until that was led round too)
+    all_of([i for i in hit if why.get(i) == "in another path's way"])
+    n["pairs of paths a car's way apart or less, now"], n["of them crossing, now"] = others.in_the_way()
     n.update("left: " + v for v in why.values())
     return out, dict(n)
 
 
-def worse_way(old, new, faults_old, faults_new, over_old, over_new):
-    """Why a way round is no better than the curve it would take the place of, or None (#1505). Both as drawn, with the faults the
-    survey's check has of them (tools/junction_paths.py `check`) and the m each runs over a kerb or an island: it runs over none
-    where the curve did not, nor further; it turns on no less than R_MIN unless the curve did, and then no sharper; it makes no
-    detour, nor turns ROUND_TURN more in all; and it turns out and back only where that clears every kerb."""
+def worse_way(old, new, was, now):
+    """Why a way round is no better than the curve it would take the place of, or None (#1505). old, new: both as the file holds
+    them; was, now: what the survey's check says of each (`ways_round` `told`). It runs over a kerb or an island only where the
+    curve did, its middle no more m and its middle and sides together no more; it runs no more m on a track against its
+    trams and over no more tracks; it turns on no less than R_MIN unless the curve did, and then no sharper; it makes no detour, nor turns ROUND_TURN more in
+    all; and it turns out and back only where that clears every kerb."""
     import junction_paths as jp
-    hard, more = set(jp.OBSTACLES), faults_new - faults_old
-    if faults_new & hard and (not faults_old & hard or over_new > over_old):
+    hard, more = set(jp.OBSTACLES), now["faults"] - was["faults"]
+    if now["faults"] & hard and (not was["faults"] & hard or now["middle"] > was["middle"] or
+                                 now["middle"] + now["side"] > was["middle"] + was["side"]):
         return "further over a kerb"
+    if now["against"] > was["against"] or now["tracks"] > was["tracks"]:
+        return "on the rails against the trams, or over one more track"
     if "kink" in more or jp.sharpest(new) < min(R_MIN, jp.sharpest(old)):
         return "a turn too sharp"
     if "detour" in more or jp.swings(new) > jp.swings(old) + ROUND_TURN:
         return "too long a way"
-    if "s-bend" in more and (faults_new & hard or not faults_old & hard):
+    if "s-bend" in more and (now["faults"] & hard or not was["faults"] & hard):
         return "out and back, and no kerb the less"
     return None
 
@@ -1612,8 +1731,8 @@ def fit(parts, lines, own, L, st, surface=None, track=None, judged=None):
 
 
 def as_written(p0, p1, h, kn=None, n=25):
-    """A path's points from what the file holds of it, its handles h in dm (`handles`), its knots kn if it has any, as finely
-    as the page draws it: what a check of the drawn paths looks at (a curve on N_FIT points shows corners it has not)."""
+    """A path's points from what the file holds of it, its handles h in dm (`handles`), its knots kn if it has any, more
+    finely than the page draws it: what a check of the drawn paths looks at (a curve on N_FIT points shows corners it has not)."""
     a, b = np.asarray(h[:2], float) / 10, -np.asarray(h[2:4], float) / 10
     mid = [(np.round(q, 2), np.round(i, 1), np.round(o, 1)) for q, i, o in (kn or ())[1:-1]]
     return knotted([(p0, None, a), *mid, (p1, b, None)], n)
@@ -2266,8 +2385,14 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
     knots, u_counts = u_turns([pt for pt in parts if pt[0] < len(pairs)], lines, own, L, st, surface, track)
     turned = time.perf_counter()
     fitted_parts = [(*pt[:5], *(k * s for k, s in zip(pt[5:7], scaled.get(pt[0], (1.0, 1.0)))), pt[7])
-                    for pt in parts if pt[0] < len(pairs) and pt[0] not in knots]
-    rounds, round_counts = ways_round(fitted_parts, lines, own, L, st, surface, track, judged)
+                    for pt in parts if pt[0] < len(pairs) and pt[0] not in knots and KINDS[L["kind"][pairs[pt[0]][0]]] in DRIVEN]
+    rounds, round_counts = ways_round(fitted_parts, lines, own, L, st, surface, track, judged, ways, structures)
+    lefts.update(lefts_now([pt for pt in parts if pt[0] < len(pairs)], lines))
+    # (the faults left are counted of the curve kept, led round or not)
+    for c, nm in zip(rounds, faults([evened(lines[c], N_FIT) for c in rounds], [own[c] for c in rounds], L, st, surface, track)[1]):
+        kept.pop(c, None)
+        if nm:
+            kept[c] = nm
     knots.update(rounds)
     log(f"junction paths led round the kerbs in {time.perf_counter() - turned:.1f} s")
     log(f"junction paths fitted in {fitted - start:.1f} s, left turns separated in {separated - fitted:.1f} s, "

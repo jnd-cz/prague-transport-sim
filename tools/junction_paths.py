@@ -33,8 +33,10 @@ junction's throats and nodes.
 It draws the file's paths as the page does, so it measures any lanes file, those too whose build did not count them, and both
 files by today's survey. **It fails (exit 1) where more paths than before run over a kerb, an island or a platform**, in the city
 or at the tram network's junctions, and more of them to a path too (a city that grew by streets as good as the old ones is
-no fault). Where both files have the same lanes it names the paths that came to a fault, and the worst left, with places.
-tools/test_junction_paths.py runs it wherever data/city.lanes.json is not a published one. About four minutes, a core, 3 GB.
+no fault); 2 where it could not measure. It is a count: paths mended make up for paths spoiled, and a shape no car drives is
+printed and does not fail. Where both files have the same lanes it names the paths that came to a fault, and the worst left, with places.
+tools/test_junction_paths.py runs it wherever data/city.lanes.json is not a published one. About four minutes, a core, 3 GB
+(and once more in a checkout with a new extract, whose index it writes to raw/osm/index, 400 MB). `origin/main` is as last fetched.
 """
 import argparse
 import json
@@ -187,7 +189,7 @@ def shape_faults(q, length):
 def check(lines, surface, tracks=None, platforms=(), skip=(), metres=None):
     """Per path the faults that hold, {path: {fault: (x, y)}}, and the paths looked at. lines: the paths' points (None:
     no line); surface: `at(x, y)` and `covers(x, y)`; tracks: the tracks' tree; platforms: polygons; skip: the paths not looked at (off the ground).
-    metres: a dict that takes, per path with an obstacle's fault, how far its longest run over one is (m)."""
+    metres: a dict that takes, per path with an obstacle's fault, the m its middle and its two sides run over one, and its longest run."""
     out, seen, pts, owner, where = {}, [], [], [], []
     for c, q in enumerate(lines):
         if q is None or c in skip or len(q) < 2:
@@ -247,8 +249,9 @@ def check(lines, surface, tracks=None, platforms=(), skip=(), metres=None):
         if runs(on) * STEP >= RUN:
             got["over a stop's platform"] = e[np.flatnonzero(on)[len(np.flatnonzero(on)) // 2]]
         if metres is not None and got:
-            metres[c] = STEP * max(runs(mask[part] & body) for mask, part in (
-                (walk, m), (plat, m), *((walk, side) for side in sides), *(((island, m), *((island, side) for side in sides)) if surveyed else ())))
+            over = plat | walk | island if surveyed else plat | walk
+            metres[c] = {"middle": STEP * int((over[m] & body).sum()), "side": STEP * sum(int((over[side] & body).sum()) for side in sides),
+                         "longest": STEP * max(runs(over[part] & body) for part in (m, *sides))}
         ends = off[m] & ~body
         if ends.any() and surveyed:
             got["lane's end off the road"] = e[np.flatnonzero(ends)[0]]
@@ -481,6 +484,10 @@ def moved(now, before):
     return out
 
 
+class Unmeasured(Exception):
+    """The files a measure needs are not here, or do not belong together."""
+
+
 def opened(what):
     """(the lanes, their roads, their division) of a lanes file (beside its own roads and division where its folder has them,
     else on data/'s), or of the files a commit's data/MANIFEST.json names, from the store's cache."""
@@ -490,14 +497,21 @@ def opened(what):
         by = [os.path.join(os.path.dirname(os.path.abspath(what)), n) for n in names[1:]]
         paths = [what, *(p if os.path.exists(p) else os.path.join(ROOT, "data", n) for p, n in zip(by, names[1:]))]
     else:
-        man = data_reference.manifest(ROOT, what)
-        paths = [data_reference.published(ROOT, n, man) for n in names]
+        try:
+            man = data_reference.manifest(ROOT, what)
+            paths = [data_reference.published(ROOT, n, man) for n in names]
+            said = data_reference.git(ROOT, "log", "-1", "--format=%h of %cs", what)
+        except (OSError, ValueError, KeyError) as e:
+            raise Unmeasured(f"nothing to measure against: {e}") from None
+        print(f"{what}: {said}, its lanes {man['files'][names[0]]['sha256'][:12]}")
     out = []
     for p in paths:
         with open(p, encoding="utf-8") as f:
             out.append(json.load(f))
     if out[0]["roads"] != out[1]["build"]:
-        raise SystemExit(f"junction_paths: {what} is of another road graph than the roads file beside it")
+        raise Unmeasured(f"{what} is of another road graph than the roads file read with it")
+    if out[2].get("roads") != out[1]["build"]:
+        raise Unmeasured(f"the division read with {what} is of another road graph")
     return out
 
 
@@ -516,9 +530,13 @@ def main(argv=None):
     ap.add_argument("--places", type=int, default=10, help="how many places of each kind are named")
     ap.add_argument("--json", help="the counts of both, written here")
     a = ap.parse_args(argv)
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    try:
+        read = [opened(x) for x in (a.file, a.against)]
+    except Unmeasured as e:
+        print(f"NOT MEASURED: {e}")
+        return 2
     ground = on_the_ground()
-    now, before = (measured(*opened(x), ground) for x in (a.file, a.against))
+    now, before = (measured(*x, ground) for x in read)
     n, b = now["tally"], before["tally"]
     for scope in SCOPES:
         print(f"{scope}: before, now")
@@ -543,8 +561,8 @@ def main(argv=None):
                 for c in those[:a.places]:
                     print("  " + place(c))
     print(f"the {a.places} paths longest over a kerb, an island or a platform")
-    for c in sorted(now["metres"], key=lambda c: -now["metres"][c])[:a.places]:
-        print(f"  {now['metres'][c]:5.1f} m  {place(c)}")
+    for c in sorted(now["metres"], key=lambda c: -now["metres"][c]["longest"])[:a.places]:
+        print(f"  {now['metres'][c]['longest']:5.1f} m  {place(c)}")
     bad = rose(n, b)
     if a.json:
         os.makedirs(os.path.dirname(os.path.abspath(a.json)), exist_ok=True)
@@ -559,4 +577,5 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.exit(main())

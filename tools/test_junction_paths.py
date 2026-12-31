@@ -4,9 +4,14 @@ drives is told from a turn (#1505).
 
     python -P -E tools/test_junction_paths.py
 """
+import contextlib
+import io
+import json
 import os
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 import numpy as np
 import shapely
@@ -126,6 +131,25 @@ class WayRound(unittest.TestCase):
         _, q = self.way((-15, 6), (15, 6))
         self.assertLess(np.abs(q[:, 1] - 6).max(), 0.3)
 
+    def test_the_way_keeps_off_the_kerb_and_goes_far_round_a_block(self):
+        rows = np.arange(12)[:, None] * jp.GRID + 0.5
+        D = np.minimum(rows, rows[::-1]) * np.ones((1, 80))       # (a road 6.5 m wide, its kerbs along the first and last row)
+        self.assertGreater(D[tuple(jp.cheapest(D, (0, 0), (0, 79))[40])], 1.4)
+        D = np.full((40, 30), 9.0)
+        D[:36, 14:18] = 0                                         # (a block 2 m thick, its end 18 m off)
+        self.assertGreater(jp.cheapest(D, (2, 0), (2, 29))[:, 0].max(), 35)
+
+    def test_a_track_s_body_is_ground_a_car_may_cross(self):
+        import shapely
+        track = shapely.STRtree([shapely.LineString([(-20, 0), (20, 0)])])
+
+        class Bed(Ground):
+            def at(self, x, y):
+                return np.where(np.abs(y) < 4, 0, 1).astype(np.uint8)
+        off = [(jp.field(Bed(), t, -10, -10, 40, 40)[:, 20] <= 0).sum() * jp.GRID for t in (None, track)]
+        self.assertEqual(off[0], 8)
+        self.assertAlmostEqual(off[1], 8 - 2 * jp.BODY, delta=1)
+
 
 class Tally(unittest.TestCase):
     def test_per_line(self):
@@ -181,7 +205,9 @@ class Gain(unittest.TestCase):
         far = {}
         jp.check([line((-15, 0), (15, 0)), line((-15, 5), (15, 5))], Ground(), metres=far)
         self.assertEqual(list(far), [0])
-        self.assertAlmostEqual(far[0], 4.0, delta=0.6)
+        for k in ("middle", "longest"):
+            self.assertAlmostEqual(far[0][k], 4.0, delta=0.6)
+        self.assertAlmostEqual(far[0]["side"], 8.0, delta=1.2)       # (both sides)
 
     def test_a_file_s_paths_are_drawn_as_the_build_checked_them(self):
         """A lane east to the origin and one north from (6, 6): the path between them, plain and by one knot."""
@@ -197,14 +223,51 @@ class Gain(unittest.TestCase):
         self.assertLess(np.hypot(*(by - (5, 1)).T).min(), 1e-6)
 
 
+class Command(unittest.TestCase):
+    """What the command says by its exit code, on files made up."""
+
+    def run_it(self, now, before):
+        def of(n):
+            t = {k: 0 for k in ("paths", "with an obstacle's fault", "with a shape's fault", *jp.KINDS)}
+            return {"tally": {s: {**t, "paths": 10, "with an obstacle's fault": n} for s in jp.SCOPES}, "lanes": {k: [n] for k in ("edge", "dir", "i", "from", "to", "off")},
+                    "pairs": [], "ends": [], "lines": [], "faults": {}, "metres": {}}
+        got = iter((of(now), of(before)))
+        with mock.patch.multiple(jp, opened=lambda what: (), on_the_ground=lambda: None, measured=lambda *a: next(got)), \
+                contextlib.redirect_stdout(io.StringIO()) as out:
+            return jp.main([]), out.getvalue()
+
+    def test_it_fails_where_the_count_rises(self):
+        code, said = self.run_it(3, 2)
+        self.assertEqual((code, said.count("FAILED")), (1, 2))
+        self.assertEqual(self.run_it(2, 2)[0], 0)
+        self.assertEqual(self.run_it(1, 2)[0], 0)
+
+    def test_what_it_cannot_measure_is_no_pass(self):
+        with tempfile.TemporaryDirectory() as d:
+            def put(roads, build, division):
+                for n, x in (("lanes", {"roads": roads}), ("roads", {"build": build}), ("carriageway", {"roads": division})):
+                    with open(os.path.join(d, f"city.{n}.json"), "w", encoding="utf-8") as f:
+                        json.dump(x, f)
+                return os.path.join(d, "city.lanes.json")
+            self.assertEqual(len(jp.opened(put("a", "a", "a"))), 3)
+            for told in (("b", "a", "a"), ("a", "a", "b")):
+                with self.assertRaises(jp.Unmeasured), contextlib.redirect_stdout(io.StringIO()):
+                    jp.opened(put(*told))
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    self.assertEqual(jp.main([os.path.join(d, "city.lanes.json")]), 2)
+                self.assertIn("NOT MEASURED", out.getvalue())
+
+
 class City(unittest.TestCase):
     def test_no_more_paths_over_a_kerb_than_published(self):
         """data/city.lanes.json built anew here, not published yet, against main's published file."""
         import data_reference
         root = jp.ROOT
         path = os.path.join(root, "data", "city.lanes.json")
-        try:    # (this commit's too: a checkout from before main's last batch holds an older published file)
-            told = {data_reference.manifest(root, ref)["files"]["city.lanes.json"]["sha256"] for ref in ("origin/main", "HEAD")}
+        try:    # (that of the commit this branch left main at too: a checkout from before main's last batch holds an older one.
+            # Not HEAD's: a batch's own branch names the new file before main has it)
+            told = {data_reference.manifest(root, ref)["files"]["city.lanes.json"]["sha256"]
+                    for ref in ("origin/main", data_reference.git(root, "merge-base", "HEAD", "origin/main"))}
         except (ValueError, KeyError, OSError):
             self.skipTest("no published manifest of main here")
         if not os.path.exists(path) or data_reference.digest(path) in told:
