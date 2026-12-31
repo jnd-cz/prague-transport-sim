@@ -22,14 +22,13 @@ import { GROUND_GROUPS, STYLE_BED_HEX } from './groundDraw.js';
 import { weatherize, wetFactor } from './weather.js';
 import { STREET_SNOW } from './worldMesh.js';
 import { GFX } from './gfx.js';
+import { NONE, ASPHALT, NO_RAIL } from './trackPattern.js';
 
 const asked = (new URLSearchParams(location.search).get('bed') || '').split(',').filter((w) => w && w !== '0');
 export const BED_LOOK = asked.length ? { shine: !asked.includes('plain'), strips: asked.includes('strips'), brown: asked.includes('brown') } : null;
 
 const HUE = 1.2;           // the widest ln(red / blue) a texel's alpha holds, from -0.6 to 0.6
 const ROAD_WET = 0.8;      // the road's darkening in the wet (src/groundDraw.js attachGround's `street`)
-const NONE = 255;          // a bed vertex of no style: its colour alone
-const ASPHALT = 254;       // the road's surface: its colour alone, as dark in the wet as the road
 const CELL = 5;            // m: the grid the tracks' segments are found by; a bed reaches less than this from its track
 const AROUND = 2;          // segments each way of the nearest that a place may lie by
 const AHEAD = 8;           // m from a node at which an edge's way is read: which edges go on into which
@@ -39,7 +38,6 @@ const RAIL = 0.72;         // m: a rail's middle from its track's line
 const COURSE = [0.243, 0.266]; // m from a rail's middle the course of stones along it ends, inside the track and outside (tools/track_textures.py setts_grey)
 const PLATE = 0.26;        // m: two rails nearer than this have steel between them and no stone (the crossings' and switches' castings on the photographs)
 const STEEL = [0.17, 0.175, 0.185]; // its colour, linear: worn, not polished as the heads
-const NO_RAIL = 99;        // m: a junction's setts with no (second) rail near them
 const ONE_RAIL = 0.03;     // m: two tracks' rails this near are one yet
 const FIELD = 8;           // m from a track its rows may reach in a junction
 const SLEW = 0.25;         // the most a run's s may gain or lose on its length (a curve of 20 m: the outer track is 0.16 longer)
@@ -621,10 +619,14 @@ export function shineRails(material, sky) {
 // The beds of the ground's tiles from now on (tiles: src/groundFile.js GroundTiles; src/groundDraw.js attachGround reads
 // its `trackSurface`) and the rails' material. Asked before any tile is made. graph: data/city.graph.json. The sheet
 // itself is not waited for: until it is there the beds are their plain colours.
+//
+// Where the tiles' files have the track pattern (tools/track_pattern.py; data/tiles.json layers.ground.track says that all do) the workers lay it out
+// (src/trackPattern.js) and neither the frame nor the junctions' areas are made. A tile without it is dressed here, as before it was in the build.
 export async function dressTracks(tiles, tracks, graph, objects, sky) {
   const t0 = performance.now(), about = await fetch('assets/track/bed.json').then((r) => r.json()), names = Object.keys(about.layers), layers = Object.values(about.layers);
   if (about.format !== 3) throw new Error(`assets/track/bed.json: format ${about.format}, not 3`);
-  const t1 = performance.now(), frame = new TrackFrame(tracks.map((t) => ({ p: t.p, styles: t.styles, a: graph.edges.a[t.e], b: graph.edges.b[t.e] }))), t2 = performance.now();
+  const built = !BED_LOOK.strips, all = built && !!tiles.layout.track; // (?bed=1,strips: each track's own bed at a junction, which is not in the files)
+  const t1 = performance.now(), frame = all ? null : new TrackFrame(tracks.map((t) => ({ p: t.p, styles: t.styles, a: graph.edges.a[t.e], b: graph.edges.b[t.e] }))), t2 = performance.now();
   const colours = names.map((n) => (STYLE_BED_HEX[n] ? new THREE.Color(STYLE_BED_HEX[n]).toArray() : [9, 9, 9])), asphalt = new THREE.Color(STYLE_BED_HEX.embedded).toArray();
   const near = (c, r, g, b) => Math.abs(c[0] - r) + Math.abs(c[1] - g) + Math.abs(c[2] - b) < 1e-4;
   const setts = names.indexOf('setts'), grey = names.indexOf('setts_grey');
@@ -639,14 +641,15 @@ export async function dressTracks(tiles, tracks, graph, objects, sky) {
   const uniforms = { uBed: { value: layersTexture(new Uint8Array(4 * layers.length).fill(128), 1, layers.length) },
     uBedTile: { value: layers.map((l) => new THREE.Vector3(1 / about.across, 1 / l.along, 0)) } };
   // (the junctions' areas: a prototype's file, the build is to lay them itself)
-  const junctions = BED_LOOK.strips ? new JunctionAreas([]) : areasOf(await fetch('assets/track/junctions.json').then((r) => r.json()), graph.build);
+  const junctions = all || BED_LOOK.strips ? new JunctionAreas([]) : areasOf(await fetch('assets/track/junctions.json').then((r) => r.json()), graph.build);
   const street = GROUND_GROUPS.indexOf('street'), bed = GROUND_GROUPS.indexOf('bed'), settsHex = new THREE.Color(STYLE_BED_HEX.setts).toArray();
   const reach = (m, [bx, by]) => {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (let v = 0; v < m.pos.length; v += 3) { const x = bx + m.pos[v], y = by - m.pos[v + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
     return junctions.within(x0, y0, x1, y1);
   };
-  const times = { fetch: t1 - t0, frame: t2 - t1, sheet: null, texels: 0, dress: 0, filled: 0, tiles: 0, vertices: 0, added: 0 };
+  if (built) tiles.pool.lay({ layers: Object.fromEntries(names.map((n, i) => [n, i])), colours: own, setts: settsHex, street, bed });
+  const times = { laid: 0, fetch: t1 - t0, frame: t2 - t1, sheet: null, texels: 0, dress: 0, filled: 0, tiles: 0, vertices: 0, added: 0 };
   const sheet = fetchSheet(about).then((rgba) => {
     const t = performance.now(), tex = layersTexture(bedTexels(rgba, about.size, about.across, layers), about.size, layers.length);
     uniforms.uBed.value.dispose();
@@ -673,6 +676,11 @@ export async function dressTracks(tiles, tracks, graph, objects, sky) {
       }
       times.dress += performance.now() - t;
       return out;
+    },
+    // a bed's mesh the worker has laid out
+    laid(m) {
+      times.laid++;
+      times.vertices += m.layer.length;
     },
     dress(m, box) {
       const t = performance.now(), near = reach(m, box), out = dressBed(near.areas.length ? cutAtAreas(m, box, near) : m, box, frame, layerOf);
