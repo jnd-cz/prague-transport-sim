@@ -59,6 +59,13 @@ lasting part before the beta, not now. An issue that serves a gate carries the l
 `after-beta` (taken when it unblocks a gate or a lane is free). The findings lists are sorted into the two once a
 week, and each alpha is followed by a stretch of fixes only.
 
+Beside the gates and holding no release (maintainer, 2027-01-01): the driver's book of rides
+([#1675](https://github.com/jnd-cz/prague-transport-sim/issues/1675), the first step of
+[#1668](https://github.com/jnd-cz/prague-transport-sim/issues/1668)), and the game's own name, address and website with
+a small server for players' rides, by tiers
+([#1674](https://github.com/jnd-cz/prague-transport-sim/issues/1674): the address and the basic server features ready
+by the beta as far as they get).
+
 ## The order now: to the city's files alone
 
 The order of work since batch N (maintainer, 2026-12-08; [#1147](https://github.com/jnd-cz/prague-transport-sim/issues/1147) holds it with its numbers and the issue of each step). The game is to run on the city's files alone: no line file is added to the ones built today, and those go as soon as nothing reads them.
