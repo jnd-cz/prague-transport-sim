@@ -141,6 +141,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `junction_setts.py` (-P -E): The setts of a junction as one area: over its tracks and what lies between them, aspha… · docs/world-build.md › The city's steps
 - `junctions.py` (-P -E): The city's signalled junctions as their controllers read them (#33): per controller its signal groups and the
 - `kerbs.py` (-P -E): Kerbs for the surveyed street areas (#21): one height becomes two. · docs/review.md › Review mode
+- `lamp_changes.py` (-P -E): Which street lamps of the archive go and which new ones come by the orthophoto's reading, and what that leaves unlit (#1542).
 - `lamp_levels.py` (-P -E): Which lamps of the archive the orthophoto cannot show, because another level lies over them (#1542).
 - `lamp_reading.py` (-P -E): The street lamps within 150 m of a tram track read from the orthophoto: which stand, their form, height and family (#1542).
 - `lamp_search.py` (-P -E): Street lamps the archive lacks, looked for on IPR Praha's orthophotos of April and August 2026 (#1542; the maintainer, 30 December…

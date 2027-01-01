@@ -136,6 +136,18 @@ class BridgeLights(unittest.TestCase):
                 a = out[0][-1]
                 self.assertEqual((a["id"], a["fixed"], a["heading"]), (["light:p0"], ["added"], [180]))
 
+    def test_a_lamp_the_reading_found_at_a_bridges_mast_is_that_masts(self):
+        # (read at the head 2.3 m beside its mast, where the ground is the river's: no second lamp; one 5 m off stands, as does the archive's own)
+        for extend in (False, True):
+            g, p = self.fixtures([(12.3, 7, 187.3), (15.5, 7, 187.3)], [(10, 7)])
+            old = {**{k: v[:1] if isinstance(v, list) and k != "xy" else v for k, v in g.items()}, "id": ["old"], "xy": [10, 9.5], "gz": [187.3]}
+            g["source"] = lt.FOUND
+            lt.bridge_lamps(out := {0: [g, old, p]}, [dict(self.profile, extend=extend)])
+            self.assertEqual(g["lamp"][0], "none" if extend else "crook:green")      # (no bridge lamp there: the find is the only one)
+            self.assertEqual(g["lampBy"][0] == "same", extend)
+            self.assertEqual((g["lamp"][1], old["lamp"][0]), ("crook:green", "crook:green"))
+            self.assertEqual(lt.tile_counts(out)["flat", "bridge"], int(extend))
+
     def test_mast_link_beats_the_ground_below_and_a_closer_unassigned_point(self):
         g, p = self.fixtures([(10, 7, 196), (13, 7, 200), (21, -7, 200), (40, 7, None)], [(13, 7), (20, -7), (40, 7)])
         g["mast"] = [[13, 7], None, [22, -7], [40, 7]]

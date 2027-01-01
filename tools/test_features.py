@@ -98,7 +98,7 @@ class File(unittest.TestCase):
 
     def test_the_groups_give_the_records_back(self):
         out, counts, states = F.compile_line(self.RAW, LINE, {"shelters": [Shelters.FOOT]}, XY)
-        self.assertEqual((out["version"], counts, states, out["merged"]), (F.VERSION, [0, 0, 5, 1, 0, 0], [], 0))  # (the chain's levels)
+        self.assertEqual((out["version"], counts, states, out["merged"]), (F.VERSION, [0, 0, 5, 1, 0, 0, 0], [], 0))  # (the chain's levels)
         self.assertEqual([(g["kind"], g["source"], g["mount"], len(g["id"])) for g in out["groups"]],
                          [("gutter_inlet", "dtmpoints", "ground", 2), ("light_on_building", "dtmpoints", "wall", 1),
                           ("light_on_pole", "dtmpoints", "ground", 1), ("manhole", "dtmpoints", "ground", 1), ("shelter", "zps", "ground", 1)])
