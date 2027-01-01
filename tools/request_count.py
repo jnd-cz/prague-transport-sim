@@ -10,7 +10,8 @@ Each visit is a fresh browser (headless, its own server on a free port), counted
 requests are the page's and its workers'; blob: and data: addresses are none. A file of ours counts with the bytes the host
 sends, worked out from the file, for the local server compresses nothing: brotli 11 for what tools/deploy.py packs, gzip 6 for
 the text the host compresses itself, else the file's own size. A file of another host counts as it came over the wire.
-Headers are not counted. tools/test_request_count.py holds the counts to LIMITS.
+Headers are not counted, and a question without an answer's body (HEAD: is there a reviews.html?) never counts as a file that
+did not come. tools/test_request_count.py holds the counts to LIMITS.
 """
 import argparse
 import concurrent.futures
@@ -35,8 +36,10 @@ VISITS = {
     "menu": ("index.html", "() => window.runCards && document.getElementById('pickList').options.length > 0"),
     "ride": (f"index.html?line=city&from={STOP}", "() => !!window.ride"),
 }
-# the most requests a first visit may make: a change that needs more says why, here
-LIMITS = {"menu": 335, "ride": 350}
+# the most requests a first visit may make beside the map's tiles, whose number goes by how long the map loads before the
+# visit ends (20 to 43 were seen): a change that needs more says why, here
+TILES = "data: tiles"
+LIMITS = {"menu": 310, "ride": 321}
 # what the host compresses (tools/deploy.py: its own brotli packs, the rest text by the host's gzip)
 PACKED_DIRS, PACKED_TYPES, PACKED_LIB = ("data/", "assets/"), (".json", ".bin", ".glb", ".gltf"), "lib/"
 TEXT = (".js", ".css", ".html", ".json", ".md", ".txt", ".svg", ".webmanifest")
@@ -54,7 +57,7 @@ def kind(url, base):
     if path.startswith("lib/"):
         return "three.js"
     if path.startswith("data/tiles/"):
-        return "data: tiles"
+        return TILES
     if path.startswith("data/"):
         return "data: city" if path.startswith("data/city.") else "data: other"
     if path.startswith("assets/"):
@@ -124,7 +127,7 @@ def visit(browser, base, name):
             wire = 0
             if came and not r.url.startswith(base + "/"):
                 wire = r.sizes()["responseBodySize"]
-            rows.append({"url": r.url, "kind": kind(r.url, base), "came": came, "wire": wire})
+            rows.append({"url": r.url, "kind": kind(r.url, base), "came": came or r.method == "HEAD", "wire": wire})
         return rows, count.most
     finally:
         context.close()
@@ -172,6 +175,11 @@ def summed(rows, most, base, size):
     return {"requests": len(rows), "bytes": sum(b for _, b in kinds.values()), "most": most,
             "kinds": dict(sorted(kinds.items(), key=lambda kv: -kv[1][0])), "files": sorted(files),
             "failed": sorted(rel(r["url"], base) if r["url"].startswith(base + "/") else r["url"] for r in rows if not r["came"])}
+
+
+def beside_tiles(v):
+    """A visit's requests without the map's tiles."""
+    return v["requests"] - v["kinds"].get(TILES, [0])[0]
 
 
 def cell(now, before, scale=1):

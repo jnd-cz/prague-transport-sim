@@ -4,7 +4,7 @@ the visits need data/).
 
 Pure: a request's kind, the bytes the host sends for a file (the same files packed as tools/deploy.py packs), the table's
 before -> after. On the page: a first visit to the menu and one straight to a ride ask for no more files than
-request_count.LIMITS, every one comes, and no script or font from another host."""
+request_count.LIMITS beside the tiles, every one comes, and no script or font from another host."""
 import faulthandler
 import gzip
 import os
@@ -44,6 +44,8 @@ class Pure(unittest.TestCase):
                 {"url": "https://x.org/f", "kind": "other hosts: x.org", "came": True, "wire": 2000}]
         now = {"menu": rc.summed(rows, 2, BASE, {"src/a.js": 1000})}
         self.assertEqual((now["menu"]["requests"], now["menu"]["bytes"], now["menu"]["failed"]), (3, 3000, ["src/b.js"]))
+        self.assertEqual(rc.beside_tiles(now["menu"]), 3)
+        self.assertEqual(rc.beside_tiles({"requests": 9, "kinds": {rc.TILES: [4, 1], "src": [5, 1]}}), 5)
         before = {"menu": {**now["menu"], "requests": 9, "kinds": {"src": [8, 7000], "gone": [1, 500]}}}
         lines = rc.table(now, before)
         self.assertIn("| **all** | 9 → 3 | 3 |", lines)
@@ -62,7 +64,7 @@ class OnThePage(unittest.TestCase):
         print("\n".join(rc.table(got)))
         for name, v in got.items():
             with self.subTest(visit=name):
-                self.assertLessEqual(v["requests"], rc.LIMITS[name])
+                self.assertLessEqual(rc.beside_tiles(v), rc.LIMITS[name])
                 self.assertEqual(v["failed"], [])
                 away = [f for f, k, _ in v["files"] if f.startswith("http") and f.split("?")[0].endswith((".js", ".css", ".woff2"))]
                 self.assertEqual(away, [])
