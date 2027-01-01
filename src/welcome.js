@@ -2,7 +2,8 @@
 // The first screen of the city's page (#1450, the design of 2026-12-21): shown once to everyone, the players with kept
 // settings too, over the menu as the page opens with no ride in its address. Three large choices: First drive, Take a
 // ride, Drive a shift. The first two begin a fixed ride named by its platforms (FIRST_RIDES, src/platformRide.js: no
-// trip of the timetable is theirs, and the trams round them are a weekend day's, src/timetables.js quietDay); the third closes the screen, and the menu is there as before. Both
+// trip of the timetable is theirs, and the trams round them are those of a weekend day that serves their platforms,
+// src/timetables.js pickQuietDay); the third closes the screen, and the menu is there as before. Both
 // rides stay in the menu, on the Drive tab (src/cityMenu.js).
 // What the page keeps (KEY, one setting): when the screen was answered, what was chosen, and `lesson`, null until the
 // lesson (First drive's guidance, src/lesson.js) ends: 'finished' or 'skipped' (`keepLesson`; finished stays). The
@@ -16,10 +17,11 @@ import { t, getLang, setLang, onLangChange } from './i18n.js';
 export const KEY = 'tram.welcome';
 // The first screen's rides: the line on the boards and the platforms (stop records of data/city.placement.json) the
 // ride calls at, in their order; the way between two is the shortest (src/platformRide.js), so a ride names as many as
-// fix its way. `clock`: when it begins, on the quiet day its trams are read from (src/cityDrive.js QUIET_DAY): a moment
-// the pinned timetable's Sunday (2026-10-25) has no tram at or passing its first platform for a minute (the ride's:
-// 10:07:00, the next there at 10:09:21) or coming to it for four (the drive's: 10:00:00, the next at 10:04:13); another
-// timetable's Sunday is not looked at. One setting each, so another stretch can be tried:
+// fix its way. `clock`: when it begins, on the quiet day its trams are read from (src/cityDrive.js S.quiet): a moment
+// the pinned timetable's day for it has no tram at or passing its first platform for a minute (the ride's, Sunday
+// 2026-11-01, for on 2026-10-25 none ran past Královský letohrádek, #1665: 10:07:00, the next there at 10:12) or coming
+// to it for four (the drive's, Sunday 2026-10-25: 10:00:00, the next at 10:04:13); another timetable's day is not looked
+// at. One setting each, so another stretch can be tried:
 // ride: line 22, Národní divadlo (B) over the bridge to Újezd, Tyršův dům, Malostranské náměstí, Malostranská, up the
 //   Chotkova bends to Královský letohrádek, Pražský hrad, Brusnice and Pohořelec (B)
 // drive: line 17 along the river, Podolská vodárna (A, towards the centre) to Výtoň (A) and Palackého náměstí: the

@@ -41,6 +41,7 @@
 import * as THREE from 'three';
 import { rng } from './random.js';
 import { wallRuns } from './wallRuns.js';
+import { CUT_CODE, aimCut } from './crownCut.js';
 import { weatherize, wetFactor, crownColor, crownThinning, leafTexture } from './weather.js';
 import { lod2Materials, CLASS_COLORS, FACADE_COLORS, ROOF_COLORS } from './buildings.js';
 import { RAIL_HEAD, BED_BELOW } from './heights.js';
@@ -340,6 +341,9 @@ export class TileObjects {
     this.lmDrawn = new Map(); // key -> the landmarks (their indices) whose buildings the tile draws
     this.sizes = Object.fromEntries(Object.entries(M.classes).map(([k, c]) => [k, { w: c.w, h: c.h }]));
     this.leaf = weatherize(new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), { snow: 0.15 });
+    // (the crowns' in the outside view: open round our tram, src/crownCut.js, #1665)
+    this.leafCut = weatherize(new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), { snow: 0.15, more: CUT_CODE });
+    this.cut = false;
     this.bark = new THREE.MeshLambertMaterial({ color: 0x5b4632 });
     this.crownGeo = new THREE.IcosahedronGeometry(CROWN, 0);
     this.trunkGeo = new THREE.CylinderGeometry(0.18, 0.25, 3, 5);
@@ -372,7 +376,9 @@ export class TileObjects {
     const samples = lamps?.bridgeSamples(this.potGeo, this.deckMats.other) ?? [];
     const crown = new THREE.InstancedMesh(this.crownGeo, this.leaf, 1);
     crown.setColorAt(0, new THREE.Color());
-    return [...samples, crown, new THREE.InstancedMesh(this.trunkGeo, this.bark, 1), new THREE.InstancedMesh(this.potGeo, this.potMat, 1),
+    const cut = crown.clone();
+    cut.material = this.leafCut;
+    return [...samples, crown, cut, new THREE.InstancedMesh(this.trunkGeo, this.bark, 1), new THREE.InstancedMesh(this.potGeo, this.potMat, 1),
       ...[this.tunnelIn, this.tunnelOut, ...Object.values(this.deckMats), this.platformMat, this.paint].map((m) => new THREE.Mesh(this.potGeo, m))];
   }
 
@@ -444,7 +450,7 @@ export class TileObjects {
       if (this.held.has(key) || this.busy.has(key) || !this.at.has(key) || (this.failed.get(key) || 0) > now) continue;
       this.busy.add(key);
       const pending = []; // dispose already registered boards and near batches if a later layer fails
-      this._load(key, pending).then((ms) => { if (wanted(key) || this.tiles.drawn.has(key) || this.want?.has(key)) this.held.set(key, ms); else { this._drop(ms); this._forget(key); } })
+      this._load(key, pending).then((ms) => { if (wanted(key) || this.tiles.drawn.has(key) || this.want?.has(key)) this.held.set(key, this._leaves(ms)); else { this._drop(ms); this._forget(key); } })
         .catch((e) => { this._drop(pending); this._forget(key); this.failed.set(key, performance.now() + 30000); console.warn(`tile ${key}: its objects not read`, e); failed('tile'); })
         .finally(() => this.busy.delete(key));
     }
@@ -453,6 +459,21 @@ export class TileObjects {
     if (this.lookup && this.weather === 'leaves') {
       for (const key of drawn.keys()) if (this.held.has(key) && !this.littered.has(key)) { this._litter(key); break; }
     }
+  }
+
+  // each frame, once the camera and our tram are posed: `model` our set in the outside view, null in every other. The
+  // crowns between the camera and it are open then (src/crownCut.js, #1665)
+  sight(camera, model) {
+    if (model) aimCut(camera, model);
+    if (this.cut === !!model) return;
+    this.cut = !!model;
+    for (const ms of this.held.values()) this._leaves(ms);
+  }
+
+  // a tile's crowns in the view's material (a tile may be made in one view and held in another)
+  _leaves(ms) {
+    for (const m of ms) if (m.userData.trees) m.material = this.cut ? this.leafCut : this.leaf;
+    return ms;
   }
 
   // before a draw, from the pages that have no near batches: the supports near `camera` at the near level (`px` the

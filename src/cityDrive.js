@@ -38,7 +38,7 @@
 // them (ids, commas): a ride named by its platforms (#1450, src/platformRide.js), the guide's ways from each to the
 // next driven as a run with no timetable: the platforms named, and LINE's on the way between them, are its stops,
 // served by the stop rules, none with a departure, and the autopilot drives it as any run. No trip of a day is its
-// own; the trams round it are a weekend day's (QUIET_DAY; `&day=` names another), and it begins at 10:00 or at
+// own; the trams round it are a weekend day's (S.quiet; `&day=` names another), and it begins at 10:00 or at
 // `&clock=HH:MM[:SS]`. `&intro=ride` is the first screen's "Take a ride" (src/welcome.js): begun on the autopilot in the outside view,
 // a strip naming the two things to try (src/rideStrip.js), the desk away, no points until the player
 // takes over; `&intro=drive` its "First drive": the player's from the start with the simple controls, no points at
@@ -104,7 +104,8 @@ import { cityTraffic, readCarFiles, carModels, peopleModels } from './cityTraffi
 import { readRuns, pragueToday, provisional } from './runCards.js';
 import { runRoute, runOf, tripAt, forward, startStop } from './cityRun.js';
 import { dayRoutes, matchDay } from './dayRoutes.js';
-import { listTimetables, dayTimetable, archiveIndex, timetableBuffer, layoutsFor, quietDay, timetablePool } from './timetables.js';
+import { rideLegs } from './pidDepartures.js';
+import { listTimetables, dayTimetable, archiveIndex, timetableBuffer, layoutsFor, quietDays, pickQuietDay, timetablePool } from './timetables.js';
 import { feedDays } from './gtfsRuns.js';
 import { CityStep, esc, soundEvents } from './cityStep.js';
 import { Cab } from './cabCommands.js';
@@ -151,10 +152,16 @@ const RIDE = ['from', 'to', 'trip', 'day', 'route', 'dir', 'at', 'place', 'stop'
 const IDLE_MS = 250;  // ms between the draws behind the menu or a pause (src/main.js's, #149)
 const LEAD = 20;      // s before its departure a run begins at its stop, the doors open (the user, 2026-12-11; the line game's 40)
 const RIDE_CLOCK = 10 * 3600; // the clock a ride named by its platforms begins at (#1450): mid-morning, off the peak; `&clock=HH:MM[:SS]` names another
-// The day whose trams run round a ride named by its platforms (S.day's key; readDay): a weekend day of the newest
-// timetable the page has, src/timetables.js quietDay (the maintainer, 2026-12-21: a weekday's 10:00 has two of the
-// timetable's trams at Národní divadlo's platform with ours). `&day=` names another.
-const QUIET_DAY = 'quiet';
+// The day whose trams run round a ride named by its platforms: a weekend day of the newest timetable the page has (the
+// maintainer, 2026-12-21: a weekday's 10:00 has two of the timetable's trams at Národní divadlo's platform with ours),
+// one on which its own platforms are served at its hour (src/timetables.js pickQuietDay, #1665). `&day=` names another.
+// Which day it is and what was passed over: `game.quietDay`, F8.
+const PLATFORM_ID = /^U\d+Z\d+P$/;
+// the clock (s) an address of a ride by its platforms names, or RIDE_CLOCK
+const clockAsked = (q) => {
+  const ck = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(q.get('clock') || '');
+  return ck ? +ck[1] * 3600 + +ck[2] * 60 + +(ck[3] || 0) : RIDE_CLOCK;
+};
 // The menu's first place on a device that kept none: a quiet one whose tiles load quickly (the user, 2026-12-11).
 // Dědina A: of the 284 stops the fewest bytes of tiles round it, 0.70 MB within FIRST and 2.3 MB within the fog's
 // 950 m (the median stop 2.4 and 9.7; the frame's origin, by Staroměstská, 3.0 and 20.7; data of 2026-12-11)
@@ -329,7 +336,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   // the player's report of how the ride runs (src/perfReport.js): the pause panel's and the menu's button, a run's end
   const perfReport = new PerfReport({ log: () => perfLog, renderer, line: () => 'city', pause, live: () => !!cur && !cur.backdrop && !cur.game.ended });
   const S = { load, scene, camera, renderer, world, tiles, graph, tracks, step, draw, sky, underSky, weather, objects, files, audio, lamps, view, box, hud, page, controls,
-    touch, pad, cabFrame, mirror, ours, ends, first: true, days: new Map(), draws: 0, cab, set: (R) => { cur = R; cab.host = R.core; cab.asked = null; controls.tell(); R.send('pad', pad.active); R.send('foot', cab.shiftHeld); controls.reset(); },
+    touch, pad, cabFrame, mirror, ours, ends, first: true, days: new Map(), quiets: new Map(), draws: 0, cab, set: (R) => { cur = R; cab.host = R.core; cab.asked = null; controls.tell(); R.send('pad', pad.active); R.send('foot', cab.shiftHeld); controls.reset(); },
     toMenu: () => toMenu(), keep: (rec) => keep(rec), rides: 0, index, carFiles: null,
     skipBtn, strip: null, lessonPrompt: null, firstRides, device, deviceWas: '', again: () => begin(cur.url), canAgain: () => !!cur && !cur.backdrop, // (Drive again: the ride from its own start)
     back: (rec) => begin(rec.url, { resume: { ...rec, same: true } }), // (back to a stop: a kept state of this ride)
@@ -337,6 +344,18 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
     day: (k = '') => {
       if (!S.days.has(k)) S.days.set(k, readDay(load, graph, k || null).catch((e) => { S.days.delete(k); throw e; }));
       return S.days.get(k);
+    },
+    // (a quiet day for a ride past `stops` from `clock` on, once a page and ride: { got (S.day's), date, tried })
+    quiet: (stops, clock) => {
+      const k = `${stops}@${clock}`, had = new Set(S.days.keys());
+      if (!S.quiets.has(k)) S.quiets.set(k, (async () => {
+        const { kept, game, archive, pack } = await timetablesHere(load);
+        const Q = await pickQuietDay(quietDays([...timetablePool(kept, game, archive), ...(pack ? [pack] : [])]), stops, clock, S.day);
+        for (const { date } of Q?.tried ?? []) if (date !== Q.date && !had.has(date)) S.days.delete(date); // (a day read only to be passed over is not kept)
+        if (Q?.tried.length > 1) console.log(`free ride: the trams of ${Q.date}; passed over ${Q.tried.filter((x) => x.date !== Q.date).map((x) => `${x.date} (no tram at ${x.without.join(', ')})`).join(', ')} (#1665)`);
+        return Q ?? { got: await S.day(''), date: null, tried: [] }; // (no weekend day in it: the game's first day)
+      })().catch((e) => { S.quiets.delete(k); throw e; }));
+      return S.quiets.get(k);
     },
     perfLog, perfOverlay, perfReport, perfStrip, perfTest: null, rescale: null,
     gpu: new GpuPasses(renderer.getContext()) }; // (the GPU's time per pass, src/perf.js, #1225 step 6)
@@ -485,13 +504,18 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   };
   // a run of the day's timetable asked for (`&trip=`, `&day=`): the day read before the ride, its trams with it
   const q0 = q, tripId = q0.get('trip');
-  let dayCtx = null, run = null, first = 0;
+  let dayCtx = null, quietDay = null, run = null, first = 0;
   const wantTrams = q0.get('trams') !== '0';
   if (tripId || wantTrams) {
     // (a day read once a page: the next ride on it starts sooner)
-    const dayKey = q0.get('day') || (q0.get('served') ? QUIET_DAY : '');
-    if (!S.first && !S.days.has(dayKey)) await load.show(t('load.day'));
-    try { dayCtx = await S.day(dayKey); } catch (e) { console.warn('free ride: the day\'s timetable not read', e); }
+    const dayKey = q0.get('day') || '', quiet = !dayKey && q0.get('served');
+    if (!S.first && (quiet || !S.days.has(dayKey))) await load.show(t('load.day'));
+    try {
+      if (quiet) {
+        quietDay = await S.quiet([q0.get('from'), ...(q0.get('via') || '').split(','), q0.get('to')].filter((id) => PLATFORM_ID.test(id)), clockAsked(q0));
+        dayCtx = quietDay.got;
+      } else dayCtx = await S.day(dayKey);
+    } catch (e) { console.warn('free ride: the day\'s timetable not read', e); }
   }
   // A seeded check, its replay and the menu's performance test keep to fixed days: the same autumn day's cold as the
   // line game's checks (tools/bench/u3.js: the heater draws current at contacts, so today's forecast could change a
@@ -565,13 +589,13 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
         sp = await r.json();
         if (sp.graph !== graph.build) throw new Error(`data/city.speeds.json is of graph build ${sp.graph}, data/city.graph.json is ${graph.build}`);
       }
-      const ck = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(params0.get('clock') || '');
-      const rideClock = ck ? +ck[1] * 3600 + +ck[2] * 60 + +(ck[3] || 0) : RIDE_CLOCK;
+      const rideClock = clockAsked(params0);
       mods = await S.firstRides();
       const made = mods.platformRide(S.ways ??= new PlayerWays(graph, sp.dir), platforms, { from: fromId, via: (params0.get('via') || '').split(',').filter(Boolean), to: toName, line: servedLine, dep: rideClock + LEAD });
       if (made.error) throw new Error(made.error);
       run = made;
       line = run.rec;
+      run.legs = rideLegs(line.stops.map((st) => st[0]), dayCtx?.day); // (its expected times on the platforms' boards)
       names = new Map(platforms.list.map((p) => [p.id, p.name]));
       console.log(`free ride: line ${servedLine} from ${platform.name} to ${run.trips[0].to} by its platforms: ${line.stops.length} stops, ${(line.length / 1000).toFixed(1)} km, no timetable`);
     } catch (e) {
@@ -818,6 +842,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   const chaseWas = view.chase;
   game.trams = trams;
   game.bridgeEdges = objects?.bridgeEdges;
+  if (quietDay) game.quietDay = { date: quietDay.date, tried: quietDay.tried };
   if (objects) game.pidBoards = objects.pid.placements;
   if (objects) Object.assign(objects.pid, { game, day: dayCtx?.day, date: lookDate });
   // (the timetable's hybrid T3s far off in five draws, #908; without them each draws itself at any distance)
@@ -1040,7 +1065,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     const tr = run && L ? tripAt(L.rec, ride.s - L.s0) : null;
     return {
       line: 'city', route: L ? L.rec.shape : null, following: ride.following, left: ride.left?.why ?? null,
-      lookDay: lookDate, run: run ? { trip: tripId, date: dayCtx?.day.date ?? null, number: run.run ? `${run.run.group}/${run.run.number}` : null, why: run.why,
+      lookDay: lookDate, run: run ? { trip: tripId, date: dayCtx?.day.date ?? null, quiet: quietDay && { date: quietDay.date, tried: quietDay.tried }, number: run.run ? `${run.run.group}/${run.run.number}` : null, why: run.why,
         now: tr ? { id: tr.id, line: tr.line, k: L.rec.trips.indexOf(tr) + 1, of: L.rec.trips.length } : null } : null,
       from: platform?.id ?? null, to: toName || null, nextStop: game.stops[game.nextStop]?.name ?? null, clock: clockOf(game.clock),
       weather: look, rail: String(game.rail), light: daylight ? lightAsked : 'day', score: run ? r(game.score) : null, derailed: game.derailed, ended: game.ended?.why ?? null, mode: core.pilot ? 'autopilot' : 'driving',
@@ -1179,6 +1204,9 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     // (F8: the next signal's controller, its stage and calls)
     const sg = overlay.on && junctions ? game.signals.find((x) => x.s > ride.s) : null;
     const sigText = sg ? `signal in ${(sg.s - ride.s).toFixed(0)} m: ${junctions.describe(sg.jn)}\n` : '';
+    // (F8: a ride by its platforms: the day its trams are of, and those passed over, #1665)
+    const qd = overlay.on ? game.quietDay : null, over = qd?.tried.filter((x) => x.date !== qd.date);
+    if (qd) head += `the trams of ${qd.date ?? dayCtx.day.date}${over.length ? `; passed over: ${over.map((x) => `${x.date}, no tram at ${x.without.join(', ')}`).join('; ')}` : ''}\n`;
     const lt = overlay.on ? game.laneTurns : null, lanes = lt ? `${turnsText(lt)}\n` : ''; // (F8: `&lanechange=1`, #1508)
     return `${head}${clockText}${sigText}${lanes}${under}${t('ride.edge', { e: ride.place.edge })}${ride.end - ride.s < 400 ? ` · ${t('ride.end', { d: (ride.end - ride.s).toFixed(0) })}` : ''}`;
   };
@@ -1263,6 +1291,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     P.begin('camera');
     if (insp) page.inspect.update(dt);
     else poseCamera(camera, view, { model, s: ds, tram, route: ride, profile: ride, dt, t: clock });
+    objects?.sight(camera, view.chase && !insp ? model : null);
     // Cars beside the doors and people on the steps need the same two views for detail and culling.
     const rear = mirrorShown() && !insp ? (poseOurMirror(mirror.camera), mirror.camera) : null;
     P.end();
@@ -1452,13 +1481,24 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
 
 const clockOf = (t) => [Math.floor(t / 3600), Math.floor(t / 60) % 60, Math.floor(t) % 60].map((v) => String(v).padStart(2, '0')).join(':');
 
+// The timetables a day may be read from: the player's kept ones, the game's own (data/tram.gtfs.zip, with its days and its
+// bytes, a copy: the worker takes the one it is given, and the loader keeps the file for the page's next day, #1202), the
+// host's archive and its pack (#1201, #1210)
+async function timetablesHere(load) {
+  const r = await load.get('data/tram.gtfs.zip');
+  if (!r.ok) throw new Error(`data/tram.gtfs.zip: ${r.status}`);
+  const buffer = (await r.arrayBuffer()).slice(0), game = { ...(await feedDays(buffer)), buffer }, kept = await listTimetables().catch(() => []);
+  const { versions: archive, pack } = await archiveIndex();
+  return { game, kept, archive, pack };
+}
+
 // The day's timetable over the graph: the files the runs are planned with and the day's vehicle runs. `date`
 // (YYYY-MM-DD, the address's `day`) read from the timetable the menu would read it from (the player's kept ones and
 // the game's, src/timetables.js dayTimetable); without one, the game's (data/tram.gtfs.zip) on its first day.
 async function readDay(load, graph, date) {
   const get = async (u) => { const r = await load.get(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r; };
-  const [rs, sp, tr, dp, st, zip, lm] = await Promise.all(['data/city.routes.json', 'data/city.speeds.json', 'data/truth.json',
-    'data/city.depots.json', 'data/city.stops.json', 'data/tram.gtfs.zip', 'data/city.limits.json'].map(get));
+  const [rs, sp, tr, dp, st, lm] = await Promise.all(['data/city.routes.json', 'data/city.speeds.json', 'data/truth.json',
+    'data/city.depots.json', 'data/city.stops.json', 'data/city.limits.json'].map(get));
   const [routes, speeds, truth, depots, stops, limits] = await Promise.all([rs, sp, tr, dp, st, lm].map((r) => r.json()));
   checkLimits(limits, graph.build);
   for (const [u, d] of [['city.routes.json', routes], ['city.speeds.json', speeds], ['city.depots.json', depots]]) {
@@ -1469,18 +1509,13 @@ async function readDay(load, graph, date) {
     const q = stops.stops.filter((x) => x.name === d.stop);
     return q.length ? { name: d.name, x: q.reduce((a, x) => a + x.q[0], 0) / q.length, y: q.reduce((a, x) => a + x.q[1], 0) / q.length } : null;
   }).filter(Boolean);
-  // (a copy: the worker takes the one it is given, and the loader keeps the file for the page's next day, #1202)
-  let buffer = (await zip.arrayBuffer()).slice(0), on = null, layouts = [], standIn = null;
-  if (date) {
+  let buffer = null, on = null, layouts = [], standIn = null;
+  if (!date) buffer = (await (await get('data/tram.gtfs.zip')).arrayBuffer()).slice(0);
+  else {
     // (the archive's too, and the run order the day borrows, as the menu reads it: src/timetables.js, #1201)
-    const game = { ...(await feedDays(buffer)), buffer }, kept = await listTimetables().catch(() => []);
-    const { versions: archive, pack } = await archiveIndex(); // (the host's archive and its pack, #1201, #1210)
-    if (date === QUIET_DAY) { // (none there: no day covers the name, and the game's first day is read)
-      const quiet = quietDay([...timetablePool(kept, game, archive), ...(pack ? [pack] : [])]);
-      if (quiet) date = quiet;
-    }
+    const { game, kept, archive, pack } = await timetablesHere(load);
     const { pick, date: d } = dayTimetable(kept, game, date, archive, pack);
-    if (pick && pick !== game) buffer = await timetableBuffer(pick, game);
+    buffer = pick && pick !== game ? await timetableBuffer(pick, game) : game.buffer;
     on = d;
     if (d !== date) console.warn(`free ride: no timetable covers ${date}; ${d} read instead`);
     // (the day read for a date none covers, where today is one: src/season.js lookDay)

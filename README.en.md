@@ -251,7 +251,8 @@ tram, dark glass is the game.
 - The right rear-view mirror (Z toggles) shows the side of the set and the doors, and nothing but the menus covers
   it. It grows with the window and keeps its field of view.
 - **Outside view** (V): the camera orbits the tram. Drag to turn and tilt it; the wheel or two fingers
-  zoom; a double click brings it back behind the tram.
+  zoom; a double click brings it back behind the tram. The leaves between the camera and the tram
+  are left out, so you see it in an avenue too.
 
 ### Traffic
 

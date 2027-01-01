@@ -420,6 +420,11 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   6.6 MB (`data/tram.gtfs.zip`, tools/tram_feed.py; today's feed of 2026-12-02: 5.0 MB). The page reads its runs in
   0.7-0.9 s, the whole feed's in 2.3-2.7 s (a worker, headless Chromium on the 4-core Linux machine). A zip the player
   loads is kept as such a cut in the browser (src/timetables.js); a day is read from the newest that covers it.
+- **A weekend may leave a stop without trams for hours** (#1665): in the feed of 2026-10-21 none leaves Královský
+  letohrádek towards the Castle on Saturday 10-24 and Sunday 10-25 between 06:46 and 16:03, nor Pražský hrad in the
+  late morning (it looks like a diversion; the feed does not say), and all do on the next weekend. A ride by its
+  platforms (the first screen's) therefore takes the first Sunday, then Saturday, on which a tram leaves each of its own
+  platforms at its hour (src/timetables.js `pickQuietDay`); `game.quietDay` and F8 say which and what was passed over.
 - **Weekends come in pieces** (#985): every-day trips are stored once, inside the weekday run they belong to, so on a
   weekend they are left as pull-out and evening pieces beside the weekend's own runs (Saturday 2026-12-05: 641
   pieces, 215 stitched by terminus and time to 426 runs, 63 left starting at no depot against a weekday's 5). A
