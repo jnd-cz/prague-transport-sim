@@ -1,7 +1,8 @@
 # The game's website and community: one address, a small server of its own, replays, by tiers (#1674)
 
-Status: **proposed** (1 January 2027). What the maintainer decided that day is listed first. The rest is a proposal and
-ends in questions. No code.
+Status: **proposed** (1 January 2027). What the maintainer decided that day is listed first, in two rounds of answers.
+The rest is a proposal and ends in questions. No code in the repository. One page stood on the test site to ask the
+host what its PHP offers (*The host asked*, below).
 
 It reads from [what brings a player back](2026-12-31-player-engagement.md) (#1668): the driver's book and a ride's
 summary are designed there. This record says where a ride goes once it leaves the browser.
@@ -13,6 +14,8 @@ summary are designed there. This record says where a ride goes once it leaves th
 - **A small server of its own,** in plain PHP with a database, in its own folder with its own tests. It grows by tiers.
 - **A player is a device first, then a driver's card, then an account.** Each step joins what the earlier one sent.
 - **A replay is the ride's inputs, tied to one release,** with a second, plainer form that any later release can show.
+- **The site is Czech first,** with English beside it.
+- **Players write on the site itself,** with no account at another service: notes first, then comments, then messages.
 - **Seven tiers.** Tiers 0 to 2 are meant for the beta as far as they get. None of them holds a release.
 
 ## Decided by the maintainer (1 January 2027)
@@ -28,6 +31,17 @@ summary are designed there. This record says where a ride goes once it leaves th
   comes with accounts. A nickname is taken if the player fills one in.
 - **Replays** are stored and shared. The traffic round the tram is not recorded. The old code is not kept alive inside
   the new. Old releases kept in folders or on another host name, with a replay sent there, is the way to examine.
+
+In a second round, the same day:
+
+- **The game at `/play/`,** old releases on another subdomain.
+- **The server's code in this repository,** under `server/`.
+- **Nobody registers with another service to talk about the game.** The site starts with the basics of its own:
+  feedback notes from the website, comments, messages.
+- **The site is primarily Czech.** Most visitors will be Czech.
+- **The replay's two forms** are agreed. Whether a ride repeats on other devices and platforms is to be looked into soon.
+- **SQLite, if it carries many players and later multiplayer features.** The host is asked by a page on the test site.
+- **The book comes beside the gates** (#1668's question on when; its first slice is #1675).
 
 ## The address
 
@@ -50,7 +64,7 @@ server. A page of one can ask the other through a hidden frame, which is more co
 | path | what |
 |---|---|
 | `/` | the front and the site's pages |
-| `/hra/` | the game |
+| `/play/` | the game (the maintainer, 1 January 2027; first proposed as `/hra/`) |
 | `/api/` | the server |
 | another host name, `archiv.` | old releases, for replays only (below) |
 
@@ -71,6 +85,20 @@ from a player served from this host name.
 *MHD simulátor Praha* / *Prague public transport simulator*, in the page's title, the app's manifest, the credits and the
 site. A ride's title is made from the trip: the line, the last stop, the name. It is a small change to the game, with
 its own issue once the domain is known, because the installed app takes its name and start address from the same file.
+
+## The language
+
+Czech first (the maintainer, 1 January 2027). English stands beside it, as in the game and in its two guides.
+
+Proposed:
+
+- **Czech pages at the site's root, with Czech addresses** (`/muzeum/`, `/novinky/`, `/jak-ridit/`). English pages under
+  `/en/`, with English addresses. Each page links to itself in the other language.
+- **`/play/` and `/api/` are the same for both.** The game keeps its own choice of language, and the site's link to the
+  game passes the page's language on.
+- **A page is written in Czech first and is whole there.** Its English page may follow. Where it is missing, the
+  visitor gets the Czech page and is told so.
+- **What players write stays in the language they wrote it in.**
 
 ## Who a player is
 
@@ -105,14 +133,72 @@ history, without an account. An account is needed when the card is lost, and for
   | what it is | one file outside the web's reach | the host's database server |
   | copy kept by the project | the file, pulled as the notes are | a dump made by a script, pulled the same way |
   | tests | no server to start | a database server on every machine and in CI |
-  | many writers at once | one at a time, enough for a game of this size | many |
+  | many writers at once | one at a time (see below) | many |
 
-  Proposed: SQLite where the host's PHP has it. It keeps the tests as quick as the maintainer asks for.
+  Proposed: SQLite where the host's PHP has it and the host's disk suits it. It keeps the tests as quick as the
+  maintainer asks for.
 - **Its own tests and its own row in the test tiers** (`tools/tiers.py`): a change under `server/` runs the server's
   tests and nothing of the game's browser matrix. The tests stay Python driving `php -S`, as today.
 - **The rules the scripts already keep, kept:** caps on size, count and rate, a header a cross-site form cannot send, no
   IP address stored, everything a player sent deletable by that player.
 - **The take-in scripts stay as they are** until a tier needs them changed.
+
+### How many players SQLite carries
+
+The maintainer's question of 1 January 2027. Its limit is writing: one write at a time, into one file, on one machine.
+Reading goes on beside a write and many read at once.
+
+| load | what it asks of the database |
+|---|---|
+| a ride sent | one small write. 1,000 players driving at the same moment, each on a trip of 43 minutes (the pinned timetable's median), send one ride every 2.6 s |
+| a board, a depot's month, a ride's page | reads. Totals are worked out when a ride arrives or once a night, not at every visit |
+| notes and comments | a few writes a minute on a busy day |
+
+An ordinary server's disk gives hundreds to thousands of small writes a second. **That figure is general knowledge of
+SQLite, not a measurement of this host:** the page on the test site measures it. So the number of players is not what
+would end SQLite's use here. Three things could:
+
+- **A disk it does not suit.** On shared hosting the files may lie on a network disk, where SQLite's locks and its
+  faster journal are not safe. The page shows which journal the host accepts and what a write costs.
+- **More than one machine serving the site.** Not in sight.
+- **Live multiplayer,** which is not a database's matter at all (next table).
+
+**Multiplayer features, by what they need:**
+
+| feature | needs | on this hosting |
+|---|---|---|
+| boards, one duty of the day for everybody, a depot's month, drives on a day arranged ahead | rides taken in and read back | yes, with PHP and either database |
+| another player's ride beside mine, as a recording | the plain replay (below) | yes |
+| each other's trams seen while driving | a program that runs all the time and holds every player's connection, with the simulation's core inside it (#37, #38) | no. PHP here answers one request and ends. It needs a server of the project's own |
+
+So the database chosen now decides nothing about live multiplayer. The server's SQL stays plain and goes through PDO.
+A move to MariaDB later is then a change of the set-up and of a few statements, with the tests run against both.
+
+### The host asked
+
+One page stands on the test site since 1 January 2027: behind the site's login, under a name that cannot be guessed,
+outside the game's deploy manifest. Without a login it answers 401. Opened once, it shows and keeps:
+
+- the PHP's version, its database drivers and the limits set for it;
+- SQLite on the host's own disk: 200 rides written one by one, 5,000 in one go, 1,000 reads by an index, a read while
+  a write is open, and which journal the host accepted.
+
+It keeps nothing about a visitor and deletes its database file. The page and its uploader are with the session's
+notes, not in the repository, and the page is taken off the host once its result is read. **The result is not in
+yet.** The new domain may come with another PHP: the page is to be opened there too, once the domain exists.
+
+Tried before it went up: the page's syntax, and one run under PHP's own server on this laptop, whose PHP has no SQLite
+driver. So the part that works on SQLite ran for the first time on the host.
+
+### Where it is developed
+
+The maintainer asked whether the session on the Linux server should do the server's work. Recommended: yes, from tier
+2's first issue on. The work needs PHP, Python and git. It needs no browser, no graphics card and no data store, which
+is what that session is kept for. Three conditions:
+
+- its PHP is the host's major version and has the SQLite driver (this laptop's PHP 8.5.14 has none);
+- it deploys nothing. A merged change reaches the test site by the deploy that runs already;
+- one issue for each session, as everywhere. The design stays in this record until a tier's issue is opened.
 
 ## A ride on the server
 
@@ -131,8 +217,23 @@ The book's entry (#1668 step 1a) with what a server adds. The virtual airlines' 
 ## Replays
 
 **What there is.** The city's page steps at a fixed 1/60 s, with the cab's commands in and events out (`src/cityStep.js`,
-`src/cabCommands.js`, #1479). A seeded autopilot run repeats itself (`tools/bench/city_run.js`). A player's commands are
-not recorded: #173 was shelved on 1 November 2026, when the step was not yet fixed.
+`src/cabCommands.js`, #1479). The step can already keep a **tape**: every command with the number of the step it came
+before. A test drives a run with a player's keys in uneven frames, passes the tape through a file's form to a fresh
+page, and finds the same state there every 400 steps: our tram, its equipment, the points, the messages, the
+timetable's trams, the junctions' controllers, the cars and the walkers (`tools/test_city_replay.py`). A tape with one
+command left out ends elsewhere. So #173's idea, shelved on 1 November 2026, now exists for tests. A player's ride
+keeps no tape. (This record's first version said that commands are not recorded at all. That was wrong.)
+
+**The time stamp is the step's number** (the maintainer's question of 1 January 2027), counted from the ride's start.
+No clock of the player's machine is in it.
+
+- A **command** carries the number of the step it was applied before. Commands of one frame keep their order.
+- An **event** (a stop reached, the doors, a signal passed, a penalty) carries the number of the step that made it.
+- The **game's time of day** follows from the ride's start and the steps' lengths. A step is 1/60 s, but for the longer
+  ones of a skipped wait, and the tape notes each change of length with its step.
+- So a slow machine and a fast one record a ride alike. Commands that came since the last frame are applied before the
+  frame's first step, and the replay makes the same steps without any frames.
+- **One date from the player's clock** stands at the replay's head, to show when it was driven. Nothing reads it back.
 
 **Two forms, both small:**
 
@@ -147,11 +248,26 @@ not recorded: #173 was shelved on 1 November 2026, when the step was not yet fix
 The plain form answers the maintainer's worry from the other side. Recording the traffic does not help once the code
 changes. Recording only what our own tram did needs none of the old code.
 
-**What is not known: whether a ride repeats on another machine.** The seeded comparisons run in one browser. The page
-loads tiles while it drives, and the benches settle them between steps to make a seed's cars alike
-(`tools/bench/city_run.js`). Two browsers may also round a sine differently. **This is to be measured before a replay
-is promised**: one recorded ride, played in three browsers and at two frame rates. The replay carries the summary it
-ended with, so a replay that did not repeat says so by itself.
+**What is not known: whether a ride repeats on another machine.** The test above runs in one browser, Chromium, on one
+machine, and it settles the traffic's tiles itself at fixed steps. Uneven frames are covered by it. Another browser,
+another processor and a player's own page are not. The replay carries the summary it ended with and a short sum of the
+state for each second, so a replay that did not repeat says so by itself, and says from when.
+
+**What is missing, in the order it can be done** (the maintainer's question of 1 January 2027; #37's stages are in
+[its design](2026-12-20-simulation-worker.md)):
+
+| | what | today | part of |
+|---|---|---|---|
+| 1 | **The measurement.** The test's tape played in Firefox and WebKit, on an ARM phone and on a second PC, with the state's sum compared each second | not done. The tape and the comparison exist | a tool; no change to the game |
+| 2 | **The ride's whole start at the replay's head:** the release, the ride's address, the seed, the weather and the temperature (the page can ask a weather service for today's), the traffic's level, the controls, the vehicle and any package that changes the drive, how the switches lay | the seed is kept (`game.runSeed`). The switches outlive a ride on the page, and the cab's held keys are on no tape (the design's notes on stage 2) | the design has the Worker's core take the switches with the ride's start (stage 4); the rest is new |
+| 3 | **The step free of the page's loading.** On a player's page the traffic's tiles come as their files arrive, so which footways and lanes a step has depends on the network (`src/networkFeed.js`: the checks settle them at fixed steps, the page does not). Heights are read from the ground tiles the drawing holds | not done | #37 stage 3: the core loads its own tiles and reads the paths' stored heights |
+| 4 | **A tape on a player's ride,** in a compact form. Today a tape ends at 50,000 entries, some 10 MB as text, and a gamepad's pedals write one entry each frame | not done | new, and small once 2 and 3 hold |
+| 5 | **If the measurement finds browsers apart:** own versions of a few functions. The language leaves the last digit of a sine, cosine, arc tangent, exponential, logarithm and `Math.hypot` to each browser, and the twelve modules of the step that were looked at use them in 49 places, 36 of them in `src/traffic.js` | unknown until measured | new, only if needed |
+| 6 | **The core without a browser** (in Node), so the project's machine checks a ride by driving its tape again | #1364 showed the classes run there unchanged. Not on main | #37's list for later |
+
+The Worker itself (#37 stages 4 and 5) is not needed for replays. Stage 3 is, for row 3. Row 1 costs little and tells
+whether row 5 exists, so it comes first. The beta's gate 5 (#1459, #339) already asks for code in versioned folders and
+data named by content, which is also what the archive of old releases below needs.
 
 **Old releases.**
 
@@ -239,19 +355,52 @@ account,** and **the site says in plain words what is kept about a player.**
 
 How much each brings players back is what guides and players' posts say. No platform's own figures were found.
 
+## Talking on the site
+
+**Decided** (1 January 2027): nobody registers with another service to talk about the game. The site starts with the
+basics of its own: feedback notes from the website, comments, messages.
+
+This changes the record's first proposal, which sent all talk elsewhere. What follows is a proposal of how to keep it
+small enough for one maintainer.
+
+| form | what it is | who may write | who sees it | tier |
+|---|---|---|---|---|
+| **A note to the project** | the game's feedback note, with a form on every page of the site | anybody | the project | 1 |
+| **The answer to my note** | the project's reply beside the note, and "fixed in alpha-N" | a driver's card, so that the answer finds its writer | the writer | 3 |
+| **A message to the project** | a note and its answers kept as one thread | a driver's card | the writer and the project | 3 |
+| **A comment** | a short text under a news post, a shown ride, a museum page or a duty of the day | a driver's card with a nickname | everybody, once the project has let it through | 3, after the card |
+| **A message to another player** | a short text to one nickname | an account | the two | 6 |
+
+Proposed rules:
+
+- **A comment belongs to a thing on the site,** never to a board of its own. That keeps it from growing into a forum.
+- **A comment is shown once the project has let it through,** at first. Its writer sees it at once, marked as waiting.
+  When a card has had a few let through, its next ones show at once.
+- **Plain text only,** with a cap on length and a cap for each card and hour. Links are shown as text. No pictures, no files.
+- **Every comment has *Report*.** The project can hide a comment and bar a card, and a hidden comment's writer is told.
+- **The site names who runs it and how to reach them.** What the law asks of a small site that shows its visitors'
+  words was not looked up for this record. It is to be checked before the first comment is public.
+- **No puzzle from another company against robots.** The caps, the header a cross-site form cannot send and the wait
+  for being let through do that work.
+- **Messages between players wait for accounts.** They are where abuse is hardest to see, and anybody makes a new card
+  in a second.
+- **Notes stay private,** as the game's are: seen by the project alone and never copied to GitHub.
+
+What it costs: someone reads the waiting comments. The page for that, behind the project's login, is part of the tier.
+
 ## Tiers and milestones
 
 Each tier works without the next. A tier's first slice gets its own issue when the tier before it is in use.
 
 | tier | what a visitor gets | the server | needs | milestone |
 |---|---|---|---|---|
-| **0. Name and address** | the new name, the final address, the game at `/hra/`, settings taken along from the old address | nothing new | the domain (the maintainer) | the address is final |
-| **1. A site that shows** | the front, how to drive, what the game has, the museum's first pages, news, credits, a link that opens one ride, a way to write to us when the game does not start | the notes' script as it is | tier 0 | the beta opens behind a front page |
+| **0. Name and address** | the new name, the final address, the game at `/play/`, settings taken along from the old address | nothing new | the domain (the maintainer) | the address is final |
+| **1. A site that shows** | the front, how to drive, what the game has, the museum's first pages, news, credits, a link that opens one ride, a note to the project from every page | the notes' script as it is | tier 0 | the beta opens behind a front page |
 | **2. Rides taken in** | *Send my rides*, a nickname | `server/` and its database begin; rides stored with the device's number; nothing read back | the book (#1668 step 1a) | the first figures of all players, made by a tool and put up as a file |
-| **3. The driver's card** | my rides on the site and on a second device, a ride's page to show to others, delete what I sent, the ride of the week with no ranking, corrections with credit | the first data read back, the card's secret, limits for each card | tier 2, a rule for names | a player shows a ride to a friend |
-| **4. Replays** | watch a ride again, one's own or a shown one | replay files, the archive of releases | the commands recorded in the game (#173), the measurement above | a replay opens from a link |
+| **3. The driver's card** | my rides on the site and on a second device, a ride's page to show to others, delete what I sent, the ride of the week with no ranking, corrections with credit, the answer to my note, comments once let through | the first data read back, the card's secret, limits for each card, the page where the project lets comments through | tier 2, a rule for names | a player shows a ride to a friend |
+| **4. Replays** | watch a ride again, one's own or a shown one | replay files, the archive of releases | a tape on a player's ride and the measurement (rows 1 to 4 under *Replays*) | a replay opens from a link |
 | **5. Set runs and a board** | the duty of the day: one trip, day, weather and seed for everybody; a board for each duty | a board for each duty and release, marked *unchecked*, the top checked by a second drive on the project's machine | tier 4, the duty of the day (#1668 step 2) | the first checked board |
-| **6. Accounts and depots** | one history on every device, a profile, a home depot with its month's figures, drives on a day arranged ahead | sign-in, joining cards, depots as a fixed list | tiers 3 and 5 | a depot's month |
+| **6. Accounts and depots** | one history on every device, a profile, a home depot with its month's figures, drives on a day arranged ahead, messages between players | sign-in, joining cards, depots as a fixed list | tiers 3 and 5 | a depot's month |
 
 **For the beta:** tiers 0 and 1, and tier 2 if the book is in the game by then. The others come when they come.
 
@@ -266,21 +415,23 @@ A board keeps to a set run, where a trip's length cannot win.
 
 What the platforms show to be steady work for several people, and what one maintainer should leave to others:
 
-- **A forum and a chat.** The enthusiasts have theirs. Where this game's players talk is question 4.
+- **A forum with boards and threads, and a live chat.** The enthusiasts have theirs. What players write on this site
+  keeps to the forms of *Talking on the site*.
 - **Hosting large add-ons.** A package stays at its author's address unless the author asks otherwise (#580).
-- **Open uploads, walls of free text, private messages.** Each needs someone who reads them every day.
+- **Open uploads and pictures from players.** Each needs someone who looks at them every day.
 - **Passwords of its own,** where a sign-in link or another service will do.
 - **A hidden check in the page against cheating.** The page's code is open to everybody.
 - **Firms run by players, with their own money and dispatchers.**
 
 ## Questions for the user
 
-1. **One host name with the game at `/hra/`, and old releases on `archiv.`?** Recommended: yes. Subdomains for the site
-   or the community would split the browser's store.
-2. **Which database does the host give?** It needs a look in the host's panel: whether its PHP has `pdo_sqlite`, and
-   whether a MariaDB or MySQL database comes with the hosting. Recommended: SQLite if it is there.
-3. **The server's code in this repository, in `server/`?** Recommended: yes, with its own tests and its own row in the
-   test tiers. A repository of its own would split the issues and the deployment.
-4. **Where do players talk?** Recommended: not on a forum of our own. A place someone else runs, linked from the site.
-   Which one is yours to choose.
+Answered on 1 January 2027: one host name with the game at `/play/` and old releases on another subdomain (1), the
+server's code in `server/` (3), talk on the site itself with no account elsewhere (4). The numbers are kept.
+
+2. **Which database?** It waits for the page on the test site to be opened once. SQLite if the host has its driver and
+   its disk suits it; else the host's MariaDB or MySQL.
 5. **How many old releases are kept for replays?** Recommended: decide it at tier 4, from what a release then weighs.
+6. **Czech addresses at the site's root and English under `/en/`?** Recommended: yes.
+7. **Is a comment shown only once the project has let it through, at first?** Recommended: yes.
+8. **The server's work by the session on the Linux server, from tier 2's first issue on?** Recommended: yes, under the
+   three conditions of *Where it is developed*.

@@ -3,8 +3,10 @@
 Status: **step 1 chosen by the maintainer on 1 January 2027** (the driver's book and its summary come first). Steps 2
 and 3 stay proposed (31 December 2026). No code. The maintainer's answers of 1 January are written in below, each with
 that date: the summary's measures, rides left early, the list sent on the player's word, the autopilot by stretches,
-the device's number and a nickname. Open: question 2 (when) and question 7. The website, the community and replays are
-designed in their own record, [the website and community](2027-01-01-website-community.md).
+the device's number and a nickname. Question 2 (when) was answered the same day: beside the gates. The first slice has
+its issue, #1675, which carries the two open points: question 7, and the rule that makes a stretch *ridden*. The
+website, the community and replays are designed in their own record,
+[the website and community](2027-01-01-website-community.md).
 
 The inventory of what the game has today, the list of earlier ideas and the table of options A to J are in
 [#1668](https://github.com/jnd-cz/prague-transport-sim/issues/1668). This record holds the design of the options that are
@@ -267,8 +269,8 @@ of them mention the book. If nobody opens it, step 2 is thought over again befor
    duty, if you would rather serve the casual player before the enthusiast. *Answered, 1 January 2027: the book of
    rides in the game comes first.*
 2. **When?** Recommended: in one of the next alphas, beside the gates, once a menu lane is free. The alternative is after
-   gate 3, all together. *Open. Said on 1 January 2027 of the server side: ready by the beta as far as it gets, holding
-   no release.*
+   gate 3, all together. *Answered, 1 January 2027: beside the gates. The first slice is #1675. Said of the server
+   side the same day: ready by the beta as far as it gets, holding no release.*
 3. **Do the points stay the main number?** Recommended: no. Stops on time, a calm ride and a clean trip come first, the
    points below them. *Answered, 1 January 2027: a summary of several measures, listed in step 1b.*
 4. **Does a trip under the autopilot count?** Recommended: it is entered as ridden and left out of the totals.
@@ -279,4 +281,4 @@ of them mention the book. If nobody opens it, step 2 is thought over again befor
    renewed by Clear. Without it two sendings of one player cannot be told from two players. *Answered, 1 January 2027:
    yes, a number for each device.*
 7. **Is a ride left early kept by itself, or only when the player says so?** Recommended: by itself, at each stop, pause
-   and menu. Deleting a ride from the list is the player's way to say no.
+   and menu. Deleting a ride from the list is the player's way to say no. *Open; asked again in #1675.*
