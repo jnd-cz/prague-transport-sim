@@ -1,8 +1,8 @@
 {
  "snapshot": "2026-12-31a",
- "built_at_commit": "d9d27926",
- "published": "2027-01-01 07:27",
- "note": "Batch of 1 January 2027 (#1599): a depot hall's ceiling lies over its highest rail #1649, a street beside a passage keeps its height instead of running down to the floor #1662, 26 waiting track cards settled by two more readings #1651, the ground's build writes the track pattern into each tile (city.trackframe.json, layers.ground.track) #1660. Known defects, all from #1662's rule: a 3.6 m lip on the ledge at the west wall's foot in the Ohrada cutting, line 37 (3397.5, 2.9), ground_place section ohrada-cutting-walls sloping 1.01 m against 1.0; short steps where a street is only partly raised, line 9 (-1913.5, -1516.9), Divadelni (-628.6, -572.9), line 37 (3422, 31) and (5367, 1035), a 12 cm kerb nearly gone at (1471.5, 2415.7); ground drawn up a wall's foot at up to 28 places, confirmed at (-756, -1808), about 23 m2 together (PR #1662, comment 8272951935). Carried over: one lamp without its wire (#1633), ballast pits and humps beside new pieces (#1647), the stop line 0.10 m past the platform sign at Palackeho namesti (#733). Built at e84bedb3, the tree of d9d27926. raw/ is snapshot 2026-12-31a, unchanged.",
+ "built_at_commit": "71d5cb51",
+ "published": "2027-01-01 08:36",
+ "note": "Addition of 1 January 2027 (#1599): data/city.plans.json, the junction plans the controller core runs behind ?core=1 (#33, #1659): 1,255 plans, written by tools/junction_plan.py --records from the junction, placement, heads, routes and graph files and truth.json published this morning, which it fits by the junction file's CRC-32. Every other file is the batch of 1 January unchanged, with its known defects (#1671). Built at f63a1a80, the tree of 71d5cb51.",
  "files": {
   "city.beds.json": {
    "size": 1900688,
@@ -91,6 +91,10 @@
   "city.placement.json": {
    "size": 2324406,
    "sha256": "fc34f1b311c5fb7b7f3d7d90408a90d7e2d72fee3c902edd83b698d24330e666"
+  },
+  "city.plans.json": {
+   "size": 873628,
+   "sha256": "98e1524a4573f8687a04af1287341eb00524fdc919f97b1fec9972d3d561068d"
   },
   "city.plates.json": {
    "size": 108225,
