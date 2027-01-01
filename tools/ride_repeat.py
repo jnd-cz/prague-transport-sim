@@ -279,10 +279,12 @@ def near(P, ride, names):
 
 def have(pw):
     """{ engine: its version, or why it does not start }"""
+    sys.path.insert(0, HERE)
+    import gpu
     out = {}
     for n in ENGINES:
         try:
-            b = getattr(pw, n).launch()
+            b = gpu.in_english(getattr(pw, n).launch())
             out[n] = b.version
             b.close()
         except Exception as e:  # noqa: BLE001 (not installed, or a library of the system missing: said)
