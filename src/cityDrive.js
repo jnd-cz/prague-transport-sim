@@ -381,6 +381,10 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
     ends.hide();
     ends.trip(null);
     if (cur) { keep(); release(); }
+    // (a ride finds the switches as a page just opened has them, not as the last ride left them: the same seed gave
+    // another run on a page that had driven one, its route past the timetable's end another too, #735. One continued
+    // keeps them as they lie)
+    if (!resume) graph.reset();
     try { await rideCity(S, q, resume, backdrop, benchmark); } catch (e) {
       release();
       if (S.first) throw e;

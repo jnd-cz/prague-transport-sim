@@ -200,9 +200,11 @@ class Checkpoints(unittest.TestCase):
         cmd = next(c for c in seen if "tools/headless.py" in c)
         self.assertEqual(cmd[cmd.index("--seeds") + 1], "1,2")
         self.assertNotIn("--jobs", cmd)  # (not asked: by the run's own reckoning)
-        baseline_store.measure_at("abcdef0123", ["9"], ["u3"], want, run=run, out=io.StringIO(), seeds=[1, 2], pages=2)
+        self.assertNotIn("--batch", cmd)
+        baseline_store.measure_at("abcdef0123", ["9"], ["u3"], want, run=run, out=io.StringIO(), seeds=[1, 2], pages=2, batch=1)
         cmd = [c for c in seen if "tools/headless.py" in c][-1]
         self.assertEqual(cmd[cmd.index("--jobs") + 1], "2")  # (#735)
+        self.assertEqual(cmd[cmd.index("--batch") + 1], "1")
 
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
