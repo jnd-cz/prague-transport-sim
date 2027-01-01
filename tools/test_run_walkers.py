@@ -30,7 +30,8 @@ from test_run_end import NEEDS, PICK, Quiet  # noqa: E402
 STEP = 0.05
 
 # to the first stop of the first trip where `min` or more wait and some get off, by the autopilot, until the tram stands
-# there with its doors open
+# there with its doors open. A tram held for 10 min of the game ends it with what holds it (a jam before Líbeznická, 1
+# ride in 12, took the test's whole 900 s and said nothing, #733)
 TO = """async ([dt, min]) => {
   const A = window.ride, G = A.game, T = G.tram;
   const { Autopilot } = await import('/src/autopilot.js');
@@ -38,11 +39,18 @@ TO = """async ([dt, min]) => {
   if (!A.pilot) A.pilot = new Autopilot();
   const trip0 = G.stops[G.nextStop].trip, st = G.stops.find((s, k) => k > G.nextStop && s.trip === trip0 && s.waiting >= min && !s.request && s.alightFrac > 0.1);
   if (!st) return null;
-  for (let i = 0; i < 200000 && st.target - T.s > 300; i++) A.step(dt);
+  const { stuckWatch, stuckScene } = await import('/tools/bench/stuck.js'), stuck = stuckWatch(G);
+  const drive = (there) => {
+    for (let i = 0; i < 200000 && !there(); i++) {
+      A.step(dt);
+      if (i % 20 === 0 && stuck() !== null) throw new Error(`our tram stands at s ${Math.round(T.s)}: ${JSON.stringify(stuckScene(G, A.traffic.traffic, A.pilot))}`);
+    }
+  };
+  drive(() => st.target - T.s <= 300);
   // (the traffic's footways round the stop: the tiles' layers come as the page's frames ask for them)
   const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   for (let k = 0; k < 40; k++) { A.step(dt, 4); await frame(); }
-  for (let i = 0; i < 200000 && !(st.arrived && G.doorState === 'open'); i++) A.step(dt);
+  drive(() => st.arrived && G.doorState === 'open');
   const acc = G.stopAccess ? G.stopAccess.of(st) : null;
   return { name: st.name, i: G.stops.indexOf(st), waiting: st.waiting, alight: st.alight, band: st.band, target: +st.target.toFixed(1),
     zone: st.zone.map((v) => +v.toFixed(1)), ends: G.platformEnds(st).map((v) => +v.toFixed(1)), standing: +T.s.toFixed(1),
