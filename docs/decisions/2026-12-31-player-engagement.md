@@ -1,6 +1,8 @@
 # What brings a player back: the driver's book first, then a short duty, then the working day (#1668)
 
-Status: **proposed** (31 December 2026). The maintainer has not chosen yet; the questions are at the end. No code.
+Status: **proposed** (31 December 2026). No code. On 1 January 2027 the maintainer answered questions 3 and 5 and asked
+for two more things: a ride left early is kept too, and the list of rides can be sent to the server on the player's
+word. They are written in below, each with that date. Questions 1, 2 and 4 are open, and two new ones follow them.
 
 The inventory of what the game has today, the list of earlier ideas and the table of options A to J are in
 [#1668](https://github.com/jnd-cz/prague-transport-sim/issues/1668). This record holds the design of the options that are
@@ -8,8 +10,9 @@ recommended, and the reasons for the order. Read on main `910ff4c9`, in the code
 
 ## In short
 
-1. **First, in one of the next alphas: the driver's book and a better end card.** Every trip driven to its end is kept in
-   the browser. The end card says what went well and compares it with your last trip on that line. Menu and HUD only.
+1. **First, in one of the next alphas: the driver's book and a better end card.** Every ride is kept in the
+   browser, one left early too. The end card is a summary of how it was driven, beside your last trip on that line.
+   Menu and HUD only.
 2. **With or after one game (gate 3): a short duty** of 15, 30 or 60 minutes, then the duty of the day and more lessons.
 3. **After the beta:** the driver's whole working day, vehicle types, economy.
 
@@ -21,7 +24,10 @@ The beta's five gates do not change. None of this is a gate.
 - **Only real driving is praised.** A passed signal, a collision, a derailment or speeding never sits under a good result.
 - **Everything stays open.** No line, vehicle or ride is locked behind progress.
 - **Nothing is lost by staying away.** No streaks, no rewards by the day.
-- **No account, no server part, no player ID.**
+- **Nothing leaves the browser without the player's click.** Until 1 January 2027 this line read "No account, no server
+  part, no player ID". The maintainer then asked for the list of rides to be sent to the server on the player's word:
+  first for the project's own reading, later to share results with others. Accounts, a leaderboard and all players'
+  figures are named for the game's website, later. They are designed there, not in this step.
 
 ## Step 1a: the driver's book
 
@@ -46,8 +52,14 @@ into #733's list.
 
 - **A trip, not a run.** A vehicle's run can last from morning to night. The game already closes each
   trip by itself (`tripEnd`, and `ended` for the run's last).
-- **Finished** means its last stop was reached. A trip begun at a later stop counts from there and says so. A trip left
-  early, or ended by a derailment, is not entered, only counted as begun.
+- **Finished** means its last stop was reached. A trip begun at a later stop counts from there and says so.
+- **A ride left early is kept too** (the maintainer, 1 January 2027: saved when the player pauses and ends, or by
+  itself at every pause and menu). Proposed: by itself. The entry is written at each stop's departure, at every pause
+  and on the way to the menu, and written over until the trip ends or is left. So a closed tab loses one stop at most,
+  and nobody is asked anything. It is marked *left at* its last stop, shows the same summary for the part driven, and
+  stays out of the totals by line, which count whole trips. A trip ended by a derailment is kept the same way, with
+  its cause. This reads "save" as keeping the ride's record. Its place is already kept for Continue
+  (`src/rideKeep.js`).
 - **The autopilot:** a trip it drove for more than a tenth of the way is entered as *ridden*. It stays out of the totals.
 - **Rides without a timetable** (first drive, Take a ride, the free ride), replays and tests are not entered.
 - **Going back to an earlier stop** is allowed and marked. Such a trip is not a clean one.
@@ -61,6 +73,23 @@ follows from that:
 - Safari may clear a site's storage after about a week without a visit. That is from general knowledge and is to be
   checked. The file is the remedy there too.
 - Two open tabs: read again before each write, so neither loses the other's trip.
+
+**The list of rides** (the maintainer, 1 January 2027). The menu's part lists the rides, newest first. Each opens its
+summary, the one its end card showed. One ride can be deleted, or the whole list cleared. *Save to a file*, *Load from a
+file* and *Send my rides* sit beside it.
+
+**Sending the list** (the maintainer, 1 January 2027: first for the project's private analysis, later as a way to
+share results). Proposed for the first form:
+
+- **It goes the way a note goes** (#350). `feedback.php` takes it in as a note of kind `book`, within its caps, stores
+  no IP address, and nothing reads it back over HTTP. `deploy.py --pull` moves it off the host. No new endpoint, and
+  nothing public. 500 entries are about 210 kB, under a note's 2 MB.
+- **The form shows what goes** before it goes, as the performance report does.
+- **A random number made in the browser goes with it** (question 6). Without it a second sending counts as another
+  player and the analysis cannot see a player improve. It would be the project's first player ID. It is named in the
+  form, it is tied to no name or address, and *Clear* makes a new one.
+- **Sharing comes later and is not this step.** A page that others read needs a store that is read back over HTTP, a
+  name the player chooses, and a way to tell a driven result from a typed one. That belongs to the website's design.
 
 ## Step 1b: the end card
 
@@ -86,6 +115,24 @@ Today the card shows points, penalties and a deviation for each stop. Proposed, 
 
 **The points stay** on the card, smaller. They cannot be the measure: a stop is worth up to 55 and each passenger one
 more, so a trip of 44 stops beats a better driven one of 18. Shares do compare.
+
+**The measures of the summary** (the maintainer, 1 January 2027: not one number but a summary of several, and he named
+these). The same rows are the ride's entry in the book, so the list shows them for every kept ride.
+
+| measure | what the game has today | what is to be added |
+|---|---|---|
+| stops served | a missed stop is a penalty (`src/stopRules.js` `missed`) | served of those that had to be served, as a count |
+| on time | each stop's deviation in seconds | the colours above |
+| stopping accuracy | within 3 m of the stop point earns a bonus, over 4 m past it a penalty (`arrived`) | the distance in metres at each stop. **Not judged where another tram stood ahead at the platform** (the maintainer): the game has to note that at the moment of stopping |
+| passengers' comfort | points lost for acceleration over 1.5 m/s², jerk over 2.2 m/s³ and 1.0 m/s² sideways (`src/rideGame.js`) | as rough moments per kilometre, and where the worst was |
+| top speed | not kept | the highest speed, and the most over a limit |
+| penalties | counted by kind | nothing |
+| drive pedal presses per stop | not counted on the page. A bench counted them for the autopilot (#431) | counted for the player |
+| energy drawn | not counted on the page. The same bench gave it (#431) | kWh for the trip and per kilometre |
+
+Pedal presses and energy are **shown, not judged**, beside the last trip on that line. No source in the repository says
+what figure a good driver reaches, and a colour on them would reward coasting into lateness. The list is open: a new
+measure is one more row in the entry, and the entry carries its version.
 
 ## Step 1c, optional: what is on today
 
@@ -171,18 +218,21 @@ be signed off for each line,** so the game should not claim it. It is a map of w
 - **Streaks, daily rewards, offers that expire.** They work by pressure, not by the drive.
 - **Levels, coins, locked lines or vehicles.** Everything is open now. A lock takes it from the people who already play.
 - **A leaderboard before the beta.** The browser counts the result, so anyone can send any number. Making it true needs a
-  replay on a server or accounts. It would also store names.
+  replay on a server or accounts. It would also store names. The maintainer names a leaderboard, accounts and all
+  players' figures as later parts of the game's website (1 January 2027). This step only keeps what they would read.
 - **Points for speed or for catching up.** They reward the driving the rules forbid. Drivers win time at stops and signals,
   not with 70 instead of 50 ([prague-time.md](../research/forums/topics/prague-time.md), PV19).
 - **A quiz from DPP's exam.** The tests are private reference and are not reproduced.
 
 ## How we would know that it works
 
-There is no player ID, and none is proposed. So **how many players come back cannot be measured**, only hinted at:
+Nothing is sent without a click. So **how many players come back cannot be measured** for all of them, only for those
+who send something. The four numbers were agreed on 1 January 2027 (question 5).
 
 | what | how | what it tells |
 |---|---|---|
 | Four numbers from the book: trips begun, trips finished, days played, lines driven | added to a note or a performance report the player sends, named in the form's list of what is sent | whether those who write play on more than one day, and whether trips are too long to finish |
+| A sent list of rides | *Send my rides*, at the player's click (step 1a) | days played, rides left early and where, whether a player's stops on time improve |
 | A question in the changelog | an ordinary note | what they would miss |
 
 Only people who write are counted, and they are the keenest. A counter on the server, one number a day with nothing about
@@ -203,11 +253,16 @@ of them mention the book. If nobody opens it, step 2 is thought over again befor
 ## Questions for the user
 
 1. **Which direction first?** Recommended: the driver's book with the better end card. The other candidate is the short
-   duty, if you would rather serve the casual player before the enthusiast.
+   duty, if you would rather serve the casual player before the enthusiast. *Open. The answers of 1 January 2027 are
+   all about the book and its summary, which points to the book; not said in so many words.*
 2. **When?** Recommended: in one of the next alphas, beside the gates, once a menu lane is free. The alternative is after
    gate 3, all together.
 3. **Do the points stay the main number?** Recommended: no. Stops on time, a calm ride and a clean trip come first, the
-   points below them.
+   points below them. *Answered, 1 January 2027: a summary of several measures, listed in step 1b.*
 4. **Does a trip under the autopilot count?** Recommended: it is entered as ridden and left out of the totals.
 5. **May a note carry four numbers from the book?** Recommended: yes, named in the form, sent only with a note or report
-   the player sends.
+   the player sends. *Answered, 1 January 2027: yes.*
+6. **Does a sent list of rides carry a random number made in the browser?** Recommended: yes, named in the form and
+   renewed by Clear. Without it two sendings of one player cannot be told from two players.
+7. **Is a ride left early kept by itself, or only when the player says so?** Recommended: by itself, at each stop, pause
+   and menu. Deleting a ride from the list is the player's way to say no.
