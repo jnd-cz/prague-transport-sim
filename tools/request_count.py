@@ -9,7 +9,8 @@
 Each visit is a fresh browser (headless, its own server on a free port), counted until nothing has been asked for 4 s. The
 requests are the page's and its workers'; blob: and data: addresses are none. A file of ours counts with the bytes the host
 sends, worked out from the file, for the local server compresses nothing: brotli 11 for what tools/deploy.py packs, gzip 6 for
-the text the host compresses itself, else the file's own size. A file of another host counts as it came over the wire.
+the text the host compresses itself, else the file's own size. A file asked for again that the browser still
+has is a request without bytes. A file of another host counts as it came over the wire.
 Headers are not counted, and a question without an answer's body (HEAD: is there a reviews.html?) never counts as a file that
 did not come. tools/test_request_count.py holds the counts to LIMITS.
 """
@@ -124,9 +125,7 @@ def visit(browser, base, name):
         count.settle(page)
         rows = []
         for r, came in count.rows:
-            wire = 0
-            if came and not r.url.startswith(base + "/"):
-                wire = r.sizes()["responseBodySize"]
+            wire = r.sizes()["responseBodySize"] if came else 0
             rows.append({"url": r.url, "kind": kind(r.url, base), "came": came or r.method == "HEAD", "wire": wire})
         return rows, count.most
     finally:
@@ -167,7 +166,7 @@ def summed(rows, most, base, size):
     for r in rows:
         ours = r["url"].startswith(base + "/")
         name = rel(r["url"], base) if ours else r["url"]
-        n = size.get(name, 0) if ours else r["wire"]
+        n = (size.get(name, 0) if r["wire"] else 0) if ours else r["wire"]
         k = kinds.setdefault(r["kind"], [0, 0])
         k[0] += 1
         k[1] += n

@@ -40,16 +40,17 @@ class Pure(unittest.TestCase):
             self.assertEqual(rc.host_bytes(path, data) != plain, deploy.packed(path), path)
 
     def test_the_table(self):
-        rows = [{"url": BASE + "/src/a.js", "kind": "src", "came": True, "wire": 0}, {"url": BASE + "/src/b.js", "kind": "src", "came": False, "wire": 0},
+        rows = [{"url": BASE + "/src/a.js", "kind": "src", "came": True, "wire": 3000}, {"url": BASE + "/src/b.js", "kind": "src", "came": False, "wire": 0},
+                {"url": BASE + "/src/a.js", "kind": "src", "came": True, "wire": 0},  # (asked for again: the browser has it)
                 {"url": "https://x.org/f", "kind": "other hosts: x.org", "came": True, "wire": 2000}]
         now = {"menu": rc.summed(rows, 2, BASE, {"src/a.js": 1000})}
-        self.assertEqual((now["menu"]["requests"], now["menu"]["bytes"], now["menu"]["failed"]), (3, 3000, ["src/b.js"]))
-        self.assertEqual(rc.beside_tiles(now["menu"]), 3)
+        self.assertEqual((now["menu"]["requests"], now["menu"]["bytes"], now["menu"]["failed"]), (4, 3000, ["src/b.js"]))
+        self.assertEqual(rc.beside_tiles(now["menu"]), 4)
         self.assertEqual(rc.beside_tiles({"requests": 9, "kinds": {rc.TILES: [4, 1], "src": [5, 1]}}), 5)
         before = {"menu": {**now["menu"], "requests": 9, "kinds": {"src": [8, 7000], "gone": [1, 500]}}}
         lines = rc.table(now, before)
-        self.assertIn("| **all** | 9 → 3 | 3 |", lines)
-        self.assertIn("| src | 8 → 2 | 7 → 1 |", lines)
+        self.assertIn("| **all** | 9 → 4 | 3 |", lines)
+        self.assertIn("| src | 8 → 3 | 7 → 1 |", lines)
         self.assertIn("| gone | 1 → 0 | 0 |", lines)
 
 
