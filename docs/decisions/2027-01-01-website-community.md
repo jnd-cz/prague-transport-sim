@@ -1,8 +1,8 @@
 # The game's website and community: one address, a small server of its own, replays, by tiers (#1674)
 
 Status: **proposed** (1 January 2027). What the maintainer decided that day is listed first, in two rounds of answers.
-The rest is a proposal and ends in questions. No code in the repository. One page stood on the test site to ask the
-host what its PHP offers (*The host asked*, below).
+The rest is a proposal and ends in questions. No code in the repository. One page stood on the test site for a quarter
+of an hour to ask the host what its PHP offers (*The host asked*, below).
 
 It reads from [what brings a player back](2026-12-31-player-engagement.md) (#1668): the driver's book and a ride's
 summary are designed there. This record says where a ride goes once it leaves the browser.
@@ -40,7 +40,8 @@ In a second round, the same day:
   feedback notes from the website, comments, messages.
 - **The site is primarily Czech.** Most visitors will be Czech.
 - **The replay's two forms** are agreed. Whether a ride repeats on other devices and platforms is to be looked into soon.
-- **SQLite, if it carries many players and later multiplayer features.** The host is asked by a page on the test site.
+- **SQLite, if it carries many players and later multiplayer features.** The host was asked by a page on the test
+  site, and it does (*The host asked*): so SQLite it is, by this condition.
 - **The book comes beside the gates** (#1668's question on when; its first slice is #1675).
 
 ## The address
@@ -135,8 +136,8 @@ history, without an account. An account is needed when the card is lost, and for
   | tests | no server to start | a database server on every machine and in CI |
   | many writers at once | one at a time (see below) | many |
 
-  Proposed: SQLite where the host's PHP has it and the host's disk suits it. It keeps the tests as quick as the
-  maintainer asks for.
+  **SQLite,** by the maintainer's condition and the host's answer of 1 January 2027 (below). It keeps the tests as
+  quick as the maintainer asks for.
 - **Its own tests and its own row in the test tiers** (`tools/tiers.py`): a change under `server/` runs the server's
   tests and nothing of the game's browser matrix. The tests stay Python driving `php -S`, as today.
 - **The rules the scripts already keep, kept:** caps on size, count and rate, a header a cross-site form cannot send, no
@@ -154,12 +155,12 @@ Reading goes on beside a write and many read at once.
 | a board, a depot's month, a ride's page | reads. Totals are worked out when a ride arrives or once a night, not at every visit |
 | notes and comments | a few writes a minute on a busy day |
 
-An ordinary server's disk gives hundreds to thousands of small writes a second. **That figure is general knowledge of
-SQLite, not a measurement of this host:** the page on the test site measures it. So the number of players is not what
-would end SQLite's use here. Three things could:
+The test site's host wrote 200 such rides one by one in 3.5 ms (below), where the load above is one in 2.6 s. So the
+number of players is not what would end SQLite's use here. Three things could:
 
 - **A disk it does not suit.** On shared hosting the files may lie on a network disk, where SQLite's locks and its
-  faster journal are not safe. The page shows which journal the host accepts and what a write costs.
+  faster journal are not safe. The host accepted that journal and its locks worked in one request. What kind of disk it
+  is the page could not see.
 - **More than one machine serving the site.** Not in sight.
 - **Live multiplayer,** which is not a database's matter at all (next table).
 
@@ -176,19 +177,63 @@ A move to MariaDB later is then a change of the set-up and of a few statements, 
 
 ### The host asked
 
-One page stands on the test site since 1 January 2027: behind the site's login, under a name that cannot be guessed,
-outside the game's deploy manifest. Without a login it answers 401. Opened once, it shows and keeps:
+One page stood on the test site on 1 January 2027: behind the site's login, under a name that could not be guessed,
+outside the game's deploy manifest. The maintainer opened it once. Its result was read back over FTP, and the page, its
+result and its folder were then taken off the host. It kept nothing about a visitor and deleted its database file. The
+page, its uploader and the result are with the session's notes, not in the repository.
 
-- the PHP's version, its database drivers and the limits set for it;
-- SQLite on the host's own disk: 200 rides written one by one, 5,000 in one go, 1,000 reads by an index, a read while
-  a write is open, and which journal the host accepted.
+**What the test site's PHP has:**
 
-It keeps nothing about a visitor and deletes its database file. The page and its uploader are with the session's
-notes, not in the repository, and the page is taken off the host once its result is read. **The result is not in
-yet.** The new domain may come with another PHP: the page is to be opened there too, once the domain exists.
+| | |
+|---|---|
+| PHP | 8.5.14, 64 bits, run through FastCGI. The laptop has the same version |
+| database drivers for PDO | SQLite, MySQL, PostgreSQL |
+| SQLite's library | 3.40.1, with full-text search and the R-tree compiled in |
+| for secrets | `sodium`, and Argon2id for `password_hash` |
+| limits | 512 MB of memory for a request, 128 MB for a request's body and for one uploaded file |
+| where a script may write | the site's own folder and the temporary folders. **Nothing outside the web's root** |
 
-Tried before it went up: the page's syntax, and one run under PHP's own server on this laptop, whose PHP has no SQLite
-driver. So the part that works on SQLite ran for the first time on the host.
+**SQLite on the host's disk,** one request, one run, rows of a ride's size (about 400 bytes):
+
+| what | measured |
+|---|---|
+| 200 rides written one by one, each its own transaction | 3.5 ms |
+| 5,000 rides in one transaction | 20.2 ms |
+| 1,000 reads of one device's newest 20 rides, by an index | 16.4 ms |
+| one count over all 5,200 rows | 1.1 ms |
+| the faster journal (WAL) | accepted, and still set at the end |
+| a second connection reading while a write was open | it read all 5,200 rows |
+| a file lock | given |
+
+**How to read these figures:**
+
+- **The writes were not each pushed to the disk.** With that journal and the setting the page used, SQLite syncs at its
+  checkpoints and not at every write. A power cut at the host could then lose the last rides sent, without harming the
+  file. What a write costs when each is synced was **not measured**. By general knowledge an ordinary disk takes some
+  milliseconds for it, which still gives far more writes than the load asks.
+- **One request measured one writer.** Two requests writing at the same moment were not tried. SQLite then makes the
+  second wait, for as long as the server's code allows.
+- **One run on one afternoon,** on a shared host. Nothing is said about its slow moments.
+- **The kind of disk is not known.** The journal and the lock working are what a local disk gives. They do not prove one.
+- The request's time limit was set by the page itself, so the host's own limit was not read.
+
+**What follows for the set-up:**
+
+- **The database file lies inside the site's folder,** in a folder of its own that the web is denied, as the notes'
+  folder is today. Nothing outside the web's root can be written. After each deploy the folder is asked for without a
+  login and must answer 403, as `feedback/` is checked now. The deploy deletes by its manifest only, so it leaves the
+  file alone.
+- **The project keeps a copy:** a script makes a whole copy of the file, and `deploy.py --pull` moves it off the host
+  as it moves the notes.
+- **The laptop needs the distribution's SQLite package for PHP** to run the server's tests, and CI's PHP is to be
+  looked at for the same driver in tier 2's first issue. A server test without the driver must fail, not skip.
+- **The alpha's site and the new domain were not asked.** Each may have its own PHP settings. The page is to be opened
+  there too before tier 2 goes up.
+- The MySQL and PostgreSQL drivers are there as well. Whether a database of either kind comes with the hosting was not
+  asked, as it is not needed now.
+
+Tried before the page went up: its syntax, and one run under PHP's own server on the laptop, whose PHP has no SQLite
+driver. So the part that works on SQLite ran for the first time on the host, and ran through.
 
 ### Where it is developed
 
@@ -196,7 +241,7 @@ The maintainer asked whether the session on the Linux server should do the serve
 2's first issue on. The work needs PHP, Python and git. It needs no browser, no graphics card and no data store, which
 is what that session is kept for. Three conditions:
 
-- its PHP is the host's major version and has the SQLite driver (this laptop's PHP 8.5.14 has none);
+- its PHP is the host's version, 8.5, and has the SQLite driver (this laptop's PHP 8.5.14 has none);
 - it deploys nothing. A merged change reaches the test site by the deploy that runs already;
 - one issue for each session, as everywhere. The design stays in this record until a tier's issue is opened.
 
@@ -425,11 +470,10 @@ What the platforms show to be steady work for several people, and what one maint
 
 ## Questions for the user
 
-Answered on 1 January 2027: one host name with the game at `/play/` and old releases on another subdomain (1), the
-server's code in `server/` (3), talk on the site itself with no account elsewhere (4). The numbers are kept.
+Answered on 1 January 2027: one host name with the game at `/play/` and old releases on another subdomain (1), SQLite
+by the maintainer's condition and the host's answer (2), the server's code in `server/` (3), talk on the site itself
+with no account elsewhere (4). The numbers are kept.
 
-2. **Which database?** It waits for the page on the test site to be opened once. SQLite if the host has its driver and
-   its disk suits it; else the host's MariaDB or MySQL.
 5. **How many old releases are kept for replays?** Recommended: decide it at tier 4, from what a release then weighs.
 6. **Czech addresses at the site's root and English under `/en/`?** Recommended: yes.
 7. **Is a comment shown only once the project has let it through, at first?** Recommended: yes.
