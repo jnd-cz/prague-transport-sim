@@ -18,7 +18,9 @@ gear mesh and the weaker one near 1048 Hz with the armature slots.
 Component assignments for short mechanical sounds and track impacts
 are approximate. See provenance.json for the cuts, processing and hashes.
 
-The game fetches Ogg Opus and uses MP3 if necessary. After changing a WAV
+The game fetches the Ogg Opus clips, all in sounds.ogg.pack, and uses
+sounds.mp3.pack if necessary. python -I tools/sound_pack.py with --split
+DIR gives the clips as single files. After changing a WAV
 master or event, regenerate the playback files from the repository root
 with python -P -E tools/sound_encode.py assets/jnd.t2r6004 --kbps 128
 and verify the result with the same command and --check.

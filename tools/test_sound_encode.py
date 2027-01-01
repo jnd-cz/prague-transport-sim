@@ -33,6 +33,7 @@ import wave
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))  # (python -P leaves it out)
 import sound_encode as se  # noqa: E402
+import sound_pack  # noqa: E402
 from sound_encode import read  # noqa: E402
 
 RATE = 44100
@@ -232,7 +233,9 @@ class Shipped(unittest.TestCase):
             self.skipTest("no assets/jnd.t2r6004")
         log = []
         self.assertEqual(se.run(folder, check=True, log=log.append), [], log)
-        size = {k: sum(os.path.getsize(os.path.join(folder, f)) for f in os.listdir(folder) if f.endswith(k)) for k in (".ogg", ".mp3")}
+        packs = json.loads(read(os.path.join(folder, "sounds.json")))["packs"]
+        size = {f".{k}": os.path.getsize(os.path.join(folder, p["path"])) for k, p in packs.items()}
+        self.assertEqual([f for f in os.listdir(folder) if f.endswith((".ogg", ".mp3"))], [], "a clip beside its pack (tools/sound_pack.py)")
         # Saloon 1.4 has 31 clips including four long loops (828 kB Opus, 502 kB MP3).
         self.assertLess(size[".ogg"], 850_000)
         self.assertLess(size[".mp3"], 520_000)
@@ -242,7 +245,7 @@ class Shipped(unittest.TestCase):
         if not os.path.isdir(folder):
             self.skipTest("no assets/jnd.t2r6004")
         m = json.loads(read(os.path.join(folder, "sounds.json")))
-        oggs = [f for f in m["files"] if f["path"].endswith(".ogg")]
+        oggs, there = [f for f in m["files"] if f["path"].endswith(".ogg")], sound_pack.Folder(folder, m)
         try:
             b = se.Browser("firefox").__enter__()
         except Exception as e:
@@ -253,7 +256,7 @@ class Shipped(unittest.TestCase):
             for f in oggs:
                 master = read(os.path.join(folder, f["master"]))
                 for name in (f["path"], f["fallback"]):
-                    c = b.compare(read(os.path.join(folder, name)), master)
+                    c = b.compare(there.read(name), master)
                     # (at 48 kHz: a 44.1 kHz master resampled may round to one sample more than the Opus)
                     self.assertEqual((se.judge(c), c["lag"]), ([], 0), (name, c))
                     self.assertLessEqual(abs(c["file"] - c["master"]), 1, (name, c))

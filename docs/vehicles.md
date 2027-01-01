@@ -114,6 +114,7 @@ A file's entry in `files`:
 | `bytes`, `sha256` | its size and SHA-256, checked at an install (a package) and by `tools/test_vehicles.py` (a shipped pack) |
 | `fallback` | an `.ogg`'s: its MP3, which a browser that cannot decode Opus plays instead |
 | `master` | an encoded file's: the recording it was encoded from (`tools/sound_encode.py` reads it; the game does not) |
+| `at` | a shipped pack's clip: the byte it begins at in its format's file (`packs`, *Shipping it*, below). Not in a package |
 
 An author lists the masters by `path` and names them in `events` and `loops`; `tools/sound_encode.py` (below) writes
 the rest, and `tools/pack_package.py` (*Packages*, below) every size and hash. The template's `package.json`
@@ -176,16 +177,20 @@ every file's size and hash; `--check` checks a folder without writing. Saloon 1.
 828 kB of Opus at `--kbps 128` and 502 kB of MP3.
 
 **Shipping it.** In the repository: a folder `assets/<id>/` with `sounds.json`, listed under `sounds` in
-`assets/vehicles.json`, its masters kept beside the files it plays (the game fetches only those), with a `README.txt`,
-a `LICENSE.txt` and a `provenance.json` (where each recording came from, its hashes). As a package: the same folder
+`assets/vehicles.json`, its masters kept beside what it plays (the game does not fetch them), with a `README.txt`,
+a `LICENSE.txt` and a `provenance.json` (where each recording came from, its hashes). What it plays is one file a format
+(#1682): `python -I tools/sound_pack.py assets/<id>` puts the encoded clips one after another into `sounds.ogg.pack` and
+`sounds.mp3.pack`, names both under `packs` in `sounds.json` (`path`, `bytes`, `sha256`), gives each clip its `at` and
+deletes the clips' own files. A later `tools/sound_encode.py` writes into the packs, `--check` of either tool holds them,
+and `--split DIR` gives the clips as files again. As a package: the same folder
 with the manifest named `package.json`, in a .zip (*Packages*, below). A package installs every file it lists, so it
 may leave its masters out (their entries too; the `master` keys may stay).
 
 [T2R 6004 · Saloon 1.4](../assets/jnd.t2r6004/README.txt) is the default for all three T3 models
 (maintainer, 2026-12-16). Its ID `jnd.t2r6004` carries over from the partial pack (#590, #636).
-The pedals and turn indicators use the original synthesized clicks. The game fetches up to six clips at
-once and reuses shared files. It starts the four loops only after all clips have decoded. If neither
-encoding works for a clip, the ride keeps the built-in synthesis.
+The pedals and turn indicators use the original synthesized clicks. The game fetches one file for all its clips, 828 kB of Opus, and the MP3 one (502 kB) only where
+a clip does not decode. It starts the four loops only after all clips have decoded. If neither
+encoding works for a clip, the ride keeps the built-in synthesis and the game says that sounds are missing.
 
 A pack naming an event or a loop the game does not have, a file it does not list, or a loop without its reference is
 left out with the name (`sound pack x left out: event gong: the game raises no such event`). The frogs: a facing

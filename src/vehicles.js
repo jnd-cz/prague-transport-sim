@@ -80,6 +80,11 @@ export function soundProblems(p, v) {
         ![minGain, maxGain, refCurrent].every(Number.isFinite) || !(minGain > 0 && minGain <= maxGain && maxGain <= 1 && refCurrent > 0))
       out.push('lineContactorRelease: wants 0 < minGain <= maxGain <= 1 and refCurrent > 0 A');
   }
+  const clips = (p.files || []).filter((f) => f.at != null);
+  for (const f of clips) {
+    const k = p.packs?.[f.path.split('.').pop().toLowerCase()];
+    if (!k?.path || !(f.at >= 0 && f.bytes > 0 && f.at + f.bytes <= k.bytes)) { out.push(`file ${f.path}: its place is in none of the pack's files`); break; }
+  }
   const file = (what, f) => {
     if (!files.has(f)) out.push(`${what}: ${f} is not among its files`);
     else if (/\.ogg$/i.test(f)) { if (!fallback(f)) out.push(`${what}: ${f} has no MP3 fallback among its files`); }
@@ -105,15 +110,19 @@ function fitsSoundPack(p, v) {
 export const soundPacksFor = (v) => [...soundPacks.values()].filter((p) => fitsSoundPack(p, v));
 // the sound pack a set of vehicle v sounds with: the pack the player picked for it (pick, its id), else the
 // vehicle's own (its manifest's sounds), else none (the built-in sounds); { id, events, loops, url(path),
-// fallback(path) } (fallback: the file to play where the browser cannot decode this one)
+// fallback(path), clip(path) } (fallback: the file to play where the browser cannot decode this one; clip: where the
+// recording is in the file at its url, { at, bytes, of: that file's bytes }, or null where that file is the recording;
+// a shipped pack's are in one file a format, tools/sound_pack.py, #1682)
 export function soundsFor(v, pick) {
   const p = soundPacksFor(v).find((x) => x.id === pick);
-  const at = (id, list) => {
-    const fb = new Map((list || []).filter((f) => f.fallback).map((f) => [f.path, f.fallback]));
-    return { url: (f) => localUrl(dir(id) + f), fallback: (f) => fb.get(f) ?? null };
+  const at = (id, { files, packs }) => {
+    const by = new Map((files || []).map((f) => [f.path, f]));
+    const packOf = (f) => (by.get(f)?.at == null ? null : packs?.[f.split('.').pop().toLowerCase()] ?? null);
+    return { url: (f) => localUrl(dir(id) + (packOf(f)?.path ?? f)), fallback: (f) => by.get(f)?.fallback ?? null,
+      clip: (f) => { const k = packOf(f); return k && { at: by.get(f).at, bytes: by.get(f).bytes, of: k.bytes }; } };
   };
-  if (p) return { ...p, ...at(p.id, p.files) };
-  return v?.sounds ? { ...v.sounds, id: `${v.id}:own`, ...at(v.id, v.files) } : null;
+  if (p) return { ...p, ...at(p.id, p) };
+  return v?.sounds ? { ...v.sounds, id: `${v.id}:own`, ...at(v.id, { files: v.files }) } : null;
 }
 
 // An installed package (#530, src/packages.js; checked there) into the registry: a vehicle after the repository's,

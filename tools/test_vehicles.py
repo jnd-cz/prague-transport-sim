@@ -37,6 +37,7 @@ MODEL_EXT = {".gltf", ".glb"}
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sound_lists  # noqa: E402
+import sound_pack  # noqa: E402
 
 
 
@@ -236,12 +237,13 @@ def sound_problems(p, vehicles, files_on_disk=None, own=False):
         ref = {"mg": "refRpm", "flange": None}.get(name, "refSpeed")
         need(not ref or isinstance(lp.get(ref), (int, float)) and lp[ref] > 0, f"loop {name}: {ref} is not a positive number")
     if files_on_disk is not None:
+        bad += sound_pack.problems(p, files_on_disk)
+        there = sound_pack.Folder(files_on_disk, p)   # (a file there, or a clip in one of its packs, #1682)
         for f in p.get("files", []):
-            q = os.path.join(files_on_disk, f.get("path", ""))
-            if not os.path.isfile(q):
+            data = there.read(f.get("path", ""))
+            if data is None:
                 bad.append(f"file {f.get('path')} missing")
                 continue
-            data = open(q, "rb").read()
             head = data[:12]
             kind = "wav" if head[:4] == b"RIFF" and head[8:12] == b"WAVE" else "mp3" if head[:3] == b"ID3" or head[:2] in (b"\xff\xfb", b"\xff\xf3", b"\xff\xf2") else None
             need(kind is not None or not f["path"].lower().endswith((".wav", ".mp3")), f"file {f['path']} is no WAV or MP3")

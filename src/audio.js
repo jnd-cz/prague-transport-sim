@@ -808,7 +808,8 @@ export class TramAudio {
     src.start();
   }
 
-  // A sound pack (src/vehicles.js soundsFor): its recordings fetched and decoded (url(path) their address); null, the
+  // A sound pack (src/vehicles.js soundsFor): its recordings fetched and decoded (url(path) their address, clip(path) their
+  // place in a file of several); null, the
   // built-in sounds. Resolves when the pack plays. A file the browser cannot decode (Ogg Opus before Safari 18.4,
   // #636) plays as its fallback, the pack's MP3 of it (fallback(path)); this.fellBack lists those.
   // A ride's start waits for this, and a browser may leave a decode, or the host a file, without any answer (#1605): so
@@ -833,7 +834,17 @@ export class TramAudio {
     const shots = Object.entries(pack.events || {}), beds = Object.entries(pack.loops || {});
     const files = new Set([...shots.flatMap(([, f]) => f), ...beds.map(([, l]) => l.file)]);
     const paths = files.values();
-    const get = (p) => patient(url(p)).then((r) => { if (!r.ok) throw new Error(`${p}: HTTP ${r.status}`); return ctx.decodeAudioData(r.bytes.buffer); });
+    // (recordings in one file, pack.clip: it is asked for once and each is cut out of it, #1682. A file of another
+    // length is another version's: its places would play anything)
+    const whole = new Map(), file = async (u) => { const r = await patient(u); if (!r.ok) throw new Error(`${u}: HTTP ${r.status}`); return r.bytes; };
+    const get = async (p) => {
+      const u = url(p), c = pack.clip?.(p);
+      if (!c) return ctx.decodeAudioData((await file(u)).buffer);
+      if (!whole.has(u)) whole.set(u, file(u));
+      const b = await whole.get(u);
+      if (b.length !== c.of) throw new Error(`${u}: ${b.length} bytes, its manifest says ${c.of}`);
+      return ctx.decodeAudioData(b.slice(c.at, c.at + c.bytes).buffer);
+    };
     const load = async () => {
       for (const p of paths) {
         if (request !== this.packRequest) return;
