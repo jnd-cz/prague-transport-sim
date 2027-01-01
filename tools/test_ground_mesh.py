@@ -1356,6 +1356,101 @@ class BesideAStrip(unittest.TestCase):
                                   lambda k: np.full(len(k), 235.4), lambda px, py: np.full(len(px), 235.4))
         self.assertEqual((z.tolist(), held.tolist()), ([235.4], [True]))
 
+    def test_a_street_beside_a_passage_stays_off_its_floor(self):
+        # (#1638, beside Divadelní's passage, line 9 (-618, -600): the sidewalk of 193.3 m and the floor of 188 m, the street
+        # surface running down to it over 4 m, the raster over 2 m)
+        deck = shapely.box(0, 0, 10, 20)
+
+        def fill(d, reach):
+            return 193.3 - 5.3 * np.clip(1 - np.asarray(d, float) / reach, 0, 1)
+
+        def lidar(px, py):
+            return fill(np.asarray(px, float) - 10, 2.0)
+        x = np.array([10.2, 11.0, 12.5, 13.5, 14.5, 9.0])
+        y, tx = np.full(6, 10.0), np.array([10.6, 11.4, 12.9, 13.9, 14.9, 8.7])
+        z = np.r_[fill(x[:5] - 10, 4.8), 188.0]
+        street, low = np.array([193.3] * 5 + [188.0]), np.full(6, 188.0)   # (the last corner is the floor's, under the deck)
+        got, up = gm.off_the_floor(deck, x, y, tx, y, z, street, lidar)
+        np.testing.assert_allclose(got, np.r_[np.full(4, 193.3), z[4], 188.0], atol=1e-9)
+        self.assertEqual(up.tolist(), [True, True, True, True, False, False])   # (4.5 m out: past FLOOR_REACH)
+        # (the survey's outline has the deck's top and the lidar the low street all the way out, or the raster lies over a
+        # road surveyed at the floor: the street stays)
+        self.assertFalse(gm.off_the_floor(deck, x, y, tx, y, low, street, lambda px, py: np.full(len(px), 188.0))[1].any())
+        self.assertFalse(gm.off_the_floor(deck, x, y, tx, y, low, low, lambda px, py: np.full(len(px), 193.3))[1].any())
+        # (a wall's top out there is not the street's level: only what the raster has at the corner itself counts)
+        wall = gm.off_the_floor(deck, x[:1], y[:1], tx[:1], y[:1], np.array([188.0]), np.array([192.0]),
+                                lambda px, py: np.where(np.asarray(px) > 11, 198.0, 188.0))
+        self.assertFalse(wall[1].any())
+        # (nor its face, which passes the survey's height on the way up)
+        face = gm.off_the_floor(deck, x[:1], y[:1], tx[:1], y[:1], np.array([188.0]), np.array([192.0]),
+                                lambda px, py: 188.0 + 1.6 * np.maximum(np.asarray(px, float) - 10, 0))
+        self.assertFalse(np.any(face[0] > 189))
+        # (at a wall's foot the outline and the raster climb the wall together: the lane a step on keeps the road where it
+        # is, out from the deck as well as into the triangle)
+        for lane in (lambda px, py: np.where(np.asarray(px) > 11.5, 188.0, 193.3), lambda px, py: np.where(np.asarray(py) > 10.8, 188.0, 193.3)):
+            foot = gm.off_the_floor(deck, x[1:2], y[1:2], tx[1:2], y[1:2] + 0.5, np.array([188.0]), np.array([191.0]), lane)
+            self.assertFalse(foot[1].any())
+        # (nor the far kerb of a low walk across the passage's mouth, its triangle back towards the deck but 2 m off it: the
+        # outline and the raster have the street behind it, the walk is low)
+        def mouth(px, py):
+            return np.where(np.asarray(px) > 13.2, 193.3, 188.0)
+        self.assertFalse(gm.off_the_floor(deck, x[3:4], y[3:4], tx[3:4] - 1.1, y[3:4], np.array([188.0]), np.array([193.3]), mouth)[1].any())
+        # (only the look out from the deck sees this lane: the triangle runs along the edge)
+        along = gm.off_the_floor(deck, x[1:2], y[1:2], x[1:2], y[1:2] + 3, np.array([188.0]), np.array([191.0]),
+                                 lambda px, py: np.where(np.asarray(px) > 11.5, 188.0, 193.3))
+        self.assertFalse(along[1].any())
+        # (a wall square to the deck's edge: the triangle back towards the deck sees no lane, the one along it does, and the
+        # corner they share stays for both, or the street would tear there; another street's corner there has its own say)
+        def square(px, py):
+            return np.where(np.abs(np.asarray(py) - 10) < 0.8, 193.0, 188.0)
+        two = gm.off_the_floor(deck, np.full(3, 11.5), np.full(3, 10.0), np.array([11.5, 10.6, 10.6]), np.array([12.0, 10.4, 10.4]),
+                               np.full(3, 188.0), np.array([191.0, 191.0, 192.0]), square)
+        self.assertEqual(two[1].tolist(), [False, False, True])
+        # (a road and its sidewalk a kerb apart are one street there)
+        kerb = gm.off_the_floor(deck, np.full(2, 11.5), np.full(2, 10.0), np.array([11.5, 10.6]), np.array([12.0, 10.4]),
+                                np.full(2, 188.0), np.array([191.0, 191.1]), square)
+        self.assertFalse(kerb[1].any())
+        # (three areas in a chain of kerbs, in any order, decide as one; a corner 2 m along the edge and one the survey does
+        # not have are their own)
+        own, y3 = np.array([191.25, 191.0, 191.5, 191.0, np.nan]), np.array([10.0, 10.0, 10.0, 12.0, 12.0])
+        for turn in ([0, 1, 2, 3, 4], [2, 0, 1, 4, 3], [4, 3, 2, 1, 0]):
+            tx3, ty3 = np.array([10.6, 11.5, 10.6, 10.6, 10.6]), np.array([10.4, 12.0, 10.4, 11.9, 11.9])
+            three = gm.off_the_floor(deck, np.full(5, 11.5), y3[turn], tx3[turn], ty3[turn], np.full(5, 188.0), own[turn],
+                                     lambda px, py: np.where((np.abs(np.asarray(py) - 10) < 0.8) | (np.asarray(py) > 11.7), 193.0, 188.0))
+            self.assertEqual(three[1].tolist(), (np.array([False, False, False, True, False])[turn]).tolist())
+        # (exactly a FLOOR_SAME of 0.3 m apart is together, whatever the floats make of it)
+        for low in (191.0, 192.4, 193.1):
+            pair = gm.off_the_floor(deck, np.full(2, 11.5), np.full(2, 10.0), np.array([11.5, 10.6]), np.array([12.0, 10.4]),
+                                    np.full(2, 188.0), np.array([low, low + 0.3]), square)
+            self.assertFalse(pair[1].any())
+        # (a sidewalk already right does not keep its road down where the lidar falls a little on the way out)
+        for own in ([193.3, 193.4], [193.3, 193.3]):
+            right = gm.off_the_floor(deck, np.full(2, 11.5), np.full(2, 10.0), np.full(2, 12.0), np.array([10.4, 9.6]), np.array([188.0, 193.3]),
+                                     np.array(own), lambda px, py: 193.3 - 0.01 * (np.asarray(px, float) - 11.5))
+            np.testing.assert_allclose(right[0], [193.3, 193.3], atol=1e-9)
+        # (the triangle across the deck's edge, its centre under the deck, takes the height of the corner outside with it)
+        across = gm.off_the_floor(deck, np.full(2, 10.4), np.full(2, 10.0), np.array([11.0, 9.6]), np.full(2, 10.0), np.array([190.0, 188.0]),
+                                  np.full(2, 193.3), lidar)
+        self.assertEqual((across[0].tolist(), across[1].tolist()), ([193.3, 193.3], [True, True]))
+        # (the raster 2.5 m out has the survey's level and a metre on has not: a face passing it, not the street)
+        def step(px, py):
+            return np.interp(px, [10.0, 10.9, 11.1, 12.3, 12.5, 13.5], [188.0, 188.0, 190.1, 190.1, 192.0, 193.0])
+        self.assertFalse(gm.off_the_floor(deck, x[:1], y[:1], tx[:1], y[:1], np.array([188.0]), np.array([192.0]), step)[1].any())
+        # (past those 2.5 m the raster at the corner itself is what counts: a gutter in the street)
+        self.assertFalse(gm.off_the_floor(deck, np.array([13.9]), y[:1], np.array([14.9]), y[:1], np.array([188.0]), np.array([193.3]),
+                                          lambda px, py: np.where(np.abs(np.asarray(px) - 13.9) < 0.2, 188.0, 193.3))[1].any())
+        # (a corner in under the deck, its triangle outside; and where the raster has nothing a step on)
+        self.assertFalse(gm.off_the_floor(deck, np.array([9.5]), y[:1], np.array([10.4]), y[:1], np.array([188.0]), np.array([193.3]),
+                                          lambda px, py: np.full(len(px), 193.3))[1].any())
+        self.assertFalse(gm.off_the_floor(deck, x[3:4], y[3:4], tx[3:4], y[3:4], np.array([188.0]), np.array([193.3]),
+                                          lambda px, py: np.where(np.asarray(px) > 14, np.nan, 193.3))[1].any())
+        # (under the deck nothing is raised, whatever the two have there)
+        self.assertFalse(gm.off_the_floor(deck, x[5:], y[5:], tx[5:], y[5:], z[5:], np.array([193.3]), lambda px, py: np.full(len(px), 193.3))[1].any())
+        # (never down, and nothing without a deck or a survey)
+        self.assertFalse(gm.off_the_floor(deck, x, y, tx, y, np.full(6, 194.0), street, lidar)[1].any())
+        self.assertFalse(gm.off_the_floor(None, x, y, tx, y, z, street, lidar)[1].any())
+        self.assertFalse(gm.off_the_floor(deck, x, y, tx, y, z, np.full(6, np.nan), lidar)[1].any())
+
     def test_past_a_walls_corner_a_corner_reads_out_towards_itself(self):
         # (#812, as under Letná's wall, line 17 (-176.28, 582.61): past the strip's corner (10, 0) the surface is the
         # ramp's, 194.8 m; square to the strip's south edge, beside the strip, the platform's 197.4 m. A corner 0.5 m

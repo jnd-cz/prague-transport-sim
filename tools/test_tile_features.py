@@ -221,6 +221,8 @@ class Cut(unittest.TestCase):
         self.assertEqual((pole["gz"], "on" in pole), ([200.0], False))   # (a support has its own rule: none without heights)
         near = tf.cut(f, low, T, E0, N0, decks=decks)[(0, 0)][0]
         self.assertEqual(near["gz"][1], 209.0)   # (a deck within DECK_OVER of the ground there: the ground's)
+        near = tf.cut(f, low, T, E0, N0, decks=decks, facts={"water": "deck"})[(0, 0)][0]
+        self.assertEqual((near["gz"][1], near["on"][1]), (210.02, "deck"))   # (but an answer is an answer: #1638)
 
     def test_a_rails_height_between_its_samples(self):
         rail = tf.rails({"step": 2.0, "z": [[100000, 101000, 103000], [150000], [], None]})

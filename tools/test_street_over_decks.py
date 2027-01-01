@@ -10,6 +10,7 @@ import unittest
 import unittest.mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "bench"))
+import numpy as np  # noqa: E402
 import street_over_decks as sod  # noqa: E402
 
 
@@ -37,6 +38,18 @@ class Wrong(unittest.TestCase):
 
     def test_no_lidar_says_nothing(self):
         self.assertIsNone(sod.wrong(197.0, "road", float("nan"), [197.0], ["tram"]))
+
+
+class Beside(unittest.TestCase):
+    def test_a_street_sunk_under_both_the_survey_and_the_raster(self):
+        # (beside Divadelní's passage; an outline on a deck's top over a low street; a raster smeared over the floor)
+        self.assertEqual(sod.sunk(np.array([190.1, 189.0, 189.0, 193.0]), np.array([193.2, 193.2, 189.1, 193.2]),
+                                  np.array([193.4, 189.1, 193.2, 193.4])).tolist(), [True, False, False, False])
+        self.assertFalse(sod.sunk(np.array([190.0]), np.array([np.nan]), np.array([193.0]))[0])
+        # (a lane at a wall's foot, where both have the wall and the raster further out the lane: not sunk; raised, a hump)
+        on = np.array([[192.0, 189.1, 189.1], [193.2, 193.2, 193.3]])
+        self.assertEqual(sod.sunk(np.full(2, 189.1), np.full(2, 192.0), np.full(2, 193.0), on).tolist(), [False, True])
+        self.assertEqual(sod.hump(np.array([190.9, 193.2]), np.array([[189.2, 189.1, 189.1], [193.2, 193.2, 193.3]])).tolist(), [True, False])
 
 
 class Places(unittest.TestCase):

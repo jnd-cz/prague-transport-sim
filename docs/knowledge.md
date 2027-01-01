@@ -2163,6 +2163,26 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     the survey's height is nearer the lidar; without the survey's word it takes 2 m. One of the survey's own points there
     is on the bridge's top, (-2495.6, -9064.9) at 196.6 m, which two other areas have at 191.7-191.9 m
     (`ground_mesh.off_the_tops`).
+  - **A street beside a passage runs down to its floor.** The street surface is one level a place, so its fill joins
+    the street to the floor beside it over some 4 m, not only on the deck's edge: by Divadelní the sidewalk of 193.3 m
+    lay at 191.0 m a metre and more away from the deck, Legerova, (517, -1151), a metre too low.
+    `ground_mesh.off_the_floor` holds a street's corner within 4 m of a deck, of a triangle beside it, to the lower of
+    the survey's own height and the lidar; the lidar 2.5 m out from the deck counts too where it has the survey's height
+    within 0.3 m, there and a metre further, since its own cells at the edge are half the floor's. Neither source alone
+    will do: by many decks the survey's outline takes the deck's top, 1-8 m over the street that is there, and before a
+    passage the lidar can lie over a road surveyed on its floor. Both can be wrong, so nothing is raised where the lidar
+    a step on, 1-3 m out from the deck or 1-2 m into the triangle, is nearer the height it has: Divadelní's lane at a
+    wall's foot, (-624, -646), at 189.1 m, has 190.9 m by its outline and 192.9 m in the wall's cells, and the far kerb
+    of the low walk across the underpass's mouth by line 17, (-2490, -7875), has the street behind it in both. (Into the
+    triangle back towards the deck the lidar is asked only 2 m or more off it: nearer, its cells can be the floor's.)
+    What stops one triangle at a corner stops all that meet there, a road's and its sidewalk's a kerb apart too, and one
+    across the deck's edge goes with the corner outside it, or the street would tear: decided one by one, 227 corners
+    by the decks tore anew, 56 now, on the deck's edge or at a step the survey has. Only areas the survey has more
+    than 0.3 m apart there decide for themselves: a step.
+    Under a deck both are wrong too: by the railway's edge at Hlavní nádraží, (1291, -226), the walk's outline and the
+    raster run up its wall. `street_over_decks.py --beside` counts what lies 0.4 m or more under both, and the humps,
+    what lies that much over the lidar 1, 2 and 3 m further out: 626 m2 at 113 places and 4,331 m2 before the rule,
+    424 at 108 and 4,333 with it (2026-12-31).
   - Left for #449: a level-0 street over a passage beside the deck, which no survey deck carries (Modřany's 3 m between
     the tram's and the road's deck (-2521, -9065), the end of Generála Šišky's east mouth (-2462, -8568)), stays closed.
 - **A street corner at a wall, against its own street** (#653, measured 2026-11-27 on batch E's ground). A wall's

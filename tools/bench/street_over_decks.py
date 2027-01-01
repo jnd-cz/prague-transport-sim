@@ -3,6 +3,7 @@
 
     python -P -E tools/bench/street_over_decks.py [--root DIR] [--at X,Y [--reach M]] [--jobs N] [--list N] [--json OUT]
     python -P -E tools/bench/street_over_decks.py --places [--root DIR]
+    python -P -E tools/bench/street_over_decks.py --beside [--root DIR] [--at X,Y [--reach M]] [--jobs N] [--list N] [--json OUT]
 
 The survey has every area of level 1 or more over the ground (data/city.dtm.json, drawn by tools/tile_decks.py), and
 the tiles' ground (data/tiles/TILE.ground.bin) one level a place. Every STEP m under those areas, the ground's highest
@@ -28,7 +29,16 @@ Exit 0: a measure.
 HOLES m2 of the survey's streets and tracks of level 1 and above have neither within SAME m of their height. The same
 m2 within PLACE m of every passage of data/truth.json's streetsOverPassages. The old
 cover (#824) was a stop-gap for a street with such a gap, over Divadelní and at Slánská; #1638 removed it.
-tools/test_street_over_decks.py runs it. Exit 1 where one fails."""
+tools/test_street_over_decks.py runs it. Exit 1 where one fails.
+
+--beside: the other way round, a street beside a deck that is drawn towards the floor of the passage under it: every
+STEP m within BESIDE m of the upper surfaces, what is drawn on a surveyed level-0 street or track (a railway's yard has
+rules of its own) SUNK m or more under both the survey's own surface there and IPR's raster. Not where the raster 1, 2 or
+3 m further out from the deck is nearer the drawn height: at a wall's foot both climb the wall. And its opposite, humps:
+SUNK m or more over the raster at all three. A rule that raises streets should not make more of them. The street
+surface is one level a place, and ran down to the floor over some 4 m (tools/ground_mesh.py off_the_floor). What only
+the survey has higher is not counted: by many decks its outline takes the deck's own top. What is left has other causes too: 16 m from the decks there are as many m2 a metre out as
+the city has anywhere. A measure, exit 0."""
 import argparse
 import collections
 import json
@@ -47,6 +57,8 @@ RAISED = 1.0   # m over IPR's raster
 STEP_UP = 0.5   # m: --places: from one point of a line to the next, LINE m on (a kerb or a median's edge at most)
 CRACK = 0.03   # m: beside a line's point (the hairline where a deck meets the ground is no hole)
 LINE = 0.25    # m
+BESIDE = 4.0   # m: --beside: as far as the street surface runs down to a floor
+SUNK = 0.4     # m
 HOLES = 3.0    # m2: --places: no more of a place's upper streets without a surface
 # --places: gaps that are known faults, {place: (m2, where it is logged)}: the check names them, and fails when one has
 # grown, or has closed and is still listed here
@@ -138,6 +150,66 @@ def box_of(b):
         if c:
             out.append((float(X_[p]), float(Y_[p]), c, str(cls[p]), float(z[p] - g[p])))
     return out, len(X)
+
+
+def sunk(z, own, lidar, on=None):
+    """Whether a street drawn at z lies SUNK under both the survey's own surface and the raster. `on` (n, m): the raster
+    further out, none of it nearer the drawn height."""
+    to = np.minimum(own, lidar)
+    return (to - z >= SUNK) & (True if on is None else ~(np.asarray(on) < ((to + z) / 2)[:, None]).any(axis=1))
+
+
+def hump(z, on):
+    """Whether a street drawn at z lies SUNK over the raster everywhere further out (n, m)."""
+    return (z[:, None] - on >= SUNK).all(axis=1)
+
+
+def start_beside(root):
+    import shapely
+    start(root)
+    with open(os.path.join(root, "data", "city.dtm.json"), encoding="utf-8") as f:
+        A = json.load(f)["areas"]
+    ids = [i for i, a in enumerate(A) if a.get("l", 0) == 0 and KIND.get(a.get("c")) and a["c"] != "rail" and len(a["r"]) >= 3
+           and all(q[2] is not None for q in a["r"])]
+    _W.update(areas=A, ids=ids, boxes=shapely.STRtree([shapely.box(*np.min([q[:2] for q in A[i]["r"]], 0),
+                                                                   *np.max([q[:2] for q in A[i]["r"]], 0)) for i in ids]))
+
+
+def beside_box(b):
+    """--beside in a box: [(x, y, the survey's class, the drawn class, m under the lower of the two; None: a hump)], and the points."""
+    import shapely
+    import ground_mesh
+    D, area = _W["decks"], shapely.box(*b)
+    up = [D.polys[j] for j in D.tree.query(area.buffer(BESIDE), predicate="intersects").tolist() if D.cls[j] != "roof"]
+    if not up:
+        return [], 0
+    up = shapely.union_all(up)
+    ring = up.buffer(BESIDE).difference(up).intersection(area)
+    if ring.is_empty:
+        return [], 0
+    X, Y = (v.ravel() for v in np.meshgrid(np.arange(b[0] + STEP / 2, b[2], STEP), np.arange(b[1] + STEP / 2, b[3], STEP)))
+    m = shapely.contains_xy(ring, X, Y)
+    X, Y = X[m], Y[m]
+    s = ground_mesh.SurveySurface({"areas": _W["areas"]}, [_W["ids"][j] for j in _W["boxes"].query(ring, predicate="intersects").tolist()])
+    pt, z, _, cls = _W["ground"].levels(X, Y) if len(X) else ([], [], [], [])
+    if not len(pt) or s.tree is None:
+        return [], len(X)
+    o = np.lexsort((z, pt))
+    o = o[np.r_[pt[o][1:] != pt[o][:-1], True]]
+    X, Y, z, cls = X[pt[o]], Y[pt[o]], z[o], np.asarray(cls)[o]
+    # (of the survey's areas at a point, the one nearest the drawn height)
+    pi, ti = s.tree.query(shapely.points(X, Y), predicate="intersects")
+    own = ground_mesh.plane(s.tris[ti], X[pi], Y[pi])
+    o = np.lexsort((np.abs(own - z[pi]), pi))
+    o = o[np.r_[True, pi[o][1:] != pi[o][:-1]]] if len(o) else o
+    pi, ti, own = pi[o], ti[o], own[o]
+    zl = np.asarray(_W["lidar"](X[pi], Y[pi]), float)
+    at = shapely.get_coordinates(shapely.shortest_line(up, shapely.points(X[pi], Y[pi]))).reshape(-1, 2, 2)
+    n = (at[:, 1] - at[:, 0]) / np.maximum(np.hypot(*(at[:, 1] - at[:, 0]).T), 1e-9)[:, None]
+    on = np.column_stack([np.asarray(_W["lidar"](X[pi] + d * n[:, 0], Y[pi] + d * n[:, 1]), float) for d in (1.0, 2.0, 3.0)])
+    low, over = sunk(z[pi], own, zl, on), hump(z[pi], on)
+    return [(float(X[p]), float(Y[p]), _W["areas"][s.area[t]]["c"], str(cls[p]), None if h else float(min(u, w) - z[p]))
+            for p, t, u, w, h in zip(*(v[low | over] for v in (pi, ti, own, zl, over)))], len(X)
 
 
 class Drawn:
@@ -253,6 +325,7 @@ def main(argv=None):
     ap.add_argument("--list", type=int, default=20)
     ap.add_argument("--json")
     ap.add_argument("--places", action="store_true", help="the street over the passages of data/truth.json: whole or not")
+    ap.add_argument("--beside", action="store_true", help="a street beside a deck drawn towards the floor under it")
     a = ap.parse_args(argv)
     if a.places:
         bad = check_places(a.root)
@@ -266,25 +339,34 @@ def main(argv=None):
         r = a.reach
         boxes = [[max(b[0], x - r), max(b[1], y - r), min(b[2], x + r), min(b[3], y + r)] for b in boxes]
         boxes = [b for b in boxes if b[0] < b[2] and b[1] < b[3]]
-    with get_context("spawn").Pool(min(a.jobs, len(boxes)), start, (a.root,)) as pool:
-        got = pool.map(box_of, boxes, chunksize=4)
+    with get_context("spawn").Pool(min(a.jobs, len(boxes)), start_beside if a.beside else start, (a.root,)) as pool:
+        got = pool.map(beside_box if a.beside else box_of, boxes, chunksize=4)
     bad, n = [p for g, _ in got for p in g], sum(k for _, k in got)
     m2 = STEP * STEP
+    humps = [p for p in bad if a.beside and p[4] is None]
+    bad = [p for p in bad if p[4] is not None]
     rows = []
     for q in places(bad):
         xy = np.asarray([p[:2] for p in q])
         rows.append({"at": np.round(xy.mean(0)).astype(int).tolist(), "m2": len(q) * m2,
-                     "over the lidar m": round(float(np.median([p[4] for p in q])), 1),
-                     "hidden <- drawn": {f"{u} <- {d}": k * m2 for (u, d), k in
+                     "under both m" if a.beside else "over the lidar m": round(float(np.median([p[4] for p in q])), 1),
+                     "surveyed <- drawn" if a.beside else "hidden <- drawn": {f"{u} <- {d}": k * m2 for (u, d), k in
                                          collections.Counter((p[2], p[3]) for p in q).most_common(4)}})
-    print(f"{n * m2:,.0f} m2 under the survey's upper surfaces; a lower road or walk drawn on them: {len(bad) * m2:,.0f} m2 "
+    what = (f"within {BESIDE:g} m of the survey's upper surfaces; streets sunk beside them" if a.beside else
+            "under the survey's upper surfaces; a lower road or walk drawn on them")
+    print(f"{n * m2:,.0f} m2 {what}: {len(bad) * m2:,.0f} m2 "
           f"at {len(rows)} places, {sum(r['m2'] >= 5 for r in rows)} of 5 m2 or more")
     for r in rows[:a.list]:
-        print(f"  {r['at']}: {r['m2']:.0f} m2, {r['over the lidar m']} m over the lidar, {r['hidden <- drawn']}")
+        print(f"  {r['at']}: {r['m2']:.0f} m2, " + (f"{r['under both m']} m under the survey and the lidar, {r['surveyed <- drawn']}" if a.beside else
+              f"{r['over the lidar m']} m over the lidar, {r['hidden <- drawn']}"))
+    if a.beside:
+        at = [(len(q) * m2, np.round(np.mean([p[:2] for p in q], 0)).astype(int).tolist()) for q in places(humps)]
+        print(f"humps, {SUNK} m or more over the raster 1-3 m further out: {len(humps) * m2:,.0f} m2 at {len(at)} places, the largest "
+              + ", ".join(f"{xy} {n:.0f} m2" for n, xy in at[:8]))
     if a.json:
         os.makedirs(os.path.dirname(os.path.abspath(a.json)), exist_ok=True)
         with open(a.json, "w", encoding="utf-8", newline="\n") as f:
-            json.dump({"m2": len(bad) * m2, "places": rows}, f, indent=1)
+            json.dump({"m2": len(bad) * m2, "humps m2": len(humps) * m2, "places": rows}, f, indent=1)
     return 0
 
 
