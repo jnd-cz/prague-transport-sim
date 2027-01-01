@@ -1,8 +1,10 @@
 # What brings a player back: the driver's book first, then a short duty, then the working day (#1668)
 
-Status: **proposed** (31 December 2026). No code. On 1 January 2027 the maintainer answered questions 3 and 5 and asked
-for two more things: a ride left early is kept too, and the list of rides can be sent to the server on the player's
-word. They are written in below, each with that date. Questions 1, 2 and 4 are open, and two new ones follow them.
+Status: **step 1 chosen by the maintainer on 1 January 2027** (the driver's book and its summary come first). Steps 2
+and 3 stay proposed (31 December 2026). No code. The maintainer's answers of 1 January are written in below, each with
+that date: the summary's measures, rides left early, the list sent on the player's word, the autopilot by stretches,
+the device's number and a nickname. Open: question 2 (when) and question 7. The website, the community and replays are
+designed in their own record, [the website and community](2027-01-01-website-community.md).
 
 The inventory of what the game has today, the list of earlier ideas and the table of options A to J are in
 [#1668](https://github.com/jnd-cz/prague-transport-sim/issues/1668). This record holds the design of the options that are
@@ -45,8 +47,8 @@ into #733's list.
 | times | the stops driven, and each timed stop's deviation in seconds |
 | passengers and comfort | passengers carried, comfort points lost |
 | faults | the penalties by kind, as `src/rideGame.js` counts them |
-| how it was driven | the share under the autopilot, waits skipped, goes back to an earlier stop, controls, the rail's state, traffic, vehicle |
-| for later readers | the entry's version, the game's version |
+| how it was driven | which stretches between stops the autopilot drove, waits skipped, goes back to an earlier stop, controls, the rail's state, traffic, vehicle |
+| for later readers | the entry's version, the game's version, and the ride's own random number, so two devices' lists join later without doubles |
 
 **What counts**, #559's open points, proposed:
 
@@ -60,7 +62,11 @@ into #733's list.
   stays out of the totals by line, which count whole trips. A trip ended by a derailment is kept the same way, with
   its cause. This reads "save" as keeping the ride's record. Its place is already kept for Continue
   (`src/rideKeep.js`).
-- **The autopilot:** a trip it drove for more than a tenth of the way is entered as *ridden*. It stays out of the totals.
+- **The autopilot, by stretches** (the maintainer, 1 January 2027: a ride can be part driven and part ridden, and a stop
+  counts where the player drove to it). Each stretch from one stop to the next is marked *driven* or *ridden*. It is
+  ridden if the autopilot held the controls at any moment of it. Proposed so: a stop's time and stopping are the work
+  of the whole stretch before it. Every measure of the summary counts the driven stretches only, and the entry says
+  "18 of 29 stops driven". A trip ridden all the way is kept as *ridden* and stays out of the totals.
 - **Rides without a timetable** (first drive, Take a ride, the free ride), replays and tests are not entered.
 - **Going back to an earlier stop** is allowed and marked. Such a trip is not a clean one.
 
@@ -85,9 +91,13 @@ share results). Proposed for the first form:
   no IP address, and nothing reads it back over HTTP. `deploy.py --pull` moves it off the host. No new endpoint, and
   nothing public. 500 entries are about 210 kB, under a note's 2 MB.
 - **The form shows what goes** before it goes, as the performance report does.
-- **A random number made in the browser goes with it** (question 6). Without it a second sending counts as another
-  player and the analysis cannot see a player improve. It would be the project's first player ID. It is named in the
-  form, it is tied to no name or address, and *Clear* makes a new one.
+- **The device's random number goes with it** (agreed, 1 January 2027: devices must be told apart; one player on
+  several devices with one history comes later, with accounts). It is made in the browser, named in the form and tied
+  to no name or address. *Clear* makes a new one. It is the project's first player ID. An account would later join
+  several devices' numbers, so nothing sent before it is lost.
+- **A nickname, if the player fills one in** (the maintainer's question of 1 January 2027; proposed: yes). It is
+  optional, at most 24 characters, kept as text. It is shown to nobody while nothing is public. Before any page shows
+  it to others it needs a rule on what a name may be and a way to hide one.
 - **Sharing comes later and is not this step.** A page that others read needs a store that is read back over HTTP, a
   name the player chooses, and a way to tell a driven result from a typed one. That belongs to the website's design.
 
@@ -127,6 +137,7 @@ these). The same rows are the ride's entry in the book, so the list shows them f
 | passengers' comfort | points lost for acceleration over 1.5 m/s², jerk over 2.2 m/s³ and 1.0 m/s² sideways (`src/rideGame.js`) | as rough moments per kilometre, and where the worst was |
 | top speed | not kept | the highest speed, and the most over a limit |
 | penalties | counted by kind | nothing |
+| emergency brake applications | the cab's command exists (`emergency`, `src/cabCommands.js`); not counted | a count, and where each was (the maintainer, 1 January 2027) |
 | drive pedal presses per stop | not counted on the page. A bench counted them for the autopilot (#431) | counted for the player |
 | energy drawn | not counted on the page. The same bench gave it (#431) | kWh for the trip and per kilometre |
 
@@ -253,16 +264,19 @@ of them mention the book. If nobody opens it, step 2 is thought over again befor
 ## Questions for the user
 
 1. **Which direction first?** Recommended: the driver's book with the better end card. The other candidate is the short
-   duty, if you would rather serve the casual player before the enthusiast. *Open. The answers of 1 January 2027 are
-   all about the book and its summary, which points to the book; not said in so many words.*
+   duty, if you would rather serve the casual player before the enthusiast. *Answered, 1 January 2027: the book of
+   rides in the game comes first.*
 2. **When?** Recommended: in one of the next alphas, beside the gates, once a menu lane is free. The alternative is after
-   gate 3, all together.
+   gate 3, all together. *Open. Said on 1 January 2027 of the server side: ready by the beta as far as it gets, holding
+   no release.*
 3. **Do the points stay the main number?** Recommended: no. Stops on time, a calm ride and a clean trip come first, the
    points below them. *Answered, 1 January 2027: a summary of several measures, listed in step 1b.*
 4. **Does a trip under the autopilot count?** Recommended: it is entered as ridden and left out of the totals.
+   *Answered, 1 January 2027: by stretches. Ridden stretches are marked, driven ones count (step 1a).*
 5. **May a note carry four numbers from the book?** Recommended: yes, named in the form, sent only with a note or report
    the player sends. *Answered, 1 January 2027: yes.*
 6. **Does a sent list of rides carry a random number made in the browser?** Recommended: yes, named in the form and
-   renewed by Clear. Without it two sendings of one player cannot be told from two players.
+   renewed by Clear. Without it two sendings of one player cannot be told from two players. *Answered, 1 January 2027:
+   yes, a number for each device.*
 7. **Is a ride left early kept by itself, or only when the player says so?** Recommended: by itself, at each stop, pause
    and menu. Deleting a ride from the list is the player's way to say no.
