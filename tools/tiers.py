@@ -133,7 +133,7 @@ KINDS = [
                     "src/carTypes.js", "src/passengers", "src/passengers/*", "src/passengerView.js",
                     "src/trackGraph.js", "src/graphRoute.js", "src/trackPlace.js", "src/switchRadio.js", "src/routeFile.js", "src/edgeLists.js", "src/placementAlong.js",
                     "src/edgeLimits.js", "tools/edge_limits.py", "tools/test_edge_limits.py", "tools/edge_limits_ref.js", "tools/sign_facts.py",  # (the limits a route reads, #1056)
-                    "src/cityLists.js", "src/junction.js", "src/lineJunctions.js",
+                    "src/cityLists.js", "src/junction.js", "src/lineJunctions.js", "src/junctionCore.js", "src/coreProgram.js",
                     "src/hypot.js", "tools/test_hypot.py",  # (the steps' lengths with no garbage, #1481)
                     "src/footways.js", "tools/test_footways.py",  # (the walkers' footways from the tiles, #1192)
                     "src/networkFeed.js", "tools/test_repeat.py"),  # (the tiles' network layers at fixed steps; a seed repeats, #1304)
@@ -148,7 +148,7 @@ KINDS = [
     ("city drive", (), "the checks the city's page has of the seeded ones, on its five routes, seeds 1-5, --compare",
      "the lines' matrix, unless the change is simulation too"),
     ("city static check", (), "the checks that load it on the city's routes, --compare; every move needs a reason", "seeded checks"),
-    ("tool", ("tools/*", "src/junctionCore.js"),  # (the controller's prototype: no page loads it yet, #33)
+    ("tool", ("tools/*",),
      "the changed tools' tests (tools/test_<tool>.py); the whole suite before the PR is ready", ""),
 ]
 TRAM = ("src/tram.js", "src/tr37.js", "src/electric.js", "src/autopilot.js", "src/consist.js", "tools/autopilot.js")
@@ -476,6 +476,7 @@ FOCUS = [
     (("src/passengers/*", "src/stopCrowd.js", "src/crowdWalk.js", "src/runCrowd.js"), ("run_passengers",)),
     (("src/cityJunctions.js", "src/junction.js", "src/lineJunctions.js"), ("city_signals",)),
     (("src/junctionCore.js", "tools/junction_plan.py", "tools/bench/junction_core.*"), ("junction_core",)),
+    (("src/cityJunctions.js", "src/coreProgram.js", "src/junctionCore.js", "src/junction.js", "tools/junction_plan.py"), ("core_program", "city_core")),
     (("src/cityRun.js", "src/runPicker.js", "src/runMenu.js"), ("run_picker", "run_ride")),
     (("src/cityLandmarks.js",), ("landmarks",)),
     (("tools/bench/walls.py",), ("tile_walls",)),   # (its section is what the rule's test measures by, #984)

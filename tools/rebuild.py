@@ -31,7 +31,9 @@ crossings by the line's placement rules along every route and track (city_placem
 the termini between their trips (loop_rests: data/city.rests.json, #1161; it reads the placement's stops and the
 roads' crossings), and the tram heads where they stand, each tied to
 the crossings it guards and its pole (city_heads: data/city.heads.json, #1035), and each junction's controller: its
-signal groups, their conflicts and the trolley wire contacts (junctions: data/city.junctions.json, #33). After the lines' heights, which write the city's with them, the
+signal groups, their conflicts and the trolley wire contacts (junctions: data/city.junctions.json, #33), and a plan of
+each for the controller core (junction_plan --records: data/city.plans.json, its stages, intergreens and least greens, which the
+page runs with `?core=1` alone, #33). After the lines' heights, which write the city's with them, the
 structures under every edge (edge_structures: data/city.decks.json) and its cross level (edge_cross_level:
 data/city.crosslevel.json): both read the built top of rail; then the city's street surface (street_profile --city:
 data/city.streets.*, 2,580 squares of 300 m in a pool, what a tile's ground reads as a line's reads its own, #715
@@ -341,7 +343,9 @@ CITY = [(["track_graph.py"], "track_graph.log", "the track graph"),
         # and the track styles for what carries them, tools/signal_carriers.py; #1035)
         (["city_heads.py"], "city_heads.log", "the tram heads where they stand"),
         # (the heads, the road graph, the routes: each junction's signal groups, conflicts and wire contacts; #33)
-        (["junctions.py"], "junctions.log", "the junctions' controllers")]
+        (["junctions.py"], "junctions.log", "the junctions' controllers"),
+        # (the records, the placement's on-demand crossing, the heads' stop lines, the routes' trips, truth.json's facts; #33)
+        (["junction_plan.py", "--records"], "junction_plan.log", "the junctions' plans")]
 # The city's steps after the lines' heights (line_heights writes data/city.heights.json with the lines'): they read it.
 CITY_AFTER = [(["deck_fit.py", "--city"], "city_deck_fit.log", "the city's decks laid to their ways"),  # (the rails first, #1018)
               (["edge_structures.py"], "edge_structures.log", "the structures under every edge"),
@@ -387,6 +391,7 @@ WAITS = {
     "track_plates": ("track_graph", "features", "city_placement"),
     "city_heads": ("dtm", "features", "street_graph", "city_placement", "graph_routes", "edge_styles"),
     "junctions": ("city_heads", "street_graph", "graph_routes"),
+    "junction_plan": ("junctions", "city_placement", "city_heads", "graph_routes", "track_graph"),
 }
 # (after the heights: the decks' fit rewrites the survey's file, so what reads the survey there waits for it, the wire
 # too: its tunnels are the survey's underground areas no deck covers, #1152; the limits read neither the decks nor the

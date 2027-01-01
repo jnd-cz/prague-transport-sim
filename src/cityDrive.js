@@ -75,6 +75,10 @@
 // src/gtfsRuns.js) over the graph (src/cityRuns.js), out of their depots, round the termini's loops to their next trips
 // and back in; the ones near the player on its edges (src/cityTrams.js). `&time=HH:MM` sets the clock (08:00 without),
 // `&trams=0` leaves them out. `&tramDecisions=0` goes back to their full search for trams ahead: the same decisions, slower (#1438).
+//
+// `&core=1` runs the junctions on the controller core with the build's plans (data/city.plans.json, src/coreProgram.js; #33,
+// step 1 of docs/decisions/2026-12-23-junction-controller.md) instead of src/junction.js; without the plans of this build
+// today's program runs, and the console says why. The menu then offers trams preference at every junction (optPreferAll).
 import * as THREE from 'three';
 import { Tram, PANTO_FROM_FRONT, CAR_PITCH } from './tram.js';
 import { fontsMissing } from './fonts.js';
@@ -686,8 +690,13 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   if (lists) try {
     const jr = await load.get('data/city.junctions.json');
     if (!jr.ok) throw new Error(`data/city.junctions.json: ${jr.status}`);
-    junctions = new CityJunctions(await jr.json(), placement, graph, runSeed());
-    console.log(`free ride: ${junctions.recs.length} junctions with a tram head (${junctions.byHead.size} heads)`);
+    // (`core=1`: the controller core on the build's plans, where they are of this junction file; else today's program, #33)
+    const plans = async () => { const r = await load.get('data/city.plans.json'); return r.ok ? r.json().catch(() => ({})) : null; };
+    const asked = q.get('core') === '1' ? { plans: await plans().catch(() => null), bytes: jr.bytes, preferAll: $('optPreferAll').checked } : null;
+    junctions = new CityJunctions(await jr.json(), placement, graph, runSeed(), {}, asked);
+    junctions.callBar = $('optCallBar').checked;
+    console.log(`free ride: ${junctions.recs.length} junctions with a tram head (${junctions.byHead.size} heads)${junctions.plans ? ', run by the controller core (core=1)' : ''}`);
+    if (junctions.program.why) console.warn(`core=1: today's signal program runs, ${junctions.program.why}`);
   } catch (e) { console.warn('free ride: the junctions not read, no signal shows an aspect', e); }
   const posts = new THREE.Group();
   world.add(posts);
@@ -1392,6 +1401,9 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     get time() { return core.time; }, set time(v) { core.time = v; game.clock = v; },
     // (what the menu's traffic level became: asked, the level now, why, and the judge's last window and verdict)
     get trafficAuto() { return { asked: levelAsked, level: traffic ? level : 'off', why: auto?.why ?? 'chosen', seen: judge?.seen ?? null, verdict: judge?.verdict ?? null }; },
+    // (the next signal's controller: the program it runs, its phase, and with `core=1` every group's wait and what was
+    // assumed, src/cityJunctions.js report, #33; null past the last)
+    get signal() { const sg = junctions && game.signals.find((x) => x.s > ride.s); return sg ? { in: sg.s - ride.s, ...junctions.report(sg.jn) } : null; },
     // (the season's greasing car: whether it is out, where and what is next, or null outside the season, #1554)
     get greasing() { return greasing && trams ? greasing.status(trams.fleet, trams.t ?? core.time, trams.near) : null; },
     // (the timetable's trams drawn together, or null: src/farTrams.js, src/nearTrams.js, #908)

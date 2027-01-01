@@ -196,7 +196,8 @@ The dead-man pedal, when it is on in the menu, is `Shift` held.
 ### Signals
 
 - Prague tram signals (four lamps: three on top, one below): the two outer top lamps = stop; top middle +
-  bottom = go straight; top left/right + bottom = go left/right; a blinking GO aspect means it is ending.
+  bottom = go straight; top left/right + bottom = go left/right; a blinking GO aspect means it is ending. With a choice
+  in the menu (Gameplay) the call signal tells it instead: it blinks under a steady GO, as DPP's rule book D 1/2 has it.
 - The call signal below shows three LED bars (\ | /): the bar of the coming direction lights yellow once
   the tram is detected and blinks just before GO. Distant signals with a yellow "P" plate stand before
   signals hidden behind curves.
@@ -334,10 +335,10 @@ overflow track is known too (the 18 at Vozovna Pankrác), it takes that one when
 and the trip and one the network covers opens the city's page; one of another built line opens its world, the rest say
 their route is not built yet. The other tabs hold the settings, kept on this device:
 
-- **Gameplay:** driving hints, autopilot, the dead-man pedal, automatic switches, obstacles, the weather, what is
-  on the rail, the light and the outdoor temperature. **Weather** is what you see; **On the rail** is what you drive on: by the
-  weather (the default), or dry, wet, wet with leaves, snow and ice in any weather. The rail and each change of it are
-  in the run's record, so Continue and a repeated run have the same one. **Light** goes by the game's clock and
+- **Gameplay:** driving hints, autopilot, the dead-man pedal, automatic switches, the end of GO on the call signal,
+  obstacles, the weather, what is on the rail, the light and the outdoor temperature. **Weather** is what you see;
+  **On the rail** is what you drive on: by the weather (the default), or dry, wet, wet with leaves, snow and ice in any
+  weather. The rail and each change of it are in the run's record, so Continue and a repeated run have the same one. **Light** goes by the game's clock and
   today's date, or the day you picked a run for (the default): in December dusk falls around four, and at about a
   quarter to five the street lamps, the windows and the Christmas lights come on; your headlights light the road
   and the rails too, the high beams (`Shift+L`) farther. To drive in daylight always, or always at night, pick day

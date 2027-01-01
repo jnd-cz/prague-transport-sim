@@ -449,6 +449,15 @@ Run `python -I tools/test_all.py --browser -k test_city_signals.py` for the cont
 `tools/bench/city_signals.py` drives a run over each line game's route and counts the heads met at stop, the seconds
 held, the heads passed at stop and the trams one inside another.
 
+**The controller core** (#33, [its record](decisions/2026-12-23-junction-controller.md)): `?line=city&core=1` runs the same
+junctions on `src/junctionCore.js` with the build's plans (`data/city.plans.json`, `tools/junction_plan.py --records`; bound by
+`src/coreProgram.js`). Nobody then waits past a limit. Without the address part, or where the plans are missing or of another
+build than the junctions, today's program runs, and the console says once why. F8's signal line tells the program, its stage
+with the reason for the last change, the wait and its limit, and what was assumed; `window.ride.signal` has it whole for
+the next signal. `python -P -E tools/bench/city_signals.py --core` drives the same runs with it. The menu's Gameplay
+tab then has one more tick: trams get preference at every junction, also at the 13 places where Prague gives them none
+(`truth.json` `prefer`; F8 says "preference by the option" there; `--prefer-all` drives with it).
+
 ### A track two directions share
 
 Letenská's interlaced track (#1218) at Malostranské náměstí is a `sections` entry

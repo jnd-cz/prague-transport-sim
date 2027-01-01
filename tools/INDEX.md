@@ -136,7 +136,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `ipr_track_scheme.py` (-P -E): What every track is laid in by IPR's network scheme (the track standar… · DATA.md › The track surfaces by IPR's network scheme
 - `junction_areas.py` (-P -E): A junction as the lanes see it (#1188; the plan in that issue, 2026-12-11): an area with arms, not OSM's nodes.
 - `junction_picture.py` (-P -E): A junction area on the orthophoto (#33): which of today's controllers tools/junction_plan.py takes as one junction, and
-- `junction_plan.py` (-P -E): One controller per junction area (#33): the areas, their conflicts, intergreens and stages, worked out from the city's
+- `junction_plan.py` (-P -E): One controller per junction area (#33): the areas, their conflicts, intergreen… · docs/review.md › The signals on the city's page
 - `junction_review.py` (-P -E): Which of OSM's road nodes are one junction, on the orthophoto (#16): the cards that calibrate tools/street_graph.py's
 - `junction_setts.py` (-P -E): The setts of a junction as one area: over its tracks and what lies between them, aspha… · docs/world-build.md › The city's steps
 - `junctions.py` (-P -E): The city's signalled junctions as their controllers read them (#33): per controller its signal groups and the

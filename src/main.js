@@ -500,7 +500,7 @@ function menuOpts() {
     cars: $('optCars').value === 'auto' ? lineCars : +$('optCars').value,
     controls: controlMode(), weather: $('optWeather').value, rail: $('optRail').value, temp: $('optTemp').value,
     trip: +selTrip.value, startStop: +selStop.value,
-    assist: $('optAssist').checked, deadman: $('optDeadman').checked, autoSwitch: $('optAutoSwitch').checked,
+    assist: $('optAssist').checked, deadman: $('optDeadman').checked, autoSwitch: $('optAutoSwitch').checked, callBar: $('optCallBar').checked,
     obstacles: $('optObst').value, autopilot: $('optAuto').checked,
     traffic: levelFor($('optTraffic').value, { city: false }), // ("automatic" is Medium here: src/trafficAuto.js)
     compactQueue: params.get('compactqueue') === '1',
