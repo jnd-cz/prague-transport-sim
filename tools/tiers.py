@@ -460,6 +460,7 @@ FOCUS = [
     (("src/graphics.js",), ("lost_graphics", "cannot_start")),  # (the renderer and its loss, a browser without one, #1605)
     (("src/awake.js",), ("screen_awake",)),
     (("src/audio.js", "src/loading.js"), ("cannot_start",)),
+    (("tools/bench/ride_repeat*",), ("ride_repeat",)),  # (the recording's page and its start: the tool's test opens both, #1676)
     (("tools/bench/sim_messages*",), ("sim_messages",)),  # (the bench's page and worker: its test runs them, #37)
     (("tools/deploy.py", "tools/data_release.py", "tools/make_dist.py"), ("deploy", "data_release")),
     (("tools/deploy.py",), ("overview",)),   # (what a public target answers)

@@ -92,10 +92,13 @@ class Page(unittest.TestCase):  # (a browser, R.Pages' sync_playwright: tools/te
                 self.assertEqual(p["parts"], less["parted"]["parts"])
                 self.assertGreater(p["step"], ride["tape"][i]["k"])
                 self.assertIn("tram", p["parts"])
-                # the page a person opens: the same answer as text
-                page = P.page("chromium")
-                said = page.evaluate("async ([f]) => { const R = await import('/tools/bench/ride_repeat.js'); return R.report(f, await R.play(f)); }", [ride])
-                page.context.close()
+                # the page a person opens plays it by itself and ends with the same answer as text
+                page = P.browser("chromium").new_page()
+                page.route(lambda url: "?" not in url and url.endswith("/test.json"), lambda r: r.fulfill(json=ride))
+                page.goto(f"{P.base}/tools/bench/ride_repeat.html?ride=/reports/ride_repeat/test.json")
+                page.wait_for_function("() => document.querySelector('#rideRepeat textarea')?.value", timeout=120000)
+                said = page.evaluate("() => document.querySelector('#rideRepeat textarea').value")
+                page.close()
                 self.assertIn(f"answer: equal, {len(ride['steps']) - 1} steps", said)
                 self.assertIn("maths: as the recording's browser", said)
             finally:
