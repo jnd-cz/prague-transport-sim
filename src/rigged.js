@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { CAR_PITCH } from './tram.js';
 import { beamsMesh, updateLights, lightsForCar, carLamps, setLamps, mergeLamps } from './lamps.js';
 import { liveriesFor } from './vehicles.js';
+import { gltfLoader, geometryUtils } from './later.js';
 
 const PLANE = CAR_PITCH / 2;    // the plane two coupled heads meet in, from the car centre
 const GLASS_FAR = 0.85;         // the glass's opacity on the lighter level (no saloon behind it)
@@ -83,8 +84,7 @@ export function rigProblems(rig, moves, has, clips) {
 // collector). Throws with the rig's missing names when it lacks what its `moves` claim.
 export async function loadRigged(v, glbR, rigR, type, contact, slots = false) {
   if (!glbR?.ok || !rigR?.ok) throw new Error(`vehicle ${v.id}: model or rig missing`);
-  const [{ GLTFLoader }, { mergeGeometries }] = await Promise.all([
-    import('three/addons/loaders/GLTFLoader.js'), import('three/addons/utils/BufferGeometryUtils.js')]);
+  const [GLTFLoader, { mergeGeometries }] = await Promise.all([gltfLoader(), geometryUtils()]);
   const rig = await rigR.json(), glb = await glbR.arrayBuffer();
   const gl = await new GLTFLoader().parseAsync(glb, '');
   const src = gl.scene;
@@ -609,19 +609,6 @@ export function poseRigged(model, state = {}) {
       for (const b of r.bogies) for (const s of b.shoes) s.position.y = (track >= 2 || (track === 1 && !b.front)) ? -s.userData.drop : 0;
     }
   });
-}
-
-// For the city's hybrid T3 trial (#705), the merged doors still show the same saloon through
-// the same glass. Share the full level's geometry and materials, leaving the line game's sets alone.
-export function matchRiggedInterior(model) {
-  for (const car of model.userData.cars) {
-    const { full, light } = car.userData.rig;
-    const saloon = full.getObjectByName('R_in'), glass = full.getObjectByName('R_glass');
-    if (!saloon || !glass) return false;
-    if (!light.getObjectByName('R_in')) light.add(saloon.clone());
-    for (const m of light.children) if (m.material?.userData.glass) m.material = glass.material;
-  }
-  return true;
 }
 
 // The level a set is drawn at: 'full', or 'light' (normally no saloon, doors shut, everything merged; for AI trams

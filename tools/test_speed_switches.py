@@ -32,6 +32,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves tools/ out)
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
+import serve  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.stdout.reconfigure(encoding="utf-8")
@@ -112,7 +113,7 @@ CITY = r"""async ([trunk, tab]) => {
   A.paused = true;
   const { Autopilot } = await import('/src/autopilot.js');
   A.pilot = new Autopilot();
-  const out = { radio: !!G.opts.autoIrc, tab, limits: [], speeds: [], numbers: [], reg: null, call: null, v: null, seen: false, end: null, steps: 0, sel: null };
+  const out = { radio: !!G.opts.autoIrc, tab, limits: [], last: [], speeds: [], numbers: [], reg: null, call: null, v: null, seen: false, end: null, steps: 0, sel: null };
   const h = 1 / 30;
   let pressed = false;
   for (let k = 0; k < 30 * 3600; k++) {
@@ -127,6 +128,8 @@ CITY = r"""async ([trunk, tab]) => {
     const n = G.speedNumbers().get(trunk);
     if (n != null && !out.numbers.includes(n)) out.numbers.push(n);
     if (q && R.s >= q.a + 1 && R.s - A.tram.length <= q.b - 1) { out.seen = true; out.limits.push(G.currentLimit); out.speeds.push(+(A.tram.v * 3.6).toFixed(1)); out.qv = q.v; }
+    // (the stretch's last metre, the rear still in it: the number holds to its end, #1607)
+    else if (out.seen && q && Math.floor(R.s - A.tram.length) <= q.b) { out.last.push(G.currentLimit); out.speeds.push(+(A.tram.v * 3.6).toFixed(1)); }
     else if (out.seen) { out.end = 'past'; break; }
     if (G.finished || (!G.onRun && k > 100)) { out.end = 'ended'; break; }
   }
@@ -179,6 +182,8 @@ def judge_city(line, runs):
                 fails.append(f"{name}: the limit over the stretch {top} km/h, the number {r['v']}")
             if vmax > top + 3:
                 fails.append(f"{name}: ran at {vmax} km/h where {top} holds")
+            if not r["last"] or min(r["last"]) <= FACING:
+                fails.append(f"{name}: the limit in the stretch's last metre {r['last']} km/h, the number {r['v']}")
         else:
             if r["reg"] is not None or r["numbers"]:
                 fails.append(f"{name}: registered without the radio: leg {r['reg']}, numbers {r['numbers']}")
@@ -237,7 +242,7 @@ def main():
             print("(skipped: data/city.limits.json has no speedSwitches: built before #380)")
             return
     faulthandler.dump_traceback_later(1500, exit=True)  # the whole test: page.evaluate has no time limit
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+    server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     fails, report = [], {}
     try:

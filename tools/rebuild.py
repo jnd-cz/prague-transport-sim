@@ -21,7 +21,7 @@ every track is laid in by IPR's network scheme (ipr_track_scheme: data/city.sche
 edges' and the lines'; it reads the graph and the stops' names) and the
 track styles of every edge with the rails' height over the bed (edge_styles: data/city.styles.json; it reads the
 survey and the lidar as it is, before ipr_pits), the bed of every edge (edge_beds: data/city.beds.json, #715 stage C; it reads the
-styles and the survey) and the placed objects round every track (features --city:
+styles and the survey), the tracks' frame for the beds' pattern (track_frame: data/city.trackframe.json, #1407) and the placed objects round every track (features --city:
 data/city.features.json, #973; it reads the survey and the platforms), and the trams' part of the timetable for the page
 (tram_feed: data/tram.gtfs.zip, #985) with the depot nearest by track to each of its platforms (stop_depots:
 data/city.depots.json, #985), and what stands on the track per edge and direction: the signals, stop points and
@@ -31,7 +31,9 @@ crossings by the line's placement rules along every route and track (city_placem
 the termini between their trips (loop_rests: data/city.rests.json, #1161; it reads the placement's stops and the
 roads' crossings), and the tram heads where they stand, each tied to
 the crossings it guards and its pole (city_heads: data/city.heads.json, #1035), and each junction's controller: its
-signal groups, their conflicts and the trolley wire contacts (junctions: data/city.junctions.json, #33). After the lines' heights, which write the city's with them, the
+signal groups, their conflicts and the trolley wire contacts (junctions: data/city.junctions.json, #33), and a plan of
+each for the controller core (junction_plan --records: data/city.plans.json, its stages, intergreens and least greens, which the
+page runs with `?core=1` alone, #33). After the lines' heights, which write the city's with them, the
 structures under every edge (edge_structures: data/city.decks.json) and its cross level (edge_cross_level:
 data/city.crosslevel.json): both read the built top of rail; then the city's street surface (street_profile --city:
 data/city.streets.*, 2,580 squares of 300 m in a pool, what a tile's ground reads as a line's reads its own, #715
@@ -319,6 +321,7 @@ CITY = [(["track_graph.py"], "track_graph.log", "the track graph"),
         (["ipr_track_scheme.py"], "ipr_track_scheme.log", "the track surfaces by IPR's network scheme"),
         (["edge_styles.py"], "edge_styles.log", "the track styles of every edge"),  # (the survey's areas; the lidar before ipr_pits)
         (["edge_beds.py"], "edge_beds.log", "the beds of every edge"),  # (the styles, the survey's areas; #715 stage C)
+        (["track_frame.py"], "track_frame.log", "the tracks' frame for the beds' pattern"),  # (the styles, the beds; #1407)
         (["edge_cant.py"], "edge_cant.log", "the cant of every edge"),  # (the speeds, platforms, roads, the routes' ends)
         (["features.py", "--city"], "city_features.log", "the city's placed objects"),  # (the survey's shelters, the platforms; #973)
         (["tram_feed.py"], "tram_feed.log", "the trams' timetable package"),  # (the page's runs and run cards, #985)
@@ -336,10 +339,13 @@ CITY = [(["track_graph.py"], "track_graph.log", "the track graph"),
         (["edge_drive.py"], "edge_drive.log", "the edges' driving facts"),
         # (the graph and OSM's extract alone: a place's street and quarter on the page; #1107)
         (["city_names.py"], "city_names.log", "the names of the streets along the tracks and of the quarters"),
-        # (the placement's heads, the road graph's crossings, the features' survey points, the routes; #1035)
+        # (the placement's heads, the road graph's crossings, the features' survey points, the routes; the survey's areas
+        # and the track styles for what carries them, tools/signal_carriers.py; #1035)
         (["city_heads.py"], "city_heads.log", "the tram heads where they stand"),
         # (the heads, the road graph, the routes: each junction's signal groups, conflicts and wire contacts; #33)
-        (["junctions.py"], "junctions.log", "the junctions' controllers")]
+        (["junctions.py"], "junctions.log", "the junctions' controllers"),
+        # (the records, the placement's on-demand crossing, the heads' stop lines, the routes' trips, truth.json's facts; #33)
+        (["junction_plan.py", "--records"], "junction_plan.log", "the junctions' plans")]
 # The city's steps after the lines' heights (line_heights writes data/city.heights.json with the lines'): they read it.
 CITY_AFTER = [(["deck_fit.py", "--city"], "city_deck_fit.log", "the city's decks laid to their ways"),  # (the rails first, #1018)
               (["edge_structures.py"], "edge_structures.log", "the structures under every edge"),
@@ -365,7 +371,8 @@ CITY_AFTER = [(["deck_fit.py", "--city"], "city_deck_fit.log", "the city's decks
 WAITS = {
     "track_graph": (), "tram_feed": (),
     "osm_speeds": ("track_graph",), "graph_structures": ("track_graph",), "cant": ("track_graph",),
-    "geoportal": ("track_graph",), "city_landmarks": ("track_graph",), "street_graph": ("track_graph",),
+    "geoportal": ("track_graph",), "city_landmarks": ("track_graph",),
+    "street_graph": ("track_graph", "graph_structures", "dtm"),   # (the tunnels and the decks over them, #449)
     "stop_depots": ("track_graph", "city_platforms"), "city_names": ("track_graph",),
     "loop_rests": ("track_graph", "graph_routes", "osm_speeds", "stop_depots",   # (vehicle_runs reads the depots)
                    "city_placement", "street_graph"),   # (the placement's stops, the roads' crossings)
@@ -375,14 +382,16 @@ WAITS = {
     "ipr_track_scheme": ("track_graph", "city_platforms"),
     "edge_styles": ("dtm", "ipr_track_scheme", "osm_speeds", "graph_structures"),
     "edge_beds": ("dtm", "edge_styles"),
+    "track_frame": ("dtm", "edge_styles", "edge_beds"),
     "edge_cant": ("city_platforms", "graph_routes", "ipr_track_scheme", "osm_speeds", "graph_structures"),
     "features": ("cant", "dtm", "city_platforms", "graph_structures"),
     "city_placement": ("dtm", "city_platforms", "graph_routes", "osm_speeds", "tram_feed", "features",
                        "graph_structures",    # (the bridges and tunnels: a street over or under the track, #1234)
                        "geoportal"),          # (the buildings the switches' lamps keep out of, #1252)
     "track_plates": ("track_graph", "features", "city_placement"),
-    "city_heads": ("dtm", "features", "street_graph", "city_placement", "graph_routes"),
+    "city_heads": ("dtm", "features", "street_graph", "city_placement", "graph_routes", "edge_styles"),
     "junctions": ("city_heads", "street_graph", "graph_routes"),
+    "junction_plan": ("junctions", "city_placement", "city_heads", "graph_routes", "track_graph"),
 }
 # (after the heights: the decks' fit rewrites the survey's file, so what reads the survey there waits for it, the wire
 # too: its tunnels are the survey's underground areas no deck covers, #1152; the limits read neither the decks nor the

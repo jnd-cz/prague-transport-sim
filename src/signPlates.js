@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The driver's signs as plates of one atlas (#1521), behind the switch `?gfx=signs` on the city's page: every speed and
-// gradient board, contact sign, receiver's sign and speed switch's number plate that src/cityTrackSigns.js would draw one
-// by one (two draw calls and a canvas texture each, #1556), and the signs of data/city.plates.json (tools/track_plates.py):
+// The driver's signs as plates of one atlas (#1521), on the city's page unless `?gfx=nosigns` or the menu's
+// tick turns them off: every speed and gradient board, contact sign, receiver's sign and speed switch's number plate
+// that src/cityTrackSigns.js would draw one by one (two draw calls and a canvas texture each, #1556), and the signs of data/city.plates.json (tools/track_plates.py):
 // the section insulators' diamonds, the radio receivers' signs, those only a photo shows. All of them in two draw calls:
 // - near, within DETAIL m of the tram: the plate with its fixings, a clamp and a rod (or one near each end of a wide
 //   plate) up to the span it hangs from, or its pole;
@@ -13,7 +13,7 @@
 // clearance, else on a pole. A diamond hangs where the build put it, DIAMOND_UP m over the rails. How large: SCALE.
 // The receiver's sign stands with the radio only (the contact's sign without), at the build's place and not RADIO_BACK m
 // before the fork. A board whose face the atlas lacks stays src/cityTrackSigns.js's.
-// The switch's files are fetched with it on only, so the page's first load is the same without.
+// Its files are fetched with a ride, and not at all with the plates off.
 import * as THREE from 'three';
 import { tramClearance } from './tram.js';
 import { SIGN_SCALE } from './speedSigns.js';
@@ -194,15 +194,17 @@ export class SignPlates {
     if (r.slot) return r.slot;
     const S = this.signs, [kind] = r.key.split(':'), k = SCALE[kind] ?? SIGN_SCALE;
     const [u, v, cw, ch, mw, mh, hangers] = this.atlas.cells[r.key], [W, H] = this.atlas.size, w = mw * k, h = mh * k;
-    const dir = r.dir || 1, span = r.at ? null : S._span(r.edge, r.m, dir, r.after, r.reach), at = span ? span.m : r.m;
-    const zt = S.z(r.edge, at);
+    const span = r.at ? null : S._span(r.edge, r.m, r.dir || 1, r.after, r.reach), at = span ? span.m : r.m;
+    // (a span past its edge's end is on the next edge, the way read there: src/cityTrackSigns.js _spanPast)
+    const edge = span?.e ?? r.edge, dir = span?.dir ?? (r.dir || 1);
+    const zt = S.z(edge, at);
     if (!Number.isFinite(zt)) return null;
-    const q = S._at(r.edge, at, dir);
+    const q = S._at(edge, at, dir);
     let { x, y } = q, top, up = 0, down = 0, hang = hangers, rope = null;
     if (r.at) {
       [x, y] = r.at; top = DIAMOND_UP + h / 2; up = 0.25; hang = 1;
     } else {
-      const lat = span ? tramClearance({ radiusAt: () => S._radius(r.edge, at) }, 0) + Math.max(0.2, w / 2) : STAND;
+      const lat = span ? tramClearance({ radiusAt: () => S._radius(edge, at) }, 0) + Math.max(0.2, w / 2) : STAND;
       x += q.hy * lat; y -= q.hx * lat;
       if (span) {
         rope = S.rope(x, y);

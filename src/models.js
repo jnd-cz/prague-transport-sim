@@ -2,6 +2,7 @@
 // Low-poly models built from primitives: cars, pedestrians, signals and signs; the T3 sets (the built-in car
 // in src/t3simple.js, rigged glTF vehicles as the hybrid in src/rigged.js, conflig's classic loaded here).
 import * as THREE from 'three';
+import { loadSignFont, tramMatrix } from './passengerSigns.js';
 import { riggedReady, riggedIds, loadRigged, makeRiggedSet, setRiggedLine, poseRigged, forgetRigged } from './rigged.js';
 import { localUrl } from './localFiles.js';
 import { makeSimpleSet, poseSimple, detailSimple, ROUTE_BOX, MIRROR_EYE } from './t3simple.js';
@@ -12,7 +13,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { signalsAt, updateLights, lightsForCar, mergeLamps, carLamps, setLamps, beamsMesh } from './lamps.js';
 import { CAR_PITCH, VEHICLE_TYPES } from './tram.js';
 import { drawCallSignal, drawSwitchSignal } from './ledPanels.js';
+import { LABEL, fillMiddle } from './fonts.js';
 import { drawSign, drawLedPanel, drawNumberPlate, shownSize, SIGN_SCALE } from './speedSigns.js';
+import { gltfLoader } from './later.js';
 
 const lambert = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
 
@@ -83,11 +86,25 @@ export function setOpacity(obj, a) {
   });
 }
 
-function canvasTexture(w, h, draw) {
+function canvasTexture(w, h, draw, led = false) {
   const cv = document.createElement('canvas');
   cv.width = w; cv.height = h;
-  draw(cv.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(cv);
+  const paint = () => draw(cv.getContext('2d'), w, h);
+  if (!led || tramMatrix) paint();
+  else {
+    // The returned canvas is immediately usable. Repaint only this texture,
+    // never a replacement belonging to a later destination or vehicle.
+    let disposed = false;
+    const cancel = () => { disposed = true; };
+    t.addEventListener('dispose', cancel);
+    t.userData.ready = loadSignFont().then(() => {
+      t.removeEventListener('dispose', cancel);
+      if (disposed || !tramMatrix) return;
+      paint();
+      t.needsUpdate = true;
+    });
+  }
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
   return t;
@@ -111,31 +128,29 @@ function numberTexture(line, w, h, fg, bg, fill = 0.85) {
     g.fillStyle = fg;
     const text = String(line);
     let size = h * fill;
-    g.font = `bold ${size}px "Arial Narrow", Arial, sans-serif`;
-    while (g.measureText(text).width > w * 0.86 && size > 10) { size -= 2; g.font = `bold ${size}px "Arial Narrow", Arial, sans-serif`; }
+    g.font = `bold ${size}px ${LABEL}`;
+    while (g.measureText(text).width > w * 0.86 && size > 10) { size -= 2; g.font = `bold ${size}px ${LABEL}`; }
     g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText(text, w / 2, h / 2 + h * 0.04);
+    fillMiddle(g, text, w / 2, h / 2);
   });
 }
-// A T3M's displays are green dot-matrix LEDs (the maintainer's photos of 8015 and 8080, 2026-11-09: the top number plate
-// and the panel with the destination and the next stop): the text drawn in white on black, then sampled into round
-// diodes on a pitch, lit where the text covers their centre, dim where not.
-function ledDots(g, w, h, pitch, draw) {
-  const src = document.createElement('canvas');
-  src.width = w; src.height = h;
-  const s = src.getContext('2d');
-  s.fillStyle = '#000'; s.fillRect(0, 0, w, h);
-  s.fillStyle = '#fff'; s.textBaseline = 'middle';
-  draw(s, w, h);
-  const px = s.getImageData(0, 0, w, h).data;
-  g.fillStyle = '#0a0f0a'; g.fillRect(0, 0, w, h);
-  for (let y = pitch / 2; y < h; y += pitch) for (let x = pitch / 2; x < w; x += pitch) {
-    g.fillStyle = px[(Math.floor(y) * w + Math.floor(x)) * 4] > 110 ? '#a8f06e' : '#172414';
-    g.beginPath(); g.arc(x, y, pitch * 0.38, 0, 2 * Math.PI); g.fill();
+// The simple T3 uses the same physical masks as the city renderer (#1572).
+// Preserve its existing card atlas, rounded rim and fade. A changed sign pays
+// for two paths once, after which hardware mipmaps handle projected coverage.
+function greenDots(g, w, h, width, role, line, dest = '', next = '') {
+  const height = 19, data = tramMatrix({ family: 'buse', role, width, height, line, dest, next, phase: 0 });
+  const dx = w / width, dy = h / height, r = Math.min(dx, dy) * 0.437;
+  g.fillStyle = '#14191b'; g.fillRect(0, 0, w, h);
+  for (const lit of [false, true]) {
+    g.beginPath();
+    for (let i = 0; i < data.length; i++) {
+      if (!!data[i] !== lit) continue;
+      const x = (i % width + 0.5) * dx, y = (Math.floor(i / width) + 0.5) * dy;
+      g.moveTo(x + r, y); g.arc(x, y, r, 0, Math.PI * 2);
+    }
+    g.fillStyle = lit ? '#bde451' : '#1b2219'; g.fill();
   }
 }
-const ledFace = (w, h, pitch, draw) => canvasTexture(w, h, (g) => ledDots(g, w, h, pitch, draw));
 // The route box on the built-in car's front cap (src/t3simple.js ROUTE_BOX): in a dark rim, white digits on DPP
 // blue, or a T3M's green display; the corners square on a T3, rounded on a T3SUCS and a T3M (maintainer,
 // 2026-11-10: a T3SUCS's plate sits behind a window of the shape of a T3M's display), clear outside them (the plate's material tests the alpha). The digits 0.8 of
@@ -151,7 +166,7 @@ function routeBoxTexture(line, variant) {
     g.beginPath(); g.roundRect(rim, rim, w, h, Math.max(0, r - rim)); g.clip();
     g.translate(rim, rim);
     if (variant === 'T3M') {
-      ledDots(g, w, h, 5, (s) => { s.font = `bold ${h * 0.8}px "Arial Narrow", Arial, sans-serif`; s.textAlign = 'center'; s.fillText(text, w / 2, h / 2 + 4); });
+      greenDots(g, w, h, 28, 'number', line);
     } else {
       g.fillStyle = DPP_BLUE; g.fillRect(0, 0, w, h);
       g.fillStyle = '#ffffff';
@@ -163,29 +178,18 @@ function routeBoxTexture(line, variant) {
       g.fillText(text, 0, 0);
     }
     g.restore();
-  });
+  }, variant === 'T3M');
 }
 // the T3M's side panel: the route number large on the left, the destination over the next stop beside it (each only
 // when the set has it)
 function ledPanelTexture(line, dest, next) {
-  return ledFace(512, 160, 4, (s, w, h) => {
-    const fit = (text, x, y, size, max, weight = 'bold') => {
-      let px = size;
-      do { s.font = `${weight} ${px}px "Arial Narrow", Arial, sans-serif`; px -= 2; } while (s.measureText(text).width > max && px > 12);
-      s.fillText(text, x, y);
-    };
-    s.textAlign = 'center';
-    fit(String(line), 76, h / 2 + 6, 134, 140);
-    s.textAlign = 'left';
-    if (dest) fit(dest.toUpperCase(), 168, next ? 48 : h / 2 + 4, 60, w - 180);
-    if (next) fit(next, 168, 118, 44, w - 180, 'normal');
-  });
+  return canvasTexture(560, 95, (g, w, h) => greenDots(g, w, h, 112, 'side', line, dest, next), true);
 }
 const mirrorPlateTexture = (line) => numberTexture(line, 104, 128, '#ffffff', DPP_BLUE, 0.85);
 // in the rear window: navy on white, or a T3M's green display as on its front (#600, a tester's note of 2026-11-14:
 // "The end panel with line number on T3M type should be same led dot style as in front")
 const rearPlateTexture = (line, variant) => variant === 'T3M'
-  ? ledFace(144, 128, 5, (s, w, h) => { s.font = `bold ${h * 0.8}px "Arial Narrow", Arial, sans-serif`; s.textAlign = 'center'; s.fillText(String(line), w / 2, h / 2 + 4); })
+  ? canvasTexture(168, 114, (g, w, h) => greenDots(g, w, h, 28, 'number', line), true)
   : numberTexture(line, 144, 128, '#1d3f86', '#f4f4f0', 1.0);
 const runCardTexture = (run) => numberTexture(run, 112, 72, '#f4f4f0', '#151515', 0.8);
 // the destination in capitals on two lines when it is more than one word (split nearest the middle)
@@ -212,9 +216,9 @@ function destinationTexture(name) {
     g.textBaseline = 'middle';
     let size = lines.length > 1 ? 46 : 56;
     const fit = () => lines.every((l) => g.measureText(l).width < w - 28);
-    g.font = `bold ${size}px "Arial Narrow", Arial, sans-serif`;
-    while (!fit() && size > 14) { size -= 2; g.font = `bold ${size}px "Arial Narrow", Arial, sans-serif`; }
-    lines.forEach((l, i) => g.fillText(l, w / 2, h / 2 + (i - (lines.length - 1) / 2) * size * 1.05 + 2));
+    g.font = `bold ${size}px ${LABEL}`;
+    while (!fit() && size > 14) { size -= 2; g.font = `bold ${size}px ${LABEL}`; }
+    lines.forEach((l, i) => fillMiddle(g, l, w / 2, h / 2 + (i - (lines.length - 1) / 2) * size * 1.05));
   });
 }
 
@@ -346,7 +350,7 @@ export function vehicleFit(v) {
 const gltfProtos = new Map();
 const TURN = { '+Z': 0, '+X': -Math.PI / 2, '-Z': Math.PI, '-X': Math.PI / 2 };
 async function loadGltfVehicle(v, files) {
-  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+  const GLTFLoader = await gltfLoader();
   const manager = new THREE.LoadingManager();
   manager.setURLModifier((u) => files[u] || localUrl(u));
   const gl = await new GLTFLoader(manager).loadAsync(fileUrl(v, v.model));
@@ -393,7 +397,7 @@ export const RAIL_TOP = 0;         // the wheels stand on the profile: it is the
 
 // files: { url: blob URL } of parts already downloaded (the loading screen counts their bytes)
 export async function loadDetailedT3(url, files = {}) {
-  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+  const GLTFLoader = await gltfLoader();
   const manager = new THREE.LoadingManager();
   manager.setURLModifier((u) => files[u] || localUrl(u));
   const gl = await new GLTFLoader(manager).loadAsync(url);
@@ -653,7 +657,7 @@ export function setConsistLine(model, line, dest = model.userData.dest, run = mo
   }
   if (u.dest !== dest) swap(mats.destMat, destinationTexture(dest));
   if (u.run !== run) swap(mats.runMat, runCardTexture(run));
-  if (u.line !== line || u.dest !== dest) swap(mats.ledMat, ledPanelTexture(line, dest, u.next));
+  if (mats.ledMat && (u.line !== line || u.dest !== dest)) swap(mats.ledMat, ledPanelTexture(line, dest, u.next));
   Object.assign(u, { line, dest, run });
 }
 
@@ -743,7 +747,7 @@ export function makeCar(seed = 0) {
   };
   return g; // facing +Z
 }
-// the box car stretched to a car type's size (src/carTypes.js: its length, width over the tyres, height), the size the
+// the box car stretched to a car type's size (src/carTypes.js: its length, body width, height), the size the
 // traffic rules give it (#250; the box car is 4.3 × 1.8 × 1.58 m)
 export function fitCar(car, type) {
   if (!type) return;
@@ -914,8 +918,8 @@ function numberPlateTexture(text) {
     c.fillStyle = '#f2f2ee'; c.fillRect(0, 0, w, h);
     c.strokeStyle = '#8a8a8a'; c.lineWidth = 3;
     for (let i = 0; i < text.length; i++) c.strokeRect(i * 64 + 1.5, 1.5, 61, h - 3);
-    c.fillStyle = '#141414'; c.font = 'bold 92px Arial Narrow, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    for (let i = 0; i < text.length; i++) c.fillText(text[i], i * 64 + 32, h / 2 + 6, 58);
+    c.fillStyle = '#141414'; c.font = `bold 92px ${LABEL}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (let i = 0; i < text.length; i++) fillMiddle(c, text[i], i * 64 + 32, h / 2 + 1.5, 58);
   }));
   return plateTex.get(text);
 }
@@ -987,9 +991,9 @@ export function makeSpeedSign(v) {
     g.fillStyle = '#111'; g.fillRect(0, 0, w, h);
     g.fillStyle = '#fff'; g.fillRect(10, 10, w - 20, h - 20);
     g.fillStyle = '#111';
-    g.font = 'bold 84px "Arial Narrow", Arial, sans-serif';
+    g.font = `bold 84px ${LABEL}`;
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(String(v), w / 2, h / 2 + 4);
+    fillMiddle(g, String(v), w / 2, h / 2);
   }));
   return signOnPole(tex, 0.36, 0.45, 3.0);
 }
@@ -1023,7 +1027,7 @@ export function makeRadioSwitchSign() {
 
 // A D 1/2 speed or gradient sign (src/speedSigns.js: restriction, end, warning, Rychlostník, "r", zone, the gradient
 // boards) on a pole, SIGN_SCALE times its real size, its bottom edge 2.6 m up (#364). Textures are kept per face, so
-// they are drawn once: after loadFigureFont has settled (src/main.js), or a face keeps the font it was first drawn in.
+// they are drawn once: after fontsReady (src/fonts.js), or a face keeps the font it was first drawn in.
 export function makeSpeedBoard(sign) {
   const { s, ...face } = sign;
   const size = shownSize(face), H = 256, W = Math.round(H * size.w / size.h);

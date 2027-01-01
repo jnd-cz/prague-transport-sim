@@ -55,6 +55,7 @@ RIDES = (("17", "U583Z1P", "U237Z7P"), ("22", "U483Z2P", "U531Z2P"))   # (tools/
 SIDE = 6.0       # m: track this near a strip's axis, and along it, is seen in that strip
 ALIGN = 0.9      # cosine: ... and runs along it
 STEP = 2.0       # m between the samples of the cover
+PAST_END = 0.3   # m past the end of a strip whose length `Seen.ends` knows that it still speaks for
 SHORT = 8.0      # m: a shorter run of track no strip shows gets none of its own (it lies in a switch another strip shows)
 ROW = 80.0       # m a row of a sheet shows
 WIDE = 8.0       # m either side of the axis
@@ -110,6 +111,7 @@ class Seen:
 
     def __init__(self, side=SIDE, align=ALIGN):
         self.side, self.align, self.cells = side, align, {}
+        self.ends = {}     # {strip: its length} of those that meet others end to end on one track: each speaks for its own metres alone
 
     def add(self, k, s, x, y, hx, hy):
         self.cells.setdefault((math.floor(x / self.side), math.floor(y / self.side)), []).append((x, y, hx, hy, k, s))
@@ -123,6 +125,8 @@ class Seen:
                 for px, py, qx, qy, k, s in self.cells.get((u, v), ()):
                     dx, dy = x - px, y - py
                     along, off = dx * qx + dy * qy, dx * qy - dy * qx
+                    if k in self.ends and not -PAST_END <= s + along <= self.ends[k] + PAST_END:
+                        continue
                     if abs(off) <= (reach or self.side) and abs(along) <= STEP and abs(hx * qx + hy * qy) >= self.align:
                         if best is None or abs(off) < abs(best[2]):
                             best = (k, s + along, off)
@@ -286,7 +290,7 @@ def evidence(T, truth, frame, root=ROOT, stores=None, notes=False):
     reports/review/track-style-calibration.json keeps them. With `notes` also the surface cards answered "unsure" with a
     word on it ("note"), and an answer between whose points no tram runs, on the straight line between them ("loose"):
     nothing to judge a reading by, but theirs to be named on a card; and "held": every track the build holds an answer on
-    (tools/track_marks.py `stretch`)."""
+    (tools/track_marks.py `stretch`). `one`: the answer names one track, and says nothing of the one beside it."""
     got = {}
 
     def add(i, answer, pts, what, note="", one=False):
@@ -325,10 +329,12 @@ def evidence(T, truth, frame, root=ROOT, stores=None, notes=False):
         if i in cards:
             add(i, v, xy(cards[i]["between"]), "surface " + cards[i]["what"], note)
     for a in truth["trackPieces"]["answers"]:
+        if str(a.get("source", "")).startswith(SP.PHOTO):    # (a reading's fact, tools/style_second.py: no answer of theirs to judge readings by)
+            continue
         add(a["id"], a["style"], xy(a["between"]), "piece placed" if a.get("placed") else "piece", one="ends" in a)
     passes, out = track_marks.passes_of(T), []
     for e in got.values():
-        pts, one = e.pop("pts"), e.pop("one")
+        pts, one = e.pop("pts"), e["one"]
         parts = between(T, passes, *pts)
         line = parts and SP.line_of(T, parts)
         if line is None and notes:
@@ -642,7 +648,8 @@ def compared(ps, reading):
     "sure"}]: `runs` (`cores`) in metres along its track number `track`, of a double track the one nearer a strip's axis (the
     readers were asked about that one); `twin` how the other track looks along what was read otherwise than built, None
     of a single track (`Reading.twin`); `paved` the share read as flat paving, its kind seen or not; `taken` the
-    stretches within a run that were not read themselves ([from, to, "paved" or "" hidden]) and took its style (`GAP`)."""
+    stretches within a run that were not read themselves ([from, to, "paved" or "" hidden]) and took its style (`GAP`);
+    `raw` what was read before any of that (`Reading.along`)."""
     out = []
     for p in ps:
         best = None
@@ -660,7 +667,7 @@ def compared(ps, reading):
         twin = said and ("differs" if "differs" in said else "unseen" if "unseen" in said else "same")
         taken = [[round(a, 1), round(b, 1), "paved" if st == "paved" else ""] for a, b, st, _ in raw if st in ("paved", "unreadable", None) and b - a >= 0.5
                  and any(r[2] and r[0] - 0.05 <= a and b <= r[1] + 0.05 for r in cores(raw))]
-        out.append({"track": best[1], "runs": cores(raw), "taken": taken, "twin": twin or None, "paved": round(paved, 2), "outcome": how, "sure": sure})
+        out.append({"track": best[1], "runs": cores(raw), "raw": raw, "taken": taken, "twin": twin or None, "paved": round(paved, 2), "outcome": how, "sure": sure})
     return out
 
 
@@ -828,12 +835,23 @@ def to_lay(p, reading, table):
     return out if any(out) else None
 
 
+def defaults(ps):
+    """The pieces the default panels laid, of MIN_CARD m and more. An exact piece of panels within one (data/truth.json
+    `trackPieces`: a crossing's 3.5 m between ballast and ballast at Nadrazi Modrany) neither ends it nor counts as what
+    laid it: the default's metres either side are judged as they were without it, and only they are laid (`on_edges`).
+    As another source's panels it took the photo's ballast off 160 m of track there (#1545). The default's own metres are
+    MIN_CARD and more: a sliver beside a long exact piece goes with it, as a short piece goes with its neighbours."""
+    return [{**p, "by": {"default": p["by"]["default"]}} for p in ps
+            if p["by"].get("default", 0.0) >= SP.MIN_CARD and set(p["by"]) <= {"default", *SP.PINNED}]
+
+
 def settled(T, styles, truth, root=ROOT, frame=None, log=print):
     """The pieces of track only the default laid (`panels` where no fact, source or rule says) that the readings settle
     (the maintainer, 2026-12-24, #1114): [(piece, its comparison, `to_lay`)]. What a card would offer "as read"
     (tools/style_pieces.py `group`: every style read against the built one read for sure and trusted, the other track of
     a double track seen the same, nothing against an answer of the maintainer) on a piece of MIN_CARD m and more, no metre of
-    which anything but the default laid; and not where only the track beside it was looked at (`seen_on`)."""
+    which anything but the default and an exact piece's panels laid (`defaults`); and not where only the track beside it
+    was looked at (`seen_on`)."""
     got = kept(root)
     if got is None:
         return []
@@ -841,7 +859,7 @@ def settled(T, styles, truth, root=ROOT, frame=None, log=print):
         from geo import Frame
         frame = Frame()
     reading, table = got[0], got[1]["agreement"]
-    ps = [p for p in SP.pieces(T, styles) if p["length"] >= SP.MIN_CARD and set(p["by"]) == {"default"}]
+    ps = defaults(SP.pieces(T, styles))
     ev, out, beside = evidence(T, truth, frame, root, notes=True), [], []
     for p, c in zip(ps, compared(ps, reading)):
         if SP.group(p, c, table, SP.answers_at(p, ev, c)) != "offered":

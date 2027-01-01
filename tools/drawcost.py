@@ -93,7 +93,7 @@ def measure(places=("ref",), traffic=("low",), cpus=(1,), hz=30, seconds=20, siz
     try:
         with sync_playwright() as p:
             if browser == "firefox":
-                br, name = p.firefox.launch(headless=False), "Firefox"
+                br, name = gpu.in_english(p.firefox.launch(headless=False)), "Firefox"
             else:
                 br, name = gpu.launch(p, args=["--enable-precise-memory-info"])
             for place in places:
@@ -171,7 +171,7 @@ def main():
     ap.add_argument("--size", default="1920x1080")
     ap.add_argument("--layers", action="store_true")
     ap.add_argument("--rounds", type=int, default=12)
-    ap.add_argument("--params", default="", help="added to the page's address, e.g. gfx=tramdetail")
+    ap.add_argument("--params", default="", help="added to the page's address, e.g. gfx=stops")
     ap.add_argument("--root", default=ROOT)
     ap.add_argument("--browser", choices=("chromium", "firefox"), default="chromium")
     ap.add_argument("--json", default="")

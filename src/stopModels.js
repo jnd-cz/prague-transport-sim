@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The furniture of Prague's tram stops, each thing built in code (#889): the stop post, the shelters, the railings, benches,
 // bins, bicycle stands, bollards, clocks and the departures board, from the dimensions in docs/research/stop-furniture.md.
-// Drawn only with ?gfx=stops (src/tileObjects.js) and in tools/stop_models.py; without either this module is not fetched.
+// Except for the PID boards (#1572), drawn only with ?gfx=stops (src/tileObjects.js) and in tools/stop_models.py.
 //
 // A thing is one geometry at two levels, near and far, drawn as instances (StopKit): y 0 the paving, its length on x, its
 // front +z. All of them share one opaque material with a colour a vertex. A shelter's and a railing's glass is a second
@@ -9,11 +9,15 @@
 // panes are their two rows of dots, so nothing far away is sorted. The stop's name, letter and lines are text, set from
 // one sheet of glyphs for the whole city into quads (Lettering), a small mesh a stop, drawn within SWITCH m.
 //
+// After dark (#1557) the strips under a shelter's ribs, its name, its poster case, a post's sign and a clock's faces are lit
+// from inside with the street lamps, as on the maintainer's night photos; a departures board's writing is lit by day too. The
+// rest takes the street's light, and the strips throw theirs on the platform (roofLights).
+//
 // Where each thing stands, which way it turns and what it says come from the build's records, never from here.
 import * as THREE from 'three';
-import { Solid } from './solids.js';
+import { ShineSolid, shining } from './shine.js';
 import { makeIprBench } from './benches.js';
-import { HEIGHT, LAYOUTS, STANDARD_DEPTH } from './shelters.js';
+import { HEIGHT, LAYOUTS, STANDARD_DEPTH, skyGlass } from './shelters.js';
 import { yaw } from './features.js';
 import { placesOf } from './furniture.js';
 import { shelterOf } from './platforms.js';
@@ -44,7 +48,13 @@ export const DIM = {
 
 const RED = 0xc8141c, WHITE = 0xf4f4f0, PAPER = 0xe9e7df, INK = 0x1c1c1c, BLUE = 0x1d57a5, YELLOW = 0xf2c81d;
 const BLACK = 0x2f3234, NOTICE = 0x6a4c93, ORANGE = 0xe0862c, PALE = 0xdfe3cc, WOOD = 0x8f5636, CONCRETE = 0xa7a49b, STEEL = 0x8d949b;
+const LAMP = 0x959aa6; // a strip's cover, its lamp off: a neutral dark grey seen from below, in the ground's brown light
 const ROOF_FAR = 0x343b3d, DOTS_FAR = 0x6d7578, GREY_BLUE = 0x4a5258, RAIL_RED = 0xc22a26, RAIL_WHITE = 0xe9e9e4, MACHINE = 0xf0b81f;
+
+// how a face shines (src/shine.js): white, whatever its colour; in its own colour; in it, warmer; a letter by day too
+const TUBE = 255, PANEL = 170, WARM = 85, ALWAYS = 85;
+// the light under a shelter's roof: its colour, and each lamp's of about 2 m of roof, against a street lamp's 1.25
+const ROOF_LIGHT = { colour: 0xfff7ee, power: 0.6 };
 
 export const SWITCH = 60; // m from the camera: the near level, the glass and the text inside, the far level outside
 
@@ -60,13 +70,14 @@ function append(s, other, m = null) {
     s.nor.push(v.x, v.y, v.z);
   }
   for (const c of other.col) s.col.push(c);
+  for (const l of other.lit) s.lit.push(l);
   for (const i of other.idx) s.idx.push(i + i0);
   return s;
 }
 // three's own geometry, indexed or not, in the colour set
 function absorb(s, g) {
   const i0 = s.pos.length / 3, p = g.attributes.position, n = g.attributes.normal;
-  for (let i = 0; i < p.count; i++) { s.pos.push(p.getX(i), p.getY(i), p.getZ(i)); s.nor.push(n.getX(i), n.getY(i), n.getZ(i)); s.col.push(...s.rgb); }
+  for (let i = 0; i < p.count; i++) { s.pos.push(p.getX(i), p.getY(i), p.getZ(i)); s.nor.push(n.getX(i), n.getY(i), n.getZ(i)); s.col.push(...s.rgb); s.lit.push(s.shines); }
   for (let i = 0; i < (g.index?.count ?? p.count); i++) s.idx.push(i0 + (g.index ? g.index.getX(i) : i));
   return s;
 }
@@ -101,14 +112,14 @@ function pictogram(s, x, y, w, z) {
 
 // the sign and the name's case, about x 0
 function head(far) {
-  const s = new Solid(), W = DIM.postWidth, z = DIM.signDepth / 2, zc = DIM.postDepth / 2, half = DIM.signFace / 2, y = (DIM.sign[0] + DIM.sign[1]) / 2, [n0, n1] = DIM.nameCase;
+  const s = new ShineSolid(), W = DIM.postWidth, z = DIM.signDepth / 2, zc = DIM.postDepth / 2, half = DIM.signFace / 2, y = (DIM.sign[0] + DIM.sign[1]) / 2, [n0, n1] = DIM.nameCase;
   upright(s.paint(RED), 0, DIM.sign, 0, W, DIM.signDepth);
   upright(s, 0, DIM.nameCase, 0, W, DIM.postDepth);
   face(s.paint(WHITE), -0.255, 0.255, n0 + 0.02, n1 - 0.02, zc + LAYER);
   const squares = far ? [[BLUE, 1], [WHITE, 0.78]] : [[WHITE, 1], [BLUE, 0.95], [WHITE, 0.76]];
-  squares.forEach(([c, r], i) => face(s.paint(c), -half * r, half * r, y - half * r, y + half * r, z + (i + 1) * LAYER));
+  s.shine(PANEL, () => squares.forEach(([c, r], i) => face(s.paint(c), -half * r, half * r, y - half * r, y + half * r, z + (i + 1) * LAYER)));
   if (far) return face(s.paint(INK), -0.15, 0.15, y - 0.03, y + 0.04, z + 3 * LAYER);
-  pictogram(s, 0, y - 0.02, 0.32, z + 4 * LAYER);
+  s.shine(PANEL, () => pictogram(s, 0, y - 0.02, 0.32, z + 4 * LAYER));
   return face(s.paint(0xb9b9b4), -0.24, 0.24, 2.545, 2.549, zc + 2 * LAYER);
 }
 
@@ -118,7 +129,7 @@ const CASE_Z = DIM.postDepth / 2 - 0.01;
 
 // the frame with what hangs in it below the head, up to `top`; facing +z. `bare`: no cases
 function frame(top, far, bare = false) {
-  const s = new Solid().paint(RED), W = DIM.postWidth, r = DIM.postRail, D = DIM.postDepth, inner = W - 2 * r;
+  const s = new ShineSolid().paint(RED), W = DIM.postWidth, r = DIM.postRail, D = DIM.postDepth, inner = W - 2 * r;
   if (far) {
     for (const k of [-1, 1]) upright(s, k * (W - r) / 2, [0, top], 0, r, D, 'y-');
     upright(s, 0, bare ? [1.76, 1.82] : [0.89, top], 0, inner, 2 * CASE_Z, 'x+x-');
@@ -156,7 +167,7 @@ function frame(top, far, bare = false) {
 }
 
 function post(kind, far) {
-  const s = new Solid();
+  const s = new ShineSolid();
   if (kind !== 'island') return append(append(s, frame(DIM.nameCase[0] + 0.01, far, kind === 'exit')), head(far));
   // on an island the frame stands in the railing's line, its cases to the platform, and carries the head out over it
   const f = frame(DIM.islandFrame, far);
@@ -171,19 +182,25 @@ const ribsOf = (L) => { const x0 = L.supports[0], n = DIM.shelterRibs[L.length >
 const roofAt = (f, z) => HEIGHT - DIM.shelterRise * (f.front - z) / (f.front - f.wall);
 
 function shelter(kind, far) {
-  const s = new Solid().paint(BLACK), f = outlineOf(kind), { L, back, front, wall } = f, xs = L.supports, x0 = xs[0], x1 = xs.at(-1), half = L.length / 2, r = DIM.shelterPost / 2;
+  const s = new ShineSolid().paint(BLACK), f = outlineOf(kind), { L, back, front, wall } = f, xs = L.supports, x0 = xs[0], x1 = xs.at(-1), half = L.length / 2, r = DIM.shelterPost / 2;
   const [g0, g1] = DIM.glass, [f0, f1] = DIM.fascia;
   for (const x of xs) {
     if (far) upright(s, x, [0, 2.3], back, 0.12, 0.12, 'y-y+');
     else s.tube([x, 0, back], [x, 2.20, back], r, r, 8);
   }
-  if (far) plate(s.paint(ROOF_FAR), [[wall, roofAt(f, wall) - 0.08], [front, HEIGHT - 0.045], [front, HEIGHT], [wall, roofAt(f, wall)]], -half, half).paint(BLACK);
-  else {
-    // ribs under the glass, thinner to the front (the strip of light under each: shelterGlass); the ends a broad shell over the columns
+  // (the strip of light under a rib, on its underside `under`)
+  const strips = (under) => s.paint(LAMP).shine(TUBE, () => { for (const x of ribsOf(L)) s.quad([x - 0.015, under(z0), z0], [x + 0.015, under(z0), z0], [x + 0.015, under(z1), z1], [x - 0.015, under(z1), z1]); }).paint(BLACK);
+  const z0 = back + 0.12, z1 = front - 0.07;
+  if (far) {
+    plate(s.paint(ROOF_FAR), [[wall, roofAt(f, wall) - 0.08], [front, HEIGHT - 0.045], [front, HEIGHT], [wall, roofAt(f, wall)]], -half, half);
+    strips((z) => roofAt(f, wall) - 0.08 + (z - wall) / (front - wall) * (HEIGHT - 0.045 - roofAt(f, wall) + 0.08) - 2 * LAYER);
+  } else {
+    // ribs under the glass, thinner to the front; the ends a broad shell over the columns
     const rib = (x, w, d) => plate(s, [[wall + 0.02, roofAt(f, wall) - d], [back + 0.35, roofAt(f, back + 0.35) - d], [front - 0.01, HEIGHT - 0.035], [front - 0.01, HEIGHT - 0.004], [wall + 0.02, roofAt(f, wall) - 0.004]], x - w / 2, x + w / 2);
     const shell = half - x1 + r, d = 0.075;
     for (const k of [-1, 1]) rib(k * (half - shell / 2), shell, 0.10);
     for (const x of ribsOf(L)) rib(x, 0.05, d);
+    strips((z) => roofAt(f, z) - d + Math.max(0, z - back - 0.35) / (front - 0.01 - back - 0.35) * 0.04 - 3 * LAYER);
     s.box([0, HEIGHT - 0.022, front - 0.005], [L.length, 0.044, 0.03]).box([0, roofAt(f, wall) - 0.05, wall + 0.01], [L.length, 0.10, 0.02]);
     // the flare: each column's top forward into the roof
     for (const x of xs) plate(s, [[back - r, 2.10], [back + r, 2.10], [back + 0.40, 2.31], [back - r, 2.34]], x - r, x + r);
@@ -227,14 +244,14 @@ function seat(s, x, back, far) {
 function advert(s, x, back, far) {
   const [g0, g1] = DIM.glass, z = back + 1.35 / 2, w = 0.59, y0 = 0.42, y1 = 2.12, e = 0.068;
   s.box([x, (g0 + g1) / 2, z], [0.13, g1 - g0 + 0.06, 1.35]).paint(0xd6dad7);
-  s.quad([x + e, y0, z + w], [x + e, y0, z - w], [x + e, y1, z - w], [x + e, y1, z + w]);
-  s.quad([x - e, y0, z - w], [x - e, y0, z + w], [x - e, y1, z + w], [x - e, y1, z - w]).paint(BLACK);
+  s.shine(PANEL, () => s.quad([x + e, y0, z + w], [x + e, y0, z - w], [x + e, y1, z - w], [x + e, y1, z + w])
+    .quad([x - e, y0, z - w], [x - e, y0, z + w], [x - e, y1, z + w], [x - e, y1, z - w])).paint(BLACK);
   if (!far) for (const k of [-0.5, 0.5]) s.box([x, 0.1, z + k], [0.09, 0.2, 0.09], 'y+y-');
 }
 
 // the older shelter: a square steel frame, a barrel roof in two steps, a slab under it
 function oldShelter(far) {
-  const s = new Solid(), [w, d, h] = DIM.oldShelter, x = w / 2 - 0.05, z = d / 2 - 0.05, t = 0.08, n = far ? 3 : 6, deep = d / 2 + 0.08;
+  const s = new ShineSolid(), [w, d, h] = DIM.oldShelter, x = w / 2 - 0.05, z = d / 2 - 0.05, t = 0.08, n = far ? 3 : 6, deep = d / 2 + 0.08;
   s.paint(CONCRETE).box([0, 0.05, 0], [w + 0.2, 0.10, d + 0.2], 'y-').paint(GREY_BLUE);
   for (const [px, pz] of [[-x, -z], [x, -z], [-x, z], [x, z]]) upright(s, px, [0.1, h], pz, t, t, 'y-');
   for (const y of far ? [h] : [0.22, 1.2, h]) {
@@ -263,7 +280,7 @@ function oldShelter(far) {
 // ---- the railings: a bay of 2 m or 1 m along x, both sides alike
 
 function rail(kind, short, far) {
-  const s = new Solid(), L = short ? 1 : DIM.railBay, R = DIM.railTube / 2, r = DIM.railInfill / 2, y = DIM.railHeight - R, x = L / 2 - R, n = far ? 3 : 8, m = far ? 3 : 6;
+  const s = new ShineSolid(), L = short ? 1 : DIM.railBay, R = DIM.railTube / 2, r = DIM.railInfill / 2, y = DIM.railHeight - R, x = L / 2 - R, n = far ? 3 : 8, m = far ? 3 : 6;
   const run = (h, rad, sides, a = -L / 2, b = L / 2) => s.tube([a, h, 0], [b, h, 0], rad, rad, sides, 3);
   if (kind === 'red-white') {
     // (painted a metre red, a metre white; a post in the middle of a bay)
@@ -297,7 +314,7 @@ function rail(kind, short, far) {
 
 // the city's litter bin: an oval body of expanded metal, a sloped hood on two arms
 function bin(far) {
-  const s = new Solid(), [w, d, h] = DIM.bin, n = far ? 6 : 16, top = 0.80, e = (v) => Math.sign(v) * Math.abs(v) ** 0.6;
+  const s = new ShineSolid(), [w, d, h] = DIM.bin, n = far ? 6 : 16, top = 0.80, e = (v) => Math.sign(v) * Math.abs(v) ** 0.6;
   const at = (i, k, y) => { const a = 2 * Math.PI * (i % n) / n; return [e(Math.cos(a)) * w / 2 * k, y, e(Math.sin(a)) * d / 2 * k]; };
   const wall = (k0, y0, k1, y1) => { for (let i = 0; i < n; i++) s.quad(at(i + 1, k0, y0), at(i, k0, y0), at(i, k1, y1), at(i + 1, k1, y1)); };
   s.paint(BLACK);
@@ -316,7 +333,7 @@ function bin(far) {
 }
 
 function concreteBench(far) {
-  const s = new Solid().paint(CONCRETE), [L, d, h] = DIM.concreteBench, z0 = -d / 2, t = 0.05;
+  const s = new ShineSolid().paint(CONCRETE), [L, d, h] = DIM.concreteBench, z0 = -d / 2, t = 0.05;
   for (const x of [-L / 2 + 0.22, L / 2 - 0.22]) {
     plate(s, [[z0 + 0.06, 0], [d / 2 - 0.05, 0], [d / 2, 0.40], [z0 + 0.12, 0.38]], x - t, x + t);
     plate(s, [[z0 + 0.06, 0.36], [z0 + 0.18, 0.38], [z0 + 0.06, h], [z0, h]], x - t, x + t);
@@ -329,7 +346,7 @@ function concreteBench(far) {
 }
 
 function iprBench(variant, far) {
-  const s = new Solid(), flat = variant === 'backless';
+  const s = new ShineSolid(), flat = variant === 'backless';
   if (far) {
     // (its outline alone: two ends, the seat, the back leaning on the ends' tops)
     s.paint(BLACK);
@@ -350,21 +367,21 @@ function iprBench(variant, far) {
 function cycleStand(far) {
   const [w, h] = DIM.cycleStand, r = DIM.cycleTube / 2, x = w / 2 - r, y = h - r, c = 0.09, k = 0.3 * c;
   const line = far ? [[-x, 0], [-x, y], [x, y], [x, 0]] : [[-x, 0], [-x, y - c], [-x + k, y - k], [-x + c, y], [x - c, y], [x - k, y - k], [x, y - c], [x, 0]];
-  return new Solid().paint(BLACK).pipe(line, r, far ? 3 : 6);
+  return new ShineSolid().paint(BLACK).pipe(line, r, far ? 3 : 6);
 }
 function bollard(far) {
-  const s = new Solid().paint(BLACK), [w, h] = DIM.bollard;
+  const s = new ShineSolid().paint(BLACK), [w, h] = DIM.bollard;
   s.box([0, h / 2, 0], [w, h, 0.06], 'y-');
   return far ? s : s.paint(RAIL_WHITE).box([0, h - 0.16, 0], [w + 0.002, 0.05, 0.062], 'y+y-');
 }
 
-// the departures board, its own post at its right end; what it says is Lettering's
+// the departures board, its own post at its right end; src/pidBoards.js adds the active faces
 function board(far) {
-  const s = new Solid().paint(BLACK), [w, h, y0] = DIM.board, x = w / 2 - 0.08, a = x - 0.07, b = 0.1 - w / 2;
+  const s = new ShineSolid().paint(BLACK), [w, h, y0] = DIM.board, x = w / 2 - 0.08, a = x - 0.07, b = 0.1 - w / 2;
   upright(s, 0, [y0, y0 + h], 0, w, 0.14);
   upright(s, x, [0, y0], 0, 0.14, 0.14, 'y+y-');
   face(s.paint(0x0b0d10), -w / 2 + 0.05, w / 2 - 0.05, y0 + 0.05, y0 + h - 0.05, 0.07 + LAYER);
-  if (far) return face(s.paint(PALE), -w / 2 + 0.12, w / 2 - 0.3, y0 + 0.25, y0 + 0.29, 0.07 + 2 * LAYER);
+  if (far) return s; // The PID face keeps its mean light at distance.
   // (a wedge under it, from its free end to the post)
   s.paint(BLACK).fan([[a, y0 - 0.12, 0.05], [a, y0, 0.05], [b, y0, 0.05]]).fan([[a, y0, -0.05], [a, y0 - 0.12, -0.05], [b, y0, -0.05]]);
   s.quad([b, y0, -0.05], [a, y0 - 0.12, -0.05], [a, y0 - 0.12, 0.05], [b, y0, 0.05]);
@@ -374,12 +391,12 @@ function board(far) {
 
 // three faces round a mast (its own when `pole`), set at a fixed time: no clock in the game runs
 function clock(pole, far) {
-  const s = new Solid(), R = DIM.clockFace / 2, y = DIM.clockAt, out = 0.24, z = out + 0.13, n = far ? 8 : 20;
+  const s = new ShineSolid(), R = DIM.clockFace / 2, y = DIM.clockAt, out = 0.24, z = out + 0.13, n = far ? 8 : 20;
   if (pole) s.paint(BLACK).turned([0, 0, 0], [0, 1, 0], [[0.09, 0], [0.09, 0.9], [0.055, 0.95], [0.055, DIM.clockPole]], far ? 4 : 8, 1);
   for (let i = 0; i < 3; i++) {
-    const one = new Solid();
+    const one = new ShineSolid();
     one.paint(BLACK).tube([0, y, out - 0.02], [0, y, z], R, R, n, 2).ring([0, y, z], [0, 0, 1], R, R - 0.03, n);
-    one.paint(WHITE).disc([0, y, z - 0.004], [0, 0, 1], R - 0.028, n).paint(INK);
+    one.paint(WHITE).shine(WARM, () => one.disc([0, y, z - 0.004], [0, 0, 1], R - 0.028, n)).paint(INK);
     // a bar on the face from a to b m out from its middle, at `deg` clockwise from the top
     const mark = (deg, a, b, w, up) => {
       const f = deg * Math.PI / 180, dx = Math.sin(f), dy = Math.cos(f), q = w / 2, P = (r, k) => [dx * r + dy * k, y + dy * r - dx * k, z + up];
@@ -397,7 +414,7 @@ function clock(pole, far) {
 
 // the ticket machine: a yellow case with a dark column at its right and a screen
 function machine(far) {
-  const s = new Solid(), [w, d, h] = DIM.machine, z = d / 2 + LAYER;
+  const s = new ShineSolid(), [w, d, h] = DIM.machine, z = d / 2 + LAYER;
   s.paint(MACHINE).box([0, h / 2, 0], [w, h, d], 'y-');
   // (the dark unit in the upper half, on the right)
   face(s.paint(BLACK), 0, w / 2 - 0.02, 0.80, h - 0.10, z);
@@ -408,7 +425,7 @@ function machine(far) {
 }
 
 // ---- the glass: panes in one material, one small picture: a pane from DIM.glass's foot to its top, over it a strip of the
-// roof's dark glass, and a white one, which the lights under the ribs take (the material needs no lamp to show them)
+// roof's dark glass. It takes no light of its own; after dark it sinks with the sky's (src/shelters.js skyGlass)
 
 const ROOF_V = 0.125, DOTS = 8; // (the strip's share of the picture; the dots along it, which is then repeated)
 const paneV = (y) => (y - DIM.glass[0]) / (DIM.glass[1] - DIM.glass[0]) * (1 - ROOF_V);
@@ -440,13 +457,10 @@ class Panes {
   }
 }
 function shelterGlass(kind) {
-  const p = new Panes(), f = outlineOf(kind), { L, back, front, wall } = f, xs = L.supports, half = L.length / 2, r = DIM.shelterPost / 2, v = 1 - ROOF_V * 0.7, y = roofAt(f, wall) - 0.002, w = 1 - ROOF_V * 0.12;
+  const p = new Panes(), f = outlineOf(kind), { L, back, front, wall } = f, xs = L.supports, half = L.length / 2, r = DIM.shelterPost / 2, v = 1 - ROOF_V * 0.5, y = roofAt(f, wall) - 0.002;
   for (const [a, b] of L.bays) p.pane([xs[a] + r, back + 0.012], [xs[b] - r, back + 0.012], DIM.glass[0], DIM.fascia[0]);
   for (const x of L.side ? [xs[0], xs.at(-1)] : []) if (!(L.citylight && x < 0)) p.pane([x, back + r], [x, back + L.side], ...DIM.glass);
-  // (the lights after the roof they hang under)
-  const z0 = back + 0.45, z1 = front - 0.35, under = (z) => roofAt(f, z) - 0.075 + (z - back - 0.35) / (front - 0.01 - back - 0.35) * 0.04 - LAYER;
   p.quad([[-half, HEIGHT - 0.002, front], [half, HEIGHT - 0.002, front], [half, y, wall], [-half, y, wall]], [[0, v], [1, v], [1, v], [0, v]]);
-  for (const x of ribsOf(L)) p.quad([[x - 0.015, under(z0), z0], [x + 0.015, under(z0), z0], [x + 0.015, under(z1), z1], [x - 0.015, under(z1), z1]], [[0, w], [0.01, w], [0.01, w], [0, w]]);
   return p;
 }
 function oldGlass() {
@@ -468,7 +482,6 @@ export function glassMaterial() {
   c.width = W; c.height = H;
   ctx.fillStyle = 'rgba(150,172,172,.20)'; ctx.fillRect(0, H * ROOF_V, W, H * (1 - ROOF_V));
   ctx.fillStyle = 'rgba(40,48,47,.80)'; ctx.fillRect(0, 0, W, H * ROOF_V);
-  ctx.fillStyle = '#e8eef0'; ctx.fillRect(0, 0, W, H * ROOF_V * 0.3);
   const dot = (x, y, d) => { ctx.beginPath(); ctx.ellipse(x * W, H * (1 - paneV(y)), d / 2 * across, d / 2 * m, 0, 0, 2 * Math.PI); };
   ctx.strokeStyle = 'rgba(60,66,68,.42)'; ctx.lineWidth = 1.2;
   for (let row = 0; row < 27; row++) for (let k = 0; k <= 16; k++) { dot((k + (row % 2) / 2) / 16, 0.27 + row * 0.075, 0.025); ctx.stroke(); }
@@ -476,7 +489,7 @@ export function glassMaterial() {
   for (const y of DIM.glassDots) for (let k = 0; k < DOTS; k++) { dot((k + 0.5) / DOTS, y, 0.05); ctx.fill(); }
   const map = new THREE.CanvasTexture(c);
   map.colorSpace = THREE.SRGBColorSpace; map.wrapS = THREE.RepeatWrapping; map.anisotropy = 4;
-  return (paneMat = new THREE.MeshBasicMaterial({ name: 'stop glass', map, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }));
+  return (paneMat = skyGlass(new THREE.MeshBasicMaterial({ name: 'stop glass', map, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true })));
 }
 
 // ---- the parts by key
@@ -502,7 +515,8 @@ export function stopPart(key, level = 'near') {
   return made.get(k);
 }
 let solidMat = null;
-export const stopMaterial = () => (solidMat ??= new THREE.MeshLambertMaterial({ name: 'stop furniture', vertexColors: true }));
+export const stopMaterial = () => (solidMat ??= shining(new THREE.MeshLambertMaterial({ name: 'stop furniture', vertexColors: true }), 'stop-furniture',
+  'uLit * (vLit > 0.9 ? vec3(1.35, 1.27, 1.12) : vLit > 0.5 ? diffuseColor.rgb * 1.05 : vLit > 0.1 ? diffuseColor.rgb * vec3(1.0, 0.80, 0.50) : vec3(0.0))'));
 
 // ---- the text: one sheet of glyphs for the whole city
 
@@ -533,24 +547,27 @@ export function glyphSheet() {
   }
   const map = new THREE.CanvasTexture(c);
   map.anisotropy = 4;
-  return (glyphs = { map, at, used: y + CELL, height: SHEET[1], material: new THREE.MeshBasicMaterial({ name: 'stop text', alphaMap: map, vertexColors: true, transparent: true, depthWrite: false }) });
+  return (glyphs = { map, at, used: y + CELL, height: SHEET[1], material: shining(new THREE.MeshLambertMaterial({ name: 'stop text', alphaMap: map, vertexColors: true, transparent: true, depthWrite: false }), 'stop-text',
+    'diffuseColor.rgb * (vLit > 0.9 ? 1.1 * uLit : vLit > 0.1 ? 0.9 : 0.0)') });
 }
 const glyph = (ch) => { const { at } = glyphSheet(); return at.get(ch) ?? at.get('-'); };
 export const textWidth = (text, size) => { let w = 0; for (const ch of String(text)) w += glyph(ch).w * size; return w; };
 
 // quads of glyphs gathered for one mesh; `size`: the em, m (a capital is 0.72 of it)
 export class Lettering {
-  constructor() { this.pos = []; this.uv = []; this.col = []; this.idx = []; this.said = []; }
+  constructor() { this.pos = []; this.nor = []; this.uv = []; this.col = []; this.lit = []; this.idx = []; this.said = []; }
 
-  // `text` with the left end of its baseline (or its middle, `centre`) at [x, y, z] in the frame `m`, narrowed to `max` m
-  write(text, [x, y, z], size, m, { color = INK, max = Infinity, centre = false } = {}) {
+  // `text` with the left end of its baseline (or its middle, `centre`) at [x, y, z] in the frame `m`, narrowed to `max` m;
+  // `shines`: lit from inside, TUBE with the lamps or ALWAYS
+  write(text, [x, y, z], size, m, { color = INK, max = Infinity, centre = false, shines = 0 } = {}) {
     const c = new THREE.Color(color), w = textWidth(text, size), k = Math.min(1, max / w), v = new THREE.Vector3(), px = size / EM;
+    const n = new THREE.Vector3().setFromMatrixColumn(m, 2);
     let q = centre ? x - w * k / 2 : x;
     for (const ch of String(text)) {
       const g = glyph(ch);
       if (ch !== ' ') {
         const a = q - PAD * px * k, b = a + g.box * size * k, y0 = y - (CELL - 1 - BASE) * px, y1 = y + (BASE - 1) * px, i = this.pos.length / 3;
-        for (const [ax, ay] of [[a, y0], [b, y0], [b, y1], [a, y1]]) { v.set(ax, ay, z).applyMatrix4(m); this.pos.push(v.x, v.y, v.z); this.col.push(c.r, c.g, c.b); }
+        for (const [ax, ay] of [[a, y0], [b, y0], [b, y1], [a, y1]]) { v.set(ax, ay, z).applyMatrix4(m); this.pos.push(v.x, v.y, v.z); this.nor.push(n.x, n.y, n.z); this.col.push(c.r, c.g, c.b); this.lit.push(shines / 255); }
         this.uv.push(g.u0, g.v0, g.u1, g.v0, g.u1, g.v1, g.u0, g.v1);
         this.idx.push(i, i + 1, i + 2, i, i + 2, i + 3);
       }
@@ -565,7 +582,9 @@ export class Lettering {
     const g = new THREE.BufferGeometry(), mid = new THREE.Box3().setFromArray(this.pos).getCenter(new THREE.Vector3());
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos.map((v, i) => v - mid.getComponent(i % 3)), 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    g.setAttribute('lit', new THREE.Float32BufferAttribute(this.lit, 1));
     g.setIndex(this.idx);
     g.computeBoundingSphere();
     const mesh = new THREE.Mesh(g, glyphSheet().material);
@@ -605,7 +624,7 @@ function postText(t, kind, m, { name, code, lines = [], request }) {
 function shelterText(t, kind, m, { name }) {
   if (!name || !LAYOUTS[kind]) return t;
   const { L, back } = outlineOf(kind), [a, b] = L.bays[0], w = L.supports[b] - L.supports[a], most = Math.min(3.25, w - 0.174) - 0.094, long = textWidth(name, DIM.shelterName);
-  const size = DIM.shelterName * Math.min(1, most / long), half = (w - most) / 2 + Math.min(long, most) / 2, x = L.supports[a] + Math.max(w * 0.36, half), o = { color: WHITE, centre: true };
+  const size = DIM.shelterName * Math.min(1, most / long), half = (w - most) / 2 + Math.min(long, most) / 2, x = L.supports[a] + Math.max(w * 0.36, half), o = { color: WHITE, centre: true, shines: TUBE };
   const y = (DIM.fascia[0] + DIM.fascia[1]) / 2 - 0.36 * size; // (the capitals' middle in the fascia's)
   t.write(name, [x, y, back + 0.05], size, m, o);
   return t.write(name, [-x, y, -back + 0.05], size, new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().makeRotationY(Math.PI)), o);
@@ -613,9 +632,9 @@ function shelterText(t, kind, m, { name }) {
 // a departures board's first row, the platform's letter and the stop's name; then a row a line
 function boardText(t, m, { name, code, lines = [] }) {
   const [w, h, y0] = DIM.board, z = 0.082, left = -w / 2 + 0.09, y = y0 + h - 0.145;
-  if (code) t.write(DISC, [left + 0.05, y - 0.0137, z], 0.10, m, { color: WHITE, centre: true }).write(code, [left + 0.05, y, z + 0.002], 0.062, m, { centre: true });
-  t.write(name, [left + (code ? 0.14 : 0), y, z], 0.085, m, { color: WHITE, max: w - 0.35 });
-  lines.slice(0, 4).forEach((l, i) => t.write(l, [left, y - 0.13 - i * 0.10, z], 0.09, m, { color: PALE }));
+  if (code) t.write(DISC, [left + 0.05, y - 0.0137, z], 0.10, m, { color: WHITE, centre: true, shines: ALWAYS }).write(code, [left + 0.05, y, z + 0.002], 0.062, m, { centre: true });
+  t.write(name, [left + (code ? 0.14 : 0), y, z], 0.085, m, { color: WHITE, max: w - 0.35, shines: ALWAYS });
+  lines.slice(0, 4).forEach((l, i) => t.write(l, [left, y - 0.13 - i * 0.10, z], 0.09, m, { color: PALE, shines: ALWAYS }));
   return t;
 }
 
@@ -636,6 +655,21 @@ export class StopKit {
     if (!this.texts.has(id)) this.texts.set(id, new Lettering());
     const t = this.texts.get(id);
     if (what === 'post') postText(t, kind, m, says); else if (what === 'shelter') shelterText(t, kind, m, says); else if (what === 'board') boardText(t, m, says);
+  }
+
+  // the lights under the shelters' roofs, for src/lampModels.js LampField.cast
+  roofLights() {
+    const out = [], v = new THREE.Vector3();
+    for (const [key, all] of this.parts) {
+      const kind = key.startsWith('shelter:') ? key.slice(8) : null;
+      if (!LAYOUTS[kind]) continue; // (the older shelter has none)
+      const { L, back, front } = outlineOf(kind), n = Math.round(L.length / 2.3), x0 = L.supports[0], w = L.supports.at(-1) - x0;
+      for (const m of all) for (let i = 0; i < n; i++) {
+        v.set(x0 + w * (i + 0.5) / n, 0, (back + front) / 2).applyMatrix4(m);
+        out.push([v.x, v.z, v.y, HEIGHT - 0.1, ROOF_LIGHT.colour, ROOF_LIGHT.power]);
+      }
+    }
+    return out;
   }
 
   // `near` (src/nearbatch.js NearBatches): both levels, each instance drawn by one of them; without it `level` alone
@@ -692,7 +726,8 @@ export function postKind(sign, railings) {
 // What a tile shows of all this (src/tileObjects.js): the furniture and the shelters of its feature records (`feats`, a
 // Features or null), its stops' signs and rule's shelters (`platforms`, the header of that layer), each where src/furniture.js
 // and src/platforms.js stand theirs; and the clocks. A sign keeps an empty object at its foot, the one `known` (a Map) gives
-// for its stop while the tile is held. near: the page's NearBatches.
+// for its stop while the tile is held. near: the page's NearBatches. Returns { drawn, lights }: what to add to the scene, and the
+// lights under the shelters' roofs (StopKit.roofLights).
 export function stopThings(feats, platforms, known, near) {
   const kit = new StopKit(), at = (x, y, z) => new THREE.Vector3(x, z, -y), of = (kind) => feats?.of(kind) || [], out = [];
   const put = (kind, key) => { for (const [o, turn, x, y, z] of placesOf(kind, of(kind))) { const k = key(o); if (k) kit.put(k, at(x, y, z), turn); } };
@@ -722,5 +757,5 @@ export function stopThings(feats, platforms, known, near) {
   }
   out.push(...kit.meshes({ near }));
   for (const m of out) m.userData.part = 'platforms';
-  return out;
+  return { drawn: out, lights: kit.roofLights() };
 }

@@ -196,13 +196,15 @@ The dead-man pedal, when it is on in the menu, is `Shift` held.
 ### Signals
 
 - Prague tram signals (four lamps: three on top, one below): the two outer top lamps = stop; top middle +
-  bottom = go straight; top left/right + bottom = go left/right; a blinking GO aspect means it is ending.
+  bottom = go straight; top left/right + bottom = go left/right; a blinking GO aspect means it is ending. With a choice
+  in the menu (Gameplay) the call signal tells it instead: it blinks under a steady GO, as DPP's rule book D 1/2 has it.
 - The call signal below shows three LED bars (\ | /): the bar of the coming direction lights yellow once
   the tram is detected and blinks just before GO. Distant signals with a yellow "P" plate stand before
   signals hidden behind curves.
 - Junctions: each signal belongs to a junction controller that serves the trams, the cars and the walkers in
   turn. A tram calls it with its pantograph under a contact in the wire before the junction, and trams have
-  priority; the other trams obey it too. Cross traffic drives along the real crossing street and stops at its
+  priority; the other trams obey it too. If the call signal stays dark, stop just before the signal: once the tram
+  has stood for 10 s, the driver calls by hand. Cross traffic drives along the real crossing street and stops at its
   line while the tram has GO.
 - Interlaced track in Letenská (under the building near Malostranské náměstí): both directions share ~65 m
   of track. Signals at both ends grant the section to one direction at a time, return to STOP behind the
@@ -250,7 +252,8 @@ tram, dark glass is the game.
 - The right rear-view mirror (Z toggles) shows the side of the set and the doors, and nothing but the menus covers
   it. It grows with the window and keeps its field of view.
 - **Outside view** (V): the camera orbits the tram. Drag to turn and tilt it; the wheel or two fingers
-  zoom; a double click brings it back behind the tram.
+  zoom; a double click brings it back behind the tram. The leaves between the camera and the tram
+  are left out, so you see it in an avenue too.
 
 ### Traffic
 
@@ -325,20 +328,23 @@ rolling against the selected direction (30), wheel flats from locked wheels (40)
 points too. Where the run's tram stands before a departure from a terminus (or another stop) more than a minute
 and a half off, a button under the top bar and the **T** key offer to skip the wait: time runs 20× faster, the autopilot
 drives (it pulls up as the trams ahead leave and stands at the stop with the doors open), and a minute before the
-departure the tram is the driver's again. Any control brings time back to ×1 sooner. In a line game a trip of this line sets the stop
+departure the tram is the driver's again. Any control brings time back to ×1 sooner. Where another tram waits in front of you at a terminus, the top bar with the
+driving hints names its line and run and when it leaves. Where it is known which track of the loop belongs to which line, your tram
+stands on its own line's track, even when it waits there behind another tram of the same line; where the line's
+overflow track is known too (the 18 at Vozovna Pankrác), it takes that one when its own is full. In a line game a trip of this line sets the stop
 and the trip and one the network covers opens the city's page; one of another built line opens its world, the rest say
 their route is not built yet. The other tabs hold the settings, kept on this device:
 
-- **Gameplay:** driving hints, autopilot, the dead-man pedal, automatic switches, obstacles, the weather, what is
-  on the rail, the light and the outdoor temperature. **Weather** is what you see; **On the rail** is what you drive on: by the
-  weather (the default), or dry, wet, wet with leaves, snow and ice in any weather. The rail and each change of it are
-  in the run's record, so Continue and a repeated run have the same one. **Light** goes by the game's clock and
+- **Gameplay:** driving hints, autopilot, the dead-man pedal, automatic switches, the end of GO on the call signal,
+  obstacles, the weather, what is on the rail, the light and the outdoor temperature. **Weather** is what you see;
+  **On the rail** is what you drive on: by the weather (the default), or dry, wet, wet with leaves, snow and ice in any
+  weather. The rail and each change of it are in the run's record, so Continue and a repeated run have the same one. **Light** goes by the game's clock and
   today's date, or the day you picked a run for (the default): in December dusk falls around four, and at about a
   quarter to five the street lamps, the windows and the Christmas lights come on; your headlights light the road
   and the rails too, the high beams (`Shift+L`) farther. To drive in daylight always, or always at night, pick day
   or night.
-- **Graphics:** render resolution, antialiasing, the performance overlay, the Performance test (a run of line 17 from
-  Palackého náměstí; in a line game that line's) and, during a ride, a report of how it runs.
+- **Graphics:** render resolution, antialiasing, experimental drawing, the performance overlay, the Performance
+  test (a run of line 17 from Palackého náměstí; in a line game that line's) and, during a ride, a report of how it runs.
 - **Audio:** the volume and mute (also `M`), the stop announcements.
 - **Vehicles and add-ons** includes the tram model, fleet number, livery, sounds, set and packages.
   **TR 37 wiring in neutral** applies to your whole set. With the default T3SU / SUCS wiring the
@@ -368,6 +374,21 @@ In detail:
   first 15 seconds of driving with low traffic. Resolution and antialiasing stay the same.
 - Resolution stays at 100% by default. You can select 75%, 50% or automatic scaling when frames are slow.
   You can turn off antialiasing (the page reloads). The browser remembers both settings.
+- The drivers' signs in the city have their fixings and come in more kinds: section insulators, receivers of the radio
+  signal and signs added from photographs. The Graphics tab can turn them off; the game then shows the earlier boards.
+- The game needs a browser with WebGL 2; where there is none, the loading screen says what to try. When the browser
+  takes the graphics card away during a ride (on a phone mostly for want of memory), the ride stops and a card offers
+  Reload: in the city Continue then goes on with the ride, and a line game's menu is set to the same trip from the next
+  stop. Where the city's ride could not be saved (the browser's storage is full, say), the card tells you from what time
+  you will go on, or that the ride ends with the reload. After a wrong turn you go on from before it, and the card
+  says so.
+- **Experimental** (the menu's Graphics tab): unfinished drawing you can turn on: stop furniture, overhead line
+  supports, low-floor trams and street lamps by day. The
+  lamps stand all over the city by their types, after dark without the choice too; from the first Sunday of
+  Advent to 6 January Christmas lights hang on some of their masts, by day and after dark. A line game has the
+  stops and the supports only. A change reloads the page, and Continue brings back a ride under way. The
+  browser remembers them. An address with `gfx=` applies instead of them (`?gfx=stops,supports`; an empty `?gfx=` turns
+  on none), and a performance report says what was drawn with.
 - Tram model: detailed and animated (a hybrid of "Tatra T3" by SimonStrikesBack, CC BY 4.0, and "Tatra T3"
   by Jakub Vaja (conflig), CC BY-NC 4.0, both on Sketchfab; CC BY-NC 4.0): its doors, collector, brake lamps
   and track-brake shoes follow the game, the second car of a set hangs on the coupling; detailed classic
@@ -384,12 +405,16 @@ In detail:
 - All three T3 models default to **T2R 6004 · Saloon 1.4** under **Sounds**. Jan Tichavský recorded the doors
   and contactors in car 6004 and the bell in car 6003. The drive sound is based on measurements in car 7290.
   Choose **Built-in** for synthesis throughout. The game remembers the choice for each model and applies it
-  on the next ride. It uses the built-in sounds if the pack fails to load.
+  on the next ride. It uses the built-in sounds if the pack fails to load. A ride's start waits for the recordings for
+  8 seconds at most: for what has not arrived by then the built-in sound plays, the game says so once, and the
+  recording takes over when it arrives.
   Installing one sound pack for the selected model selects it for the next ride.
 - Stop announcements: choose Aoede, Algieba, Sulafat or an available browser Czech voice and set its volume.
   Announcements play when the shift starts and then 100 m or 50 m before the stop sign, or on arrival.
   The game downloads the selected recorded voice as one file and prepares the upcoming clips locally. The driver
-  can hear the announcements in the cab. Depending on the platform they also give the transfer to the metro or a train
+  can hear the announcements in the cab. If a recording has not arrived 3 seconds after it was due, or does not load,
+  the browser's Czech voice says the announcement where the device has one. Without one, the game waits for the
+  recording. Depending on the platform they also give the transfer to the metro or a train
   while it runs, and "Výstup do vozovky" where passengers step off onto the roadway, except at the first stop. [Make a stop announcement voice pack](docs/announcement-packs.md).
 - Packages (Vehicles and add-ons): made by others (a tram, a livery, sounds or a fleet), installed from a .zip, a folder or an
   address, a complete set in one archive too. The game checks each before it offers it (its files, its licence,
@@ -422,6 +447,11 @@ on this device. When the controls are off, the button is also available during a
 **Full screen** works in either orientation. The game asks once in the menu. Use ⛶ there or on the
 pause panel (two vertical bars at the top left). In Safari on an iPhone, use Share → Add to Home Screen
 and start the game from that icon.
+
+**The screen stays on during a ride**, also while the autopilot drives and nobody touches it. In the menu, on a pause
+and after the ride's end the device's own setting applies again. Chrome and Edge from version 84, Safari from 16.4 (from
+the icon on an iPhone's home screen since iOS 18.4) and Firefox from 126 can do this. In another browser, or where the
+device refuses to save its battery, the screen goes off as usual: set a longer screen timeout on the device.
 
 ### With a gamepad
 
@@ -481,8 +511,9 @@ browser).
 
 ## Your own street model
 
-Drawing a lamp, a signal or a mast for the game? Look at it yourself in the asset viewer: add `asset-viewer.html` to the
-game's address (on your own computer `http://localhost:8742/asset-viewer.html`). The city is not loaded for it.
+Drawing a lamp, a signal or a mast for the game? Look at it yourself in the asset viewer at
+[sim.8b.cz/viewer](https://sim.8b.cz/viewer/). The menu links to it too, on Vehicles and add-ons under Submit a package to
+the project (on your own computer `http://localhost:8742/asset-viewer.html`). The city is not loaded for it.
 
 - **The file:** drop a `.glb` on the page, or a `.gltf` together with its files, or choose it from the disk. It stays in
   your browser, nothing is sent.
@@ -492,6 +523,10 @@ game's address (on your own computer `http://localhost:8742/asset-viewer.html`).
   mostly larger; under **Size** you can switch it to the real size.
 - **To check:** the page says what is wrong with the model: its origin off the foot, lying on its side, units other than
   metres, a compression the game does not read. Beside that it shows triangles, draw calls, materials, textures and size.
+- **Several models in one file:** the page lists them with their sizes and triangles. Pick one from the list, or click on
+  it in the picture, to see it alone with its own numbers. The page's address then names it, so you can send a link to
+  it; everyone opens the file for it themselves, it is sent nowhere. **Open the game's street furniture** shows the bins,
+  the cycle stand, the bollard and the railings that the game stands in the streets.
 - **Parts:** every node and material can be hidden or left to shine in its own colour, so you see whether the lens and
   the bulb are parts of their own. **Save picture** keeps the view, to go with the model.
 - **Summary to hand on:** the findings and the numbers stand under the table once more as plain text. **Copy the

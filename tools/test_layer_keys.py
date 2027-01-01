@@ -1,14 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """tools/layer_keys.py: a tile's layers keyed by tile (#1243). python -P -E tools/test_layer_keys.py
 
-The layers' own sources by place (the tiles' ground, the shelters, the wire) on made-up files, the keys kept with the
-layers' files, and what a run's reads leave out."""
+The layers' own sources by place (the tiles' ground, the shelters, the survey's buildings, the wire) on made-up files,
+the keys kept with the layers' files, and what a run's reads leave out."""
 import json
 import os
 import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import layer_keys  # noqa: E402
@@ -63,6 +64,18 @@ class Extra(unittest.TestCase):
         for k in ("shelters", "wire"):
             self.assertNotEqual(before[(0, 0)][k], after[(0, 0)][k], k)
             self.assertEqual(before[(10, 0)][k], after[(10, 0)][k], k)
+
+
+    def test_a_surveyed_building_by_its_place(self):
+        import geo
+        x0, y0 = geo.tile_box(0, 0)[:2]
+        at = lambda x: [("building", 0, [[(x, y0 + 50), (x + 9, y0 + 50), (x + 9, y0 + 59), (x, y0 + 50)]])]  # noqa: E731
+        with mock.patch("tile_walls.outlines", return_value=at(x0 + 100)):
+            before = self.digests()
+        with mock.patch("tile_walls.outlines", return_value=at(x0 + 100.1)):
+            after = self.digests()
+        self.assertNotEqual(before[(0, 0)]["survey buildings"], after[(0, 0)]["survey buildings"])
+        self.assertEqual(before[(10, 0)]["survey buildings"], after[(10, 0)]["survey buildings"])
 
 
 class Store(unittest.TestCase):
@@ -122,7 +135,8 @@ class Reads(unittest.TestCase):
             lock = threading.RLock()
             found_sections = {}
             inputs = {"data/tiles.json": "a", "data/tiles/e1_n2.ground.bin": "b", "data/city.features.json": "c",
-                      "data/city.wire.json": "d", "raw/ipr-dsm/DSM/x.tif": "e", "reports/tile-layers/x.trees.bin": "f"}
+                      "data/city.wire.json": "d", "raw/ipr-dsm/DSM/x.tif": "e", "snapshots/x.json": "g",
+                      "reports/tile-layers/x.trees.bin": "f"}
             lists = {"data/tiles": [], "raw/tiles": []}
 
             class hashes:

@@ -189,12 +189,14 @@ Bdělostní pedál, je-li v menu zapnutý, je držený `Shift`.
 
 - Pražská tramvajová návěstidla (čtyři světla: tři nahoře, jedno dole): dvě krajní horní = stůj; horní
   prostřední + dolní = volno rovně; horní levé nebo pravé + dolní = volno vlevo nebo vpravo; blikající volno
-  znamená, že končí.
+  znamená, že končí. Volbou v menu (karta Hra) ohlásí konec volna výzvové návěstidlo: bliká pod svítícím
+  volnem, jak to má předpis DPP D 1/2.
 - Výzvové návěstidlo pod ním má tři LED pruhy (\ | /): pruh směru, kterým pojedete, se rozsvítí žlutě, jakmile
   je tramvaj zjištěna, a těsně před volnem bliká. Předvěsti se žlutým štítkem „P“ stojí před návěstidly
   skrytými za obloukem.
 - Křižovatky: každé návěstidlo patří k řadiči křižovatky, který pouští postupně tramvaje, auta a chodce. Tramvaj se
   mu přihlásí sběračem pod kontaktem v troleji před křižovatkou a má přednost; řídí se jím i ostatní tramvaje.
+  Zůstane-li výzvové návěstidlo tmavé, zastavte těsně před návěstidlem: když tramvaj stojí 10 s, přihlásí ji řidič ručně.
   Příčná doprava jede skutečnou příčnou ulicí a stojí u své čáry, dokud má tramvaj volno.
 - Splítka v Letenské (pod budovou u Malostranského náměstí): oba směry sdílejí ~65 m koleje. Návěstidla na obou
   koncích pouštějí do úseku vždy jeden směr, za vjíždějící tramvají se vrátí na stůj a druhou stranu drží, dokud
@@ -240,7 +242,8 @@ tmavé sklo je hra.
 - Pravé zpětné zrcátko (Z zapíná a vypíná) ukazuje bok soupravy a dveře a nic kromě nabídek ho nezakryje. Roste
   s oknem prohlížeče a zorné pole se nemění.
 - **Pohled zvenku** (V): kamera obíhá kolem tramvaje. Tažením ji otáčíte a nakláníte, kolečkem nebo dvěma prsty
-  přibližujete, dvojklik ji vrátí za tramvaj.
+  přibližujete, dvojklik ji vrátí za tramvaj. Listí stromů mezi kamerou
+  a tramvají se nekreslí, takže ji ve stromořadí vidíte.
 
 ### Provoz
 
@@ -312,20 +315,23 @@ stojí i jízda s otevřenými dveřmi (100), samovolný pohyb proti zvolenému 
 zapnutý (50). Stojí-li tramvaj na pořadí před odjezdem z konečné (nebo z jiné zastávky) déle než minutu a půl,
 nabídne tlačítko pod horní lištou a klávesa **T** čekání přeskočit: čas běží 20× rychleji, řídí autopilot (popojíždí za
 odjíždějícími tramvajemi a zastaví v zastávce s otevřenými dveřmi) a minutu před odjezdem vrátí tramvaj řidiči.
-Kterýkoli ovladač vrátí čas na ×1 dřív. Ve hře
+Kterýkoli ovladač vrátí čas na ×1 dřív. Čeká-li na konečné před vámi jiná tramvaj, uvádí horní lišta s nápovědou při
+jízdě její linku a pořadí a kdy odjíždí. Kde je známo, která kolej smyčky patří které lince, stojí vaše tramvaj na koleji
+své linky, i když tam čeká za jinou tramvají téže linky; kde má linka známou i náhradní kolej (18 ve Vozovně Pankrác),
+jede na ni, když je ta její plná. Ve hře
 na lince nastaví spoj této linky zastávku a spoj a spoj, který síť pokrývá, otevře stránku města; spoj jiné postavené
 linky otevře její svět, ostatní ukážou, že jejich trasa zatím postavená není. Ostatní karty drží nastavení, uložená
 v tomto zařízení:
 
-- **Hra:** nápověda při jízdě, autopilot, bdělostní pedál, automatické výhybky, překážky, počasí, kolejnice, světlo a venkovní
-  teplota. **Počasí** určuje, co je vidět; **Kolejnice**, po čem se jede: podle počasí (výchozí), nebo suché, mokré,
+- **Hra:** nápověda při jízdě, autopilot, bdělostní pedál, automatické výhybky, konec volna na výzvovém návěstidle,
+  překážky, počasí, kolejnice, světlo a venkovní teplota. **Počasí** určuje, co je vidět; **Kolejnice**, po čem se jede: podle počasí (výchozí), nebo suché, mokré,
   mokré s listím, se sněhem a ledem v jakémkoli počasí. Kolejnice i každá její změna jsou v záznamu jízdy, takže
   Pokračovat a opakovaná jízda mají stejnou. **Světlo** jde podle hodin hry a dnešního data, u jízdy vybrané na
   určitý den podle toho dne (výchozí): v prosinci se kolem čtvrté stmívá a asi ve tři čtvrtě na pět se rozsvítí
   pouliční lampy, okna a vánoční ozdoby; na silnici a kolejnice svítí i vaše světlomety, dálková (`Shift+L`) dál.
   Kdo chce jezdit pořád za světla nebo pořád v noci, zvolí den nebo noc.
-- **Grafika:** rozlišení obrazu, vyhlazování hran, přehled výkonu, Test výkonu (jízda linky 17 od Palackého náměstí;
-  ve hře na lince té linky) a během jízdy hlášení o tom, jak běží.
+- **Grafika:** rozlišení obrazu, vyhlazování hran, kreslení na zkoušku, přehled výkonu, Test výkonu (jízda
+  linky 17 od Palackého náměstí; ve hře na lince té linky) a během jízdy hlášení o tom, jak běží.
 - **Zvuk:** hlasitost a ztlumení (i `M`), hlášení zastávek.
 - **Vozidla a doplňky** zahrnují model tramvaje, evidenční číslo, nátěr, zvuky, soupravu a balíčky.
   Volba **Zapojení TR 37 při reverzu v nule** platí pro celou vaši soupravu. U výchozího T3SU / SUCS
@@ -355,6 +361,19 @@ Podrobně:
   se slabým provozem. Rozlišení a vyhlazování hran zůstanou stejné.
 - Hra ve výchozím nastavení drží rozlišení na 100 %. V menu lze zvolit 75 %, 50 % nebo automatické snížení
   při pomalém vykreslování. Vyhlazování hran jde vypnout (stránka se znovu načte). Prohlížeč si obě volby pamatuje.
+- Návěsti pro řidiče mají ve městě i uchycení a je jich víc druhů: úsekové děliče, přijímače rádiového signálu
+  a návěsti doplněné podle fotografií. Na kartě Grafika je lze vypnout, hra pak ukáže dřívější tabule.
+- Hra potřebuje WebGL 2; když ho prohlížeč nemá, hra při načítání řekne, co zkusit. Když prohlížeč za jízdy odebere hře
+  grafickou kartu (na telefonu nejčastěji pro nedostatek paměti), jízda se zastaví a karta nabídne Načíst znovu: ve
+  městě pak v jízdě pokračujete tlačítkem Pokračovat, hra na lince má v menu nastavený stejný spoj od další zastávky.
+  Když se jízdu ve městě nepodařilo uložit (třeba je plné úložiště prohlížeče), karta řekne, odkdy budete pokračovat,
+  nebo že jízda načtením skončí. Po špatném odbočení pokračujete z místa před ním, i to karta řekne.
+- **Na zkoušku** (menu, karta Grafika): nehotové kreslení, které si můžete zapnout: vybavení zastávek, trolejové
+  podpěry, nízkopodlažní tramvaje a pouliční lampy ve dne. Lampy
+  stojí po celém městě podle svých typů, po setmění i bez této volby; od první adventní neděle do 6. ledna visí
+  na některých stožárech vánoční ozdoby, ve dne i po setmění. Hra na lince má jen zastávky a podpěry. Změna znovu
+  načte stránku, rozjetou jízdu pak vrátí Pokračovat. Prohlížeč si volby pamatuje. Adresa s `gfx=`
+  platí místo nich (`?gfx=stops,supports`; prázdné `?gfx=` nezapne nic) a hlášení o výkonu uvede, s čím se kreslilo.
 - Model tramvaje: podrobný a pohyblivý (spojení „Tatra T3“ od SimonStrikesBack, CC BY 4.0, a „Tatra T3“ od
   Jakuba Váji (conflig), CC BY-NC 4.0, obojí na Sketchfabu; celek CC BY-NC 4.0): dveře, sběrač, brzdová světla
   a čelisti kolejnicových brzd se řídí hrou, druhý vůz soupravy visí na spřáhle; podrobný klasický (samotný model
@@ -371,11 +390,14 @@ Podrobně:
 - V nabídce **Zvuky** mají všechny tři modely T3 jako výchozí **T2R 6004 · zvuk ze salonu 1.4**.
   Jan Tichavský nahrál dveře a stykače ve voze 6004 a zvonek ve voze 6003. Zvuk pohonu vychází z měření ve voze 7290.
   Pro čistě syntetický zvuk zvolte **Vestavěné**. Hra si volbu pamatuje pro každý model zvlášť a použije ji
-  od příští jízdy. Když se balíček nenačte, hra použije vestavěné zvuky.
+  od příští jízdy. Když se balíček nenačte, hra použije vestavěné zvuky. Na nahrávky čeká začátek jízdy nejvýš 8 sekund:
+  co do té doby nedorazí, zní zatím vestavěně, hra to jednou oznámí a nahrávka zvuk převezme, jakmile dorazí.
   Když pro zvolený model nainstalujete jeden zvukový balíček, hra ho pro příští jízdu rovnou vybere.
 - Hlášení zastávek: vyberte hlas Aoede, Algieba či Sulafat nebo dostupný český hlas prohlížeče a nastavte jeho
   hlasitost. Hlášení zazní na začátku směny a pak 100 m nebo 50 m před označníkem či po zastavení. Hra stáhne
   celý soubor vybraného hlasu a jednotlivé nahrávky z něj připravuje místně. Hlášení je slyšet i v kabině.
+  Když nahrávka nedorazí do 3 sekund od chvíle, kdy má zaznít, nebo se nenačte, řekne hlášení český hlas prohlížeče,
+  pokud ho zařízení má. Bez něj se na nahrávku čeká.
   Podle nástupiště řekne také přestup na metro nebo vlak, pokud v tu dobu jezdí, a výstup do vozovky (ten ne ve výchozí zastávce).
   [Jak vytvořit vlastní hlas hlášení](docs/announcement-packs.md).
 - Balíčky (Vozidla a doplňky): od jiných autorů (tramvaj, nátěr, zvuky nebo vozový park), instalované ze souboru .zip, ze
@@ -409,6 +431,11 @@ v pauze na **Ovládání**.
 **Celá obrazovka** funguje na výšku i na šířku. Hra se zeptá v menu při prvním spuštění.
 Tlačítko ⛶ najdete v menu i v pauze (dvě svislé čárky vlevo nahoře). Na iPhonu v Safari použijte
 Sdílet → Přidat na plochu a hru spouštějte z této ikony.
+
+**Displej při jízdě nezhasne**, ani když řídí autopilot a nikdo se obrazovky nedotýká. V menu, v pauze a po konci jízdy
+už zase platí nastavení zařízení. Umí to Chrome a Edge od verze 84, Safari od 16.4 (z ikony na ploše iPhonu od iOS 18.4)
+a Firefox od 126. V jiném prohlížeči, nebo když to zařízení kvůli úspoře baterie odmítne, displej zhasne jako obvykle:
+prodlužte si v nastavení zařízení dobu do zhasnutí.
 
 ### S herním ovladačem
 
@@ -468,8 +495,9 @@ Rozhraní i tato nápověda jsou česky nebo anglicky (Jazyk nahoře v menu; pro
 
 ## Vlastní model do ulice
 
-Kreslíte pro hru lampu, návěstidlo nebo stožár? Prohlédněte si je sami v prohlížeči modelů: za adresu hry připište
-`asset-viewer.html` (na vlastním počítači `http://localhost:8742/asset-viewer.html`). Město se při tom nenačítá.
+Kreslíte pro hru lampu, návěstidlo nebo stožár? Prohlédněte si je sami v prohlížeči modelů na
+[sim.8b.cz/viewer](https://sim.8b.cz/viewer/). Vede na něj i odkaz v menu na kartě Vozidla a doplňky, v části Přihlásit
+balíček do projektu (na vlastním počítači `http://localhost:8742/asset-viewer.html`). Město se při tom nenačítá.
 
 - **Soubor:** přetáhněte na stránku `.glb`, nebo `.gltf` i s jeho soubory, případně ho vyberte z disku. Zůstane ve
   vašem prohlížeči, nic se neodesílá.
@@ -479,6 +507,10 @@ Kreslíte pro hru lampu, návěstidlo nebo stožár? Prohlédněte si je sami v 
   volbou **Velikost** ho přepnete na skutečnou velikost.
 - **Ke kontrole:** stránka napíše, co na modelu nesedí: počátek mimo patu, model ležící na boku, jiné jednotky než
   metry, komprese, kterou hra nečte. Vedle toho ukáže trojúhelníky, vykreslovací volání, materiály, textury a rozměry.
+- **Víc modelů v jednom souboru:** stránka je vypíše i s rozměry a počtem trojúhelníků. Vyberte jeden ze seznamu, nebo na
+  něj klikněte v obrázku, a uvidíte ho samotný s jeho vlastními čísly. Adresa stránky ho pak pojmenuje, takže na něj
+  můžete poslat odkaz; soubor si k němu každý otevře sám, neposílá se nikam. **Otevřít mobiliář ze hry** ukáže koše,
+  stojan, sloupek a zábradlí, které hra staví do ulic.
 - **Díly:** každý uzel a materiál jde skrýt nebo nechat svítit vlastní barvou. Poznáte tak, jestli jsou sklo a žárovka
   samostatné díly. **Uložit obrázek** uloží pohled, který můžete k modelu přiložit.
 - **Shrnutí k předání:** nálezy i čísla stojí pod tabulkou ještě jednou jako prostý text. **Zkopírovat shrnutí** ho

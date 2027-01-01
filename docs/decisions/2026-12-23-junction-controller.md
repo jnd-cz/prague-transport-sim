@@ -1,8 +1,9 @@
 # One controller per junction area: what the build supplies, what the page decides, and what it guarantees (#33)
 
-Status: **proposed**. It decides how signals work from here on: #33's controller, the signal part of #1160 (nobody
+Status: **accepted** (the maintainer, 2026-12-31, #1659). It decides how signals work from here on: #33's controller, the signal part of #1160 (nobody
 waits for good), #1195 (the city's heads) and the distant signals. A prototype is in this PR:
-`tools/junction_plan.py` makes the plans and `src/junctionCore.js` runs them. Nothing in the game reads either yet.
+`tools/junction_plan.py` makes the plans and `src/junctionCore.js` runs them. The city's page runs them behind `?core=1`
+(step 1); nothing else in the game reads either yet.
 
 Two of the maintainer's points came with the task on 2026-12-22 and are written nowhere else: a distant signal belongs to
 its junction and is solved here, and a timetable's tram must never wait for good.
@@ -328,6 +329,12 @@ transport once somebody has waited 90 s ([Amstelveen](https://www.tenderned.nl/p
   No tram of the timetable passes those 26. The plan marks all 125 (`blind`), and F8 can show them.
 - What meets over a line that a fact draws between two junctions is listed (`across`), and nobody guards it.
 
+**On the data of 30 December 2026** the lanes show the light of nearly every car head (#1160, #1035), so only 15 car groups
+are `blind`, not 99, and their conflicts are in the plans. Five areas now have six or seven stages, before one had six. The
+largest is `j2101678550` (seven stages, limits of 126 s for a tram, 121 for walkers, 132 for cars), where five car heads used to
+have green in every stage. Before the core goes into the game, that junction needs a look: a line between its parts (`apart`)
+or left turns read from its real program.
+
 **The guarantee ends at the signal.** It is a go within the limit, heard at most 0.5 s late. A tram can still stand behind a car or another tram that does not move. That is
 #1160's other half and #1483's.
 
@@ -341,7 +348,8 @@ and flooded. Flooded means:
 - the walkers' buttons are always pressed, and ways on are blocked at random.
 
 A separate check follows each step against the plan and finds no broken guarantee. The waits are also held to fixed caps
-that do not come from the core: 115 s for trams, 110 for walkers, 125 for cars, and 10 more in the flood. A wait may pass its
+that do not come from the core: 115 s for trams, 110 for walkers, 125 for cars, and 10 more in the flood. An area of more
+than five stages may take 10 s more for each; the test holds the city to five such areas, none over seven stages. A wait may pass its
 limit only by the seconds trams were really held during it. One more run says of every tram group, all the time, that a
 tram stands in the junction.
 
@@ -459,23 +467,23 @@ the `simulation` row. Every step keeps the garbage test.
 It limits every wait without waiting for the areas, and is measured against the same records. It needs no new source,
 but it does need **a new built file**: the core takes stages, intergreens and least greens, and only the build makes them.
 
-**The build** writes `data/city.plans.json`, one plan per record of today (`from_record`), 102 kB compressed. Only
+**The build** writes `data/city.plans.json`, one plan per record of today (`from_record`; its size is in [the build's table](../world-build.md)). Only
 `?core=1` loads it. The rebuild owner publishes it; no line is rebuilt. Step 3 folds the plans into the junction file.
 
-**The page** changes `src/cityJunctions.js` (after PR #1470, which changes it too):
+**The page** changes `src/cityJunctions.js`; `src/coreProgram.js` is the core under today's names:
 
 | today's `Junction` | the core |
 |---|---|
 | `request`, `move`, `hold`, `called`, `aspect`, `open` | the same names |
 | `leave(id)` | the same; the tram may be named |
 | `clock`, `green.has(id)` | `now`, `toGo(id) === 0` |
-| `starting` (the call bar's last 3 s, the hand call) | `toGo(id)`, null while nothing is decided |
+| `starting` (the call bar's last 3 s, the hand call) | `toGo(id)`, Infinity while nothing is decided |
 | `stage`, `next`, `waiting` (the overlay's line) | `report()` |
-| `pulse(cid)`: a wire contact calls or checks out | **to write.** One check-in may call several groups, and the check-out withdraws the others |
-| `sect`, `inside`, `gone`: collectors counted in a shared section | **to write** beside the core: it counts them and says `block(entry, true)` |
-| `ending`, `stretched`, `held` (seconds of warning and hold left, for the autopilot) | **to write:** two readers |
-| `yields`: the walkers of a crossing on demand wait for a gap between trams (#1309) | **to write:** the plan has it, the core does not read it yet |
-| `flush`: cars queued before a tram on its track (#1190) | only the line games use it: step 6 |
+| `pulse(cid)`: a wire contact calls or checks out | one check-in is one call to several groups, and its check-out withdraws it from all. The page names the tram, so a check-out takes that tram's own call |
+| `sect`, `inside`, `gone`: collectors counted in a shared section | counted beside the core, which is told `block(entry, true)`. The two ends take turns: the one that waited while the other had its go comes next, at its limit at the latest once the section is empty. The stage is not held for a tram inside before its next head, as today's is: that tram's own call there is served within its limit |
+| `ending`, `stretched`, `held` (seconds of warning and hold left, for the autopilot) | `warnLeft`, `holdLeft`, on both programs |
+| `yields`: the walkers of a crossing on demand wait for a gap between trams (#1309) | the core reads it: they wait while a tram has called, but no longer than their own limit |
+| `flush`: cars queued before a tram on its track (#1190) | the city uses it too (`CityJunctions.queue`), so the core has it: the cars' stage first, and the tram's limit put off by 20 s at most |
 
 **Its proof**, with `?core=1` against without, the same trips and seeds:
 
@@ -487,8 +495,15 @@ but it does need **a new built file**: the core takes stages, intergreens and le
 - `test_city_give_way.py` and `test_city_queue.py` pass;
 - all cores together: at most 1 MB allocated and 5 ms taken for each second of the game.
 
-**To settle on the way:** the call bar. DPP's D 1/2 (§42.5) has it flash at go when the go is about to end. The game blinks
-the go head instead.
+**Settled on 2026-12-31** (the maintainer, #1659):
+
+- The 13 places without tram preference apply as recorded. A menu option, shown with `?core=1`, gives trams preference at
+  every junction.
+- Walkers at an on-demand crossing wait 90 s at most while trams keep coming.
+- Line 9 may be held longer than today while the core stays behind its switch. The goes a tram leaves unused are settled in
+  step 2, before the core becomes the default.
+- The call bar: DPP's D 1/2 (§42.5) has it flash at go when the go is about to end; the game blinks the go head. The bar is
+  built as a menu option, off for now, on every page.
 
 **Known gap:** 154 areas have walkers' heads only. Their cars have no head in the data, so the walkers are always at
 green, as today (#732).

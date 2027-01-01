@@ -241,11 +241,13 @@ export function attachGround(group, tiles, hole = null, near = []) {
   tiles.make = (ms, [bx, by]) => {
     const out = [];
     let cut = 0;
-    if (tiles.trackSurface) ms = tiles.trackSurface.fill(ms, [bx, by]);
+    // (?bed=, #1407: the beds' vertices with their place on their track, laid out by the worker where the tile's file has the pattern,
+    // src/trackPattern.js, else worked out here, src/trackSurface.js)
+    const old = tiles.trackSurface && !ms.patterned;
+    if (old) ms = tiles.trackSurface.fill(ms, [bx, by]);
     for (let m of ms) {
-      // (?bed=: the beds' vertices with their place on their track, src/trackSurface.js, #1407)
       const surface = GROUND_GROUPS[m.group] === 'bed' ? tiles.trackSurface : null;
-      if (surface) m = surface.dress(m, [bx, by]);
+      if (surface) { if (old) m = surface.dress(m, [bx, by]); else surface.laid(m); }
       let idx = m.idx;
       if (hole && near.length && GROUND_GROUPS[m.group] === 'terrain') { // (main cut its terrain only)
         const P = m.pos;
@@ -319,8 +321,8 @@ export function buildDtm(group, ground) {
   const color = {};
   for (const [k, v] of Object.entries(DTM_COLORS)) color[k] = new THREE.Color(v).toArray();
   const keepSurfaceRanges = /[?&](keepgeo|bot)\b/.test(location.search);
-  // (a level-1 street the ground holds as the cover over a passage is drawn by the ground: no slab of its own over it,
-  // whose colour and ragged outline stood as blotches on Národní divadlo's bridgehead, tools/covers.py, #824)
+  // (ground of before #1638 held a level-1 street over a passage as its own surface and lists those areas: no slab of
+  // theirs over it, whose colour and ragged outline stood as blotches on Národní divadlo's bridgehead, #824)
   const covered = new Set(ground.tiles?.layout?.covered || []);
   // A bridge's outline in the survey (class deck) is one coarse area under everything the bridge carries, its heights
   // those of its edges: its top is not drawn where another area of a structure (but a roof) lies over or under it within

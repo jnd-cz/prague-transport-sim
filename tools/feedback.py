@@ -511,7 +511,8 @@ def perf_table(got):
     """Lines of the per-machine table: the performance tests and the shifts' summaries apart.
 
     A row per machine, browser, kind, game version and the address's drawing switches (src/gfx.js: runs with
-    different switches are different measurements, #705); its figures are the latest run's, whole (a median per
+    different switches are different measurements, #705), in one order: the menu's ticks and an address name the same
+    set in their own (#1583); its figures are the latest run's, whole (a median per
     column took fps from one run and the slow frames from another, #350). got is newest first, as notes() gives.
     CPU ms is the page's own time a frame (src/perf.js): against 1000 / fps it says what a smaller picture can gain.
     draw ms is a frame's draw waited for. Older tests report half / full resolution windows.
@@ -526,9 +527,9 @@ def perf_table(got):
             # (the reference run apart: line 17, the detailed model, the one result every machine has; the city's page's
             # reference run apart from the line game's, #1225)
             kind = ("city ref" if p.get("city") else "reference") if p.get("reference") else f"{n['kind']} {p.get('line', n.get('line', '?'))}"
-            gfx = p.get("gfx") or (n.get("machine") or {}).get("gfx") or ""
+            gfx = ",".join(sorted(filter(None, str(p.get("gfx") or (n.get("machine") or {}).get("gfx") or "").split(","))))
             traffic = str(p.get("traffic") or "")
-            if p.get("carHz") and p.get("walkHz"):
+            if p.get("carHz") and p.get("walkHz"):  # (results until December 2026: the test's slower steps, #1640)
                 traffic += f" (cars {p['carHz']} Hz, walkers {p['walkHz']} Hz)"
             rows.setdefault((machine(n), browser(n), kind, version(n), gfx, traffic), []).append(
                 {**p, "pageTiming": (n.get("machine") or {}).get("pageTiming")})
@@ -863,6 +864,9 @@ def main(argv=None):
             where = f"line {n.get('line')}" + (f" s {n['tram']['s']}" if isinstance(n.get("tram"), dict) else "")
             note = " ".join((n.get("note") or "").split())
             errs = f", {len(n['errors'])} errors" if n.get("errors") else ""
+            if n.get("lost"):  # (asked for again, src/patient.js: how many, and those that never came, #1590)
+                files = {x.get("file"): x.get("why") for x in n["lost"] if isinstance(x, dict)}
+                errs += f", {len(files)} files lost" + (f" ({never} never came)" if (never := sum(w != "came" for w in files.values())) else "")
             p = n.get("perftest") or (n.get("perf") if n.get("kind") == "perf" else None)
             if p and not note:
                 note = f"{p.get('fps')} fps, {p.get('over', {}).get('33')} % over 33 ms, {p.get('seconds')} s"

@@ -18,6 +18,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gpu  # noqa: E402
 import headless  # noqa: E402
 
 SECS = 60  # s of the game each run is followed
@@ -63,7 +64,7 @@ def pages(line, script):
     out, errors = [], []
     try:
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(args=headless.ARGS)
+            browser = gpu.in_english(pw.chromium.launch(args=headless.ARGS))
             try:
                 for seeds in ((3,), (2, 3)):
                     page, errs, load = headless.load_page(browser, url, line, 300)

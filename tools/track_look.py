@@ -4,11 +4,12 @@
     python -I tools/heavy.py --expect 5m "#1407 pictures" -- python -P -E tools/track_look.py --out reports/1407/look
     ... --places plzenska,setts --lights day,night --views cab,kerb --variants "before=;after=bed=1"
     ... --ref ../transport-game     # the first variant drawn from another checkout
+    ... --overlay reports/overlay --variants "page=bed=1;build=bed=1"    # the last one with that folder's files in the checkout's place
     ... --jpg docs/reviews/1407     # each picture's pair as a JPEG for the PR (at most 200 KB)
     python -P -E tools/track_look.py --rails --out reports/1407/look    # the rails' light on pictures already taken: a head's
                                     # against the bed inside it, left / right, RAILS_AT m ahead (no browser)
 
-With `bed=1` a run also says how the tracks' frames meet over the whole city (run.json `frames`): the rows of two
+With `bed=1`, where the page makes the frames itself (tiles without the track pattern), a run also says how the tracks' frames meet over the whole city (run.json `frames`): the rows of two
 neighbouring tracks' beds against each other, and what lies stretched.
 
 One page load a variant (the city's review page, `?line=city&review`, its own server on a free port), the same cameras
@@ -99,6 +100,7 @@ CAMERA = """async ([view, yaw, x, y]) => {
 # metre of s is stretched against the track's own length.
 FRAMES = """() => {
   // (inside a junction's area the rows are cut at the rails on purpose, and near() draws nothing: such places are counted, not measured)
+  if (!window.groundTiles.trackSurface.frame) return null; // (the tiles hold the pattern: tools/test_track_frame.py)
   const { frame: f, junctions } = window.groundTiles.trackSurface, inArea = { rows: 0, switches: 0 }, apart = {}, switches = {}, stretch = [], ROW = { panels: 6, ballast: 4 / 6, grass: 4, 'setts, junction': 4 / 21, 'setts, street': 4 / 22 };
   let cross = 0, long = 0, other = 0;
   const share = (a, q) => { a.sort((u, v) => u - v); return +(a[Math.min(a.length - 1, Math.floor(q * a.length))] ?? 0).toFixed(3); };
@@ -171,7 +173,7 @@ def rails_table(folder):
         print(f"| {f.stem} | {f.parent.name} | " + " | ".join(f"{a} / {b}" for a, b in rails(f)) + " |")
 
 
-def take(browser, root, params, shots, out, timeout):
+def take(browser, root, params, shots, out, timeout, overlay=None):
     """One page load: every (place, light, view) of `shots` to out/PLACE-LIGHT-VIEW.png. Returns what the page said of the surface."""
     context = browser.new_context(viewport={"width": SIZE[0], "height": SIZE[1]}, device_scale_factor=1)
     page = context.new_page()
@@ -185,7 +187,7 @@ def take(browser, root, params, shots, out, timeout):
         return max(1, (end - time.monotonic()) * 1000)
 
     try:
-        with site(root) as url:
+        with site(root, overlay) as url:
             _, x, y, yaw, _ = PLACES[shots[0][0]]
             page.goto(f"{url}/?line=city&seed=158{'&' + params if params else ''}&review&at={x},{y},{yaw},20,30", timeout=left())
             page.wait_for_function("() => window.review?.opened", timeout=left())
@@ -241,6 +243,7 @@ def main():
     ap.add_argument("--views", default="cab", help="cab, far (the cab's zoomed on 40 m ahead), kerb, plan")
     ap.add_argument("--variants", default="before=;after=bed=1", help="NAME=ADDRESS PARAMETERS, separated by ;")
     ap.add_argument("--ref", type=Path, help="a checkout the first variant is drawn from")
+    ap.add_argument("--overlay", type=Path, help="a folder whose files stand in for the checkout's in the last variant (tools/bench/track_tiles.py --overlay)")
     ap.add_argument("--out", type=Path, default=ROOT / "reports/1407/look")
     ap.add_argument("--jpg", type=Path, help="a folder for the pairs as JPEGs")
     ap.add_argument("--timeout", type=float, default=240, help="seconds a variant")
@@ -259,7 +262,7 @@ def main():
             folder = a.out / label.replace(" ", "-")
             folder.mkdir(parents=True, exist_ok=True)
             t0 = time.monotonic()
-            said[label] = take(browser, (a.ref if a.ref and i == 0 else ROOT).resolve(), params, shots, folder, a.timeout)
+            said[label] = take(browser, (a.ref if a.ref and i == 0 else ROOT).resolve(), params, shots, folder, a.timeout, a.overlay if i == len(variants) - 1 else None)
             print(f"{label}: {len(shots)} pictures in {time.monotonic() - t0:.0f} s  {json.dumps(said[label])}", flush=True)
         browser.close()
     for p, li, v in shots:

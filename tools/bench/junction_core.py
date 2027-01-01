@@ -51,6 +51,10 @@ def pc(v, *qs):
     return " / ".join(f"{np.percentile(v, q, method='higher'):.0f}" for q in qs) if len(v) else "-"
 
 
+# (a plan of each record: preference everywhere, and as data/city.plans.json has it, without it where truth.json says so)
+PAGES = ("the core on today's records", "the core on the page's plans")
+
+
 def main():
     import faulthandler
     from playwright.sync_api import sync_playwright
@@ -69,11 +73,11 @@ def main():
     plans, _, _ = jp.city(a.lefts, log=lambda *x: print(*x, file=sys.stderr))
     with open(ROOT / "data" / "city.junctions.json", encoding="utf-8") as f:
         recs = {r["ctl"]: r for r in json.load(f)["junctions"]}
-    own = {c: jp.from_record(r) for c, r in recs.items()}
+    own = jp.records()[0]   # (as the page runs them, `?core=1`)
     calls = lambda p: {i: n * jp.PEAK for i, n in p.get("trips", {}).items()}  # noqa: E731
     trips = {i: n for p in plans for i, n in p["trips"].items()}
-    single = [{**p, "trips": {g["id"]: trips.get(g["id"], 0) for g in p["groups"] if g["kind"] == "tram"}} for p in own.values()]
-    runs = {"today": (plans, True, {}), "the core on today's records": (single, False, {}), "one per area": (plans, False, {}), "one per area, preference everywhere": (plans, False, {"prefer": 2}),
+    single = [{**p, "trips": {g["id"]: trips.get(g["id"], 0) for g in p["groups"] if g["kind"] == "tram"}} for p in own]
+    runs = {"today": (plans, True, {}), "the core on today's records": (single, False, {"prefer": 2}), "the core on the page's plans": (single, False, {}), "one per area": (plans, False, {}), "one per area, preference everywhere": (plans, False, {"prefer": 2}),
             "one per area, in turn only": (plans, False, {"prefer": 1}), "one per area, no preference": (plans, False, {"prefer": 0})}
     server, url = serve(0)
     res = {}
@@ -100,7 +104,7 @@ def main():
         stop_server(server)
     hours = a.secs / 3600
     asked = {name: [round(sum(r["asked"][k] for r in rs), 3) for k in (0, 1)] for name, rs in res.items()}
-    if len({tuple(v) for name, v in asked.items() if name not in ("today", "the core on today's records")} | {tuple(asked["today"])}) > 1:
+    if len({tuple(v) for name, v in asked.items() if name not in ("today", *PAGES)} | {tuple(asked["today"])}) > 1:
         raise SystemExit(f"the programs did not meet the same trams and walkers: {asked}")
     many = [p for p in plans if len(p["stages"]) > 1]
     print(f"{len(plans)} areas of {len(recs)} records, {sum(1 for p in plans if p['trips'])} with trams; {a.secs} s, seed {a.seed}, trams call {a.ahead:g} s ahead; every program on the areas meets the same {asked['today'][0]} trams and presses of a button\n")
@@ -124,7 +128,7 @@ def main():
     ks = sorted({k for r in res["today"] for k in r["both"]})
     print("".join(f" {k} |" for k in ks) + "\n|---|---|" + "---|" * len(ks))
     for name, rs in res.items():
-        if name == "the core on today's records":
+        if name in PAGES:
             continue
         print(f"| {name} | {sum(1 for r in rs if r['both'])} ({sum(1 for r in rs if r['near'])}) |" + "".join(
             f" {sum(r['both'].get(k, 0) for r in rs) / 3600 / hours:.1f} ({sum(r['near'].get(k, 0) for r in rs) / 3600 / hours:.1f}) |" for k in ks))

@@ -141,8 +141,7 @@ come from it; `tools/feedback.py --perf` shows each):
 - **City traffic searches.** Cars refresh the list of possible obstacles at 15 Hz and pedestrians check clear
   pavement at 10 Hz, with early refreshes for motion. Both still move and decide at 60 Hz, and decide the same
   as with a full search in every step (#1429). The default since 2026-12-20; `?line=city&gfx=notrafficscan`
-  asks for the full searches, to measure against. The separate `&carHz=30&walkHz=15` experiment only affects
-  city performance tests. It changes interactions. Omit these parameters for the normal 60 Hz simulation.
+  asks for the full searches, to measure against.
 
 ### City profiling
 
@@ -367,6 +366,11 @@ list, the renderer's pixel ratio, the render scale and whether the canvas is ant
   and a note's machine facts say what it decided. A performance test and `?gfx=pr<n>` hold the scale.
 
 `tools/shot.py --params gfx=log,snowall --ref origin/main` shows what a switch changes in a picture.
+
+- **The menu's experiments** (#1583; Graphics, Experimental) are the same switches kept in the browser: `stops`,
+  `supports`, `tramtypes`, `lamps`, `xmas`. The drivers' signs as plates are the default; their tick off is `nosigns`. A result and a note list them as if the address had named them. An
+  address with `gfx=` ignores them, so a measuring link gives the same drawing on every device: `gfx=pr1` alone has
+  none, and for the page as it comes give a bare `?gfx=`.
 
 ## The HUD's cost
 

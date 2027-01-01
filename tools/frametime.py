@@ -38,6 +38,7 @@ from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))  # (python -P leaves it out)
 import gpu  # noqa: E402
+import serve  # noqa: E402
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -53,7 +54,7 @@ OLD = {"detailed": "t3h", "classic": "t3", "simple": "t3simple"}  # (the models'
 
 
 def measure(line, models, frames, headless, warm=120, fovs=(None,), traffic=0, stop=0, params="", ratios=(None,), cpu=1, page_timer=False):
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+    server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{server.server_port}"
     out = []
@@ -63,7 +64,7 @@ def measure(line, models, frames, headless, warm=120, fovs=(None,), traffic=0, s
             if headless:
                 browser = gpu.launch(p)[0]
             else:
-                browser = p.chromium.launch(headless=False, args=["--disable-gpu-vsync", "--disable-frame-rate-limit"])
+                browser = gpu.window(p, args=["--disable-gpu-vsync", "--disable-frame-rate-limit"])
             for spec, fov, ratio in [(m, f, r) for m in models for f in fovs for r in ratios]:
                 model, _, livery = spec.partition(":")
                 page = browser.new_page(viewport={"width": 1280, "height": 720}, device_scale_factor=1)
@@ -93,7 +94,7 @@ def measure(line, models, frames, headless, warm=120, fovs=(None,), traffic=0, s
 
 
 def table(rows):
-    lines = ["| model | processor score before / after | field (°) | pixel ratio | frame median / p95 (ms) | fps | GPU (ms) | render CPU median / p95 (ms) | of it matrices (ms) | draw calls | triangles | nodes (scene / our set) | AI sets (m: level) | cars (drawn near / far) | people (animated: full + middle / far) |",
+    lines = ["| model | processor score before / after | field (°) | pixel ratio | frame median / p95 / p99 (ms) | fps | GPU (ms) | render CPU median / p95 (ms) | of it matrices (ms) | draw calls | triangles | nodes (scene / our set) | AI sets (m: level) | cars (drawn near / far) | people (animated: full + middle / far) |",
              "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
         sets = ", ".join(f"{s['far']}: {s['level']}" for s in r["sets"])
@@ -102,7 +103,7 @@ def table(rows):
         p = r.get("people")
         people = f"{p.get('people')} ({p.get('full', 0)} + {p.get('middle', 0)} / {p.get('far')})" if p else "boxes"
         cut = "" if r.get("drawn") == r.get("canvas") else f" (buffer cut to {r['drawn'][0]} x {r['drawn'][1]})"
-        lines.append(f"| {r['model']} ({r['kind']}) | {r.get('cpuScoreBefore')} / {r.get('cpuScore')} | {r.get('fov')} | {r.get('pixelRatio')}{cut} | {r['frameMedian']} / {r['frameP95']} | {r['fps']} | {r.get('gpuMs')} | {r['renderMedian']} / {r['renderP95']} | "
+        lines.append(f"| {r['model']} ({r['kind']}) | {r.get('cpuScoreBefore')} / {r.get('cpuScore')} | {r.get('fov')} | {r.get('pixelRatio')}{cut} | {r['frameMedian']} / {r['frameP95']} / {r['frameP99']} | {r['fps']} | {r.get('gpuMs')} | {r['renderMedian']} / {r['renderP95']} | "
                      f"{r.get('matrixMedian')} | {r.get('calls')} | {r.get('triangles'):,} | {r.get('nodes'):,} / {r.get('tramNodes')} | {sets} | {cars} | {people} |")
     return "\n".join(lines)
 

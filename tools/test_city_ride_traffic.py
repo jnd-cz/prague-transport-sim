@@ -48,6 +48,9 @@ RUN = """async () => {
     out.nearest = [scene.inWay(rt, 0, 40, boxes).kind];
     car.s = 13;
     out.nearest.push(scene.inWay(rt, 0, 40, boxes).kind, scene.inWay(rt, 0, 40, scene.tramCars()).kind);
+    // (a walker on a deck 6 m over the track is not in the tram's way, one at the rails is, #449)
+    scene.slots[0].z = 206;
+    out.levels = [200, 206, NaN].map((z) => scene.inWay(rt, 0, 40, [], scene.tramWalkers(), () => z)?.kind ?? null);
     scene.laneGrid = new Map([[-100004, [[-4, -4]]]]);
     out.lane = [-5.59, -5.61, -2.41, -2.39].map(x => scene.inLane(x, -4));
     // At 15 Hz a pair can approach by two margins. Keep the two original
@@ -75,13 +78,6 @@ RUN = """async () => {
     out.clear = [clear(-6), clear(-5.9), clear(-5.5)];
     scene._walkTime = .10;
     out.clear.push(clear(10));
-    const { trafficClock } = await import('/src/perfTest.js');
-    const clock = trafficClock(new URLSearchParams('carHz=30&walkHz=15'));
-    out.rates = [clock.cars, clock.walkers].map(step => {
-      const updates = Array.from({ length: 60 }, () => step(tick)).filter(dt => dt !== null);
-      return [updates.length, Math.round(1000 * updates.reduce((a, b) => a + b, 0))];
-    });
-    out.invalid = trafficClock(new URLSearchParams('carHz=constructor&walkHz=0')) === null;
   }
   // The actual city frame must give both views to the near-car selector (#908).
   const { Cars } = await import('/src/cars.js'), sync = Cars.prototype.sync, mirrorOn = A.view.mirrorOn;
@@ -335,11 +331,11 @@ def main():
               f"three tram crossings: {r['triangle']}")
         check(r["passes"] == [[-17, 14], [-17], [-17]], f"crossing another pass of our route: {r['passes']}")
         check(r["circle"] == [True, True, True, False, 1], f"city tram wait circle: {r['circle']}")
+        check(r["levels"] == [None, "walker", "walker"], f"a walker on a deck over the track: {r['levels']}")
         check(r["nearest"] == ["walker", "walker", "car"], f"tram obstacle order: {r['nearest']}")
         check(r["lane"] == [True, False, True, False], f"lane cell boundaries: {r['lane']}")
         check(r["candidates"] == [[0, 2], [0, 2], [0, 1, 2], [0, 1, 2, 3]], f"obstacle refresh: {r['candidates']}")
         check(r["clear"] == [True, True, False, False], f"clear footway: {r['clear']}")
-        check(r["rates"] == [[30, 1000], [15, 1000]] and r["invalid"], f"test clocks: {r['rates']}, {r['invalid']}")
         check(r["tail"] == [True, False, False, 3], f"tram beyond a short lane: {r['tail']}")
         check(r["spawn"] == [True, True, False, False, False], f"spawning on a tram's lane: {r['spawn']}")
         check(r["passing"] == [True, False, False, False, True, True, False], f"passing into a tram's lane: {r['passing']}")

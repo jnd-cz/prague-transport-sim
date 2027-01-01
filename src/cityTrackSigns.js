@@ -17,18 +17,20 @@
 // Hung from the overhead line's span (data/city.placement.json `supports`: each support's spans, the edge and metre where
 // a span crosses the track) within SPAN_REACH m of its place, as the line game hangs its own (src/gameView.js _mount):
 // a cross-span (supports both sides) or an arm from the right; before the place, past it for a sign that lifts a limit
-// (an end, a higher speed: not one telling the driver to speed up early), a board up to BOARD_REACH m so; right of the tram's clearance (src/tram.js
+// (an end, a higher speed: not one telling the driver to speed up early), a board up to BOARD_REACH m so, and past the
+// end of its edge on the one track that goes on there (_spanPast); right of the tram's clearance (src/tram.js
 // tramClearance, the track's radius there from its own line) and its half width, out of the current collector's path,
 // its top HANG_TOP m over the rails, on a rod up to the span, its pole hidden; there it is seen over the trees that stand
 // beside the street (the user, 2026-12-14: "hang them from wire"). With no span near, on its pole STAND m right of the
 // track. The distant signals hang alike. The entry signal stands low by the rail, the marker on the wire. Not as the line
 // game: no kerb is looked for (the city's ride has no kerb line), nor a structure the span hangs under (the line game's
 // `under`), and a board on a platform is not moved off it (the build's places do not step off platforms yet: #1057).
-// With `?gfx=signs` (#1521) the boards, the contact and radio signs and the number plates are src/signPlates.js's instead
+// But for `?gfx=nosigns` (#1521) the boards, the contact and radio signs and the number plates are src/signPlates.js's instead
 // (`plates`), in two draw calls: a record it takes over is `plated`, and `face` is what its plate shows.
 import * as THREE from 'three';
 import { settle, still } from './settle.js';
 import { T3, tramClearance } from './tram.js';
+import { endKey } from './trackGraph.js';
 import { diagnosticBoards, signsAlong } from './edgeLimits.js';
 import { speeds as postedAlong } from './edgeLists.js';
 import {
@@ -45,8 +47,9 @@ const RADIO_BACK = 40;  // m before the fork the radio switch sign stands (src/g
 const DIAG_CLEAR = 20;  // m from a real board no diagnostic one stands (src/gameView.js _signs)
 const SPAN_REACH = 16;  // m from its place a span a sign hangs from may cross (src/gameView.js _mount)
 const BOARD_REACH = 30; // m a board may hang on the safe side of its place: a limit's board before its start, one that
-                        // lifts a limit past it (as the line game's signal that must hang reaches, src/gameView.js); 236
-                        // of the 289 boards hang so, 202 within SPAN_REACH
+                        // lifts a limit past it (as the line game's signal that must hang reaches, src/gameView.js); 246
+                        // of the 294 boards hang so (2026-12-28: 228 over their own edge, 18 past its end), 206 within
+                        // SPAN_REACH
 const SPAN_SAME = 1.0;  // m along the track within which two supports' spans are one span (its two ends)
 const HANG_TOP = 5.04;  // m over the rails a hung sign's top (src/gameView.js _mount)
 const ROD = 1.25;       // m: the rod up to the span (src/gameView.js _mount), where the tile's own rope is not known
@@ -85,7 +88,7 @@ export class CityTrackSigns {
     this.group = still(new THREE.Group());
     this.recs = []; // { id, kind, edge, m, dir, x, y, make }
     this.drawn = new Map(); // id -> its model
-    this.plates = null; // (src/signPlates.js, with its switch)
+    this.plates = null; // (src/signPlates.js, but for gfx=nosigns)
     const add = (id, kind, at, dir, make, after = false, face = null) => {
       if (!at) return;
       const [x, y] = graph.pointAlong(at[0], 0, at[1]);
@@ -179,11 +182,33 @@ export class CityTrackSigns {
 
   // The span a sign at [e, m] read the way `dir` hangs from (src/gameView.js _mount), or null: a cross-span or one from
   // a support on its right, the nearest before it within `reach` m (past it for one that lifts a limit, `after`) or
-  // within 2 m the other way
+  // within 2 m the other way; with none over its own edge, the first past the edge's end (_spanPast: { e, m, dir })
   _span(e, m, dir, after, reach = SPAN_REACH) {
     const ok = (q) => { const d = (q.m - m) * dir; return after ? d >= -2 && d <= reach : d <= 2 && d >= -reach; };
     const list = (this.spans.get(e) || []).filter((q) => (q.left && q.right || (dir > 0 ? q.right : q.left)) && ok(q));
-    return list.reduce((best, q) => (!best || Math.abs(q.m - m) < Math.abs(best.m - m) ? q : best), null);
+    return list.reduce((best, q) => (!best || Math.abs(q.m - m) < Math.abs(best.m - m) ? q : best), null)
+      ?? this._spanPast(e, m, dir, after, reach);
+  }
+
+  // The span past the end of the place's edge, on the side a sign may hang (before it, past it for `after`): over what is
+  // left of `reach` there, on the one track that goes on from that end (src/trackGraph.js next: a fork's trunk before
+  // its legs, the track two legs become; null where the tracks part that way: no telling whose sign it would be), the
+  // first from the node, as { e, m, dir: the way the sign is read on that edge }. Before, a sign looked along its own
+  // edge alone: a board 0.6 m past a fork found only the span the rule stood at the fork itself, and none where a
+  // junction's web (tools/overhead_webs.py) has its ropes over the trunk and over the legs, 3 to 8 m either side
+  // (Prašný most, Nádraží Holešovice, Balabenka: 228 of 294 boards hung, 232 of 289 before the webs)
+  _spanPast(e, m, dir, after, reach) {
+    const g = this.graph, end = (after ? dir : -dir) > 0 ? 1 : 0, left = reach - (end ? g.length[e] - m : m);
+    const on = left > 0 ? g.next(endKey(e, end)) : [];
+    if (on.length !== 1 || on[0] >> 1 === e) return null;
+    const f = on[0] >> 1, fromB = on[0] & 1, way = (fromB ? -1 : 1) * (after ? 1 : -1);
+    let best = null;
+    for (const q of this.spans.get(f) || []) {
+      const far = fromB ? g.length[f] - q.m : q.m;
+      if (far > left || !(q.left && q.right || (way > 0 ? q.right : q.left)) || (best && far >= best.far)) continue;
+      best = { e: f, m: q.m, dir: way, far };
+    }
+    return best;
   }
 
   // Stand `o` for a place [e, m] read the way `dir` (a sign of `kind`): hung from a span where one is near (HUNG kinds),
@@ -191,6 +216,7 @@ export class CityTrackSigns {
   _stand(o, e, m, dir, kind, after = false) {
     const ud = o.userData, reach = kind === 'board' ? BOARD_REACH : SPAN_REACH;
     const span = HUNG.has(kind) && ud.boardTop !== undefined ? this._span(e, m, dir, after, reach) : null;
+    if (span?.e !== undefined) ({ e, dir } = span); // (a span past its edge's end: on that edge, the way read there)
     const at = span ? span.m : m, zt = this.z(e, at);
     if (!Number.isFinite(zt)) return false;
     const q = this._at(e, at, dir);

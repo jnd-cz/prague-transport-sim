@@ -193,6 +193,16 @@ class Cut(unittest.TestCase):
         self.assertEqual((manhole["gz"], "on" in manhole), ([200.0], False))   # (not a support: the ground's, no `on`)
         self.assertEqual(tf.cut(f, ground, T, E0, N0)[(0, 0)][0]["gz"], [200.0] * 6)   # (no heights given: the ground's)
 
+    def test_bridge_lamp_keeps_its_shared_mast_coordinates_when_cut(self):
+        pole = poles((500, 10, 0, 20, 1, 7))
+        light = {"kind": "light_on_pole", "source": "dtmpoints", "mount": "ground", "xy": [500.05, 10],
+                 "id": ["light"], "lamp": ["lantern"], "lampBy": ["fact"], "mast": [[500, 10]]}
+        features = {"version": 1, "groups": [pole, light]}
+        support, lamp = tf.cut(features, ground, T, E0, N0, rail=lambda e, m: 215.0)[1, 0]
+        self.assertEqual(lamp["mast"], [support["xy"]])
+        self.assertEqual(support["gz"], [215.0 - tf.FOOT])
+        self.assertEqual(lamp["lamp"], ["lantern"])
+
     def test_a_point_lies_on_a_deck_over_the_water_or_by_the_answers(self):
         # (a deck 210 m high over x 20-60 of the 200 m ground: water under it from x 20 to 40, a surveyed road from 40 to 60;
         # the area at level 1 a road deck, at level 0 a water area and a road; a shelter's point and a support stay out)
@@ -211,6 +221,8 @@ class Cut(unittest.TestCase):
         self.assertEqual((pole["gz"], "on" in pole), ([200.0], False))   # (a support has its own rule: none without heights)
         near = tf.cut(f, low, T, E0, N0, decks=decks)[(0, 0)][0]
         self.assertEqual(near["gz"][1], 209.0)   # (a deck within DECK_OVER of the ground there: the ground's)
+        near = tf.cut(f, low, T, E0, N0, decks=decks, facts={"water": "deck"})[(0, 0)][0]
+        self.assertEqual((near["gz"][1], near["on"][1]), (210.02, "deck"))   # (but an answer is an answer: #1638)
 
     def test_a_rails_height_between_its_samples(self):
         rail = tf.rails({"step": 2.0, "z": [[100000, 101000, 103000], [150000], [], None]})

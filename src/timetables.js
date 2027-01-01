@@ -17,6 +17,7 @@
 import { tramCut, zipFiles } from './tramFeed.js';
 import { readFeed, pieces } from './gtfsRuns.js';
 import { crc32 } from './buildId.js';
+import { patient } from './patient.js';
 
 const DIR = 'timetables';
 export const canKeep = () => !!navigator.storage?.getDirectory;
@@ -86,9 +87,9 @@ export async function removeTimetable(name) {
 // mode with the trams' runs chained on the host) or null; none where there is no archive
 export async function archiveIndex(base = 'timetables/') {
   try {
-    const r = await fetch(`${base}index.json`, { cache: 'no-cache' });
+    const r = await patient(`${base}index.json`, { init: { cache: 'no-cache' } });
     if (!r.ok) return { versions: [], pack: null };
-    const j = await r.json();
+    const j = r.json();
     const versions = (j.versions || []).filter((v) => NAME.test(v.name)).map((v) => ({ ...v, archive: base }));
     const p = j.pack;
     let pack = null;
@@ -112,15 +113,15 @@ export async function archiveVersions(base = 'timetables/') {
 export async function timetableBuffer(pick, game = null) {
   if (pick === game) return game.buffer.slice(0);
   if (pick.pack) {
-    const get = async (n) => { const r = await fetch(pick.archive + n); if (!r.ok) throw new Error(`${pick.archive}${n}: ${r.status}`); return r.arrayBuffer(); };
+    const get = async (n) => { const r = await patient(pick.archive + n); if (!r.ok) throw new Error(`${pick.archive}${n}: ${r.status}`); return r.bytes.buffer; };
     const [network, timetable] = await Promise.all([get(pick.network), get(pick.name)]);
     return { network, timetable };
   }
   if (pick.blob) return pick.blob.arrayBuffer();
   if (pick.archive) {
-    const r = await fetch(pick.archive + pick.name);
+    const r = await patient(pick.archive + pick.name);
     if (!r.ok) throw new Error(`${pick.archive}${pick.name}: ${r.status}`);
-    return r.arrayBuffer();
+    return r.bytes.buffer;
   }
   return readTimetable(pick.name);
 }
@@ -140,8 +141,8 @@ export async function layoutsFor(date, archive = [], kept = [], max = 3) {
   const out = [];
   for (const v of picks) {
     try {
-      const r = await fetch(v.archive + v.order);
-      if (r.ok) out.push({ name: v.name, start: v.start, pieces: (await r.json()).pieces });
+      const r = await patient(v.archive + v.order);
+      if (r.ok) out.push({ name: v.name, start: v.start, pieces: r.json().pieces });
     } catch { /* (an order not to be had: the day goes without it) */ }
   }
   for (const k of kept) {
@@ -183,20 +184,54 @@ export function dayTimetable(kept, game, date, archive = [], pack = null) {
   return { pick: p, date: p && `${p.start.slice(0, 4)}-${p.start.slice(4, 6)}-${p.start.slice(6, 8)}`, archived: false };
 }
 
-// A quiet day of the newest timetable among `list` (entries with start, end), for a ride that wants few trams round it
-// (the first screen's, #1450): its first Sunday, else its first Saturday (YYYY-MM-DD); null where it has neither
-export function quietDay(list) {
-  const t = [...list].sort(newestFirst)[0];
-  if (!t) return null;
-  for (const wd of [0, 6]) {
-    const d = new Date(`${iso(t.start)}T12:00:00Z`);
-    for (let i = 0; i < 7; i++, d.setUTCDate(d.getUTCDate() + 1)) {
-      const day = d.toISOString().slice(0, 10);
-      if (day.replaceAll('-', '') > t.end) break;
-      if (d.getUTCDay() === wd) return day;
-    }
+// The quiet days of the newest timetable among `list` (entries with start, end), for a ride that wants few trams round it
+// (the first screen's, #1450), in the order they are tried: its Sundays, then its Saturdays (YYYY-MM-DD)
+export function quietDays(list) {
+  const t = [...list].sort(newestFirst)[0], out = [[], []];
+  if (!t) return [];
+  const d = new Date(`${iso(t.start)}T12:00:00Z`);
+  for (let i = 0; i < 400; i++, d.setUTCDate(d.getUTCDate() + 1)) {
+    const day = d.toISOString().slice(0, 10), wd = d.getUTCDay();
+    if (day.replaceAll('-', '') > t.end) break;
+    if (wd === 0 || wd === 6) out[wd === 0 ? 0 : 1].push(day);
   }
-  return null;
+  return out.flat();
+}
+
+// Which of `stops` (platforms' ids) have no tram to show a ride that passes them from `clock` (s) on: none leaves there
+// between `lasts` s later, the ride over by then, and an hour after its start, so that one is on the platform's board
+// (src/pidDepartures.js: the next hour's) whenever the ride comes. `day`: the worker's answer with calls and ids
+// (src/runCards.js readRuns). A trip's last call is no departure.
+export const RIDE_LASTS = 1800;
+export function unserved(day, stops, clock, lasts = RIDE_LASTS) {
+  const left = new Set(stops);
+  day.callStops?.forEach((calls, i) => {
+    for (let c = 0; c + 1 < calls.length; c++) {
+      const at = day.calls[i][2 * c + 1];
+      if (at >= clock + lasts && at < clock + 3600) left.delete(day.stopIds[calls[c]]);
+    }
+  });
+  return [...left];
+}
+
+// The quiet day of a ride by its platforms (#1665): the first of `days` (quietDays) on which a tram leaves every one of
+// `stops` at the ride's hour (unserved), of the first `most`; where none does, the one with the fewest without, the
+// earliest of those. A weekend's diversion otherwise left the first ride's boards blank: on Sunday 2026-10-25 no tram ran
+// past Královský letohrádek from 06:46 to 16:03. `read(date)`: the day read, { day } with it.
+// { date, got (what `read` gave), tried: [{ date, without: [platforms' ids] }] }, or null for no days
+export async function pickQuietDay(days, stops, clock, read, most = 4) {
+  const tried = [];
+  let best = null, error = null;
+  for (const date of days.slice(0, most)) {
+    let got;
+    try { got = await read(date); } catch (e) { error = e; continue; }
+    const without = unserved(got.day, stops, clock);
+    tried.push({ date, without });
+    if (!best || without.length < best.without.length) best = { date, got, without };
+    if (!without.length) break;
+  }
+  if (!best && error) throw error;
+  return best && { date: best.date, got: best.got, tried };
 }
 
 // the first day of the newest timetable among `list` (YYYYMMDD; '' for none)

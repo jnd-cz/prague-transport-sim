@@ -22,6 +22,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gpu  # noqa: E402
+import serve  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -48,6 +49,18 @@ PROBE = r"""async () => {
   if (left.found.join() !== '0' || right.found.join() !== '1' || lower.found.length ||
       right.lm.walls.panel?.pos.length !== 18 || right.lm.roof.pos.length !== 18 || lower.roof.pos.length !== 18)
     throw Error('shared corners must hide only the matching plain copy and keep both roofs and textured walls');
+  // (walls set back under the eaves by the build give it corners the landmark has not, #984: it is the landmark still)
+  const wall = [2,2,0, 8,2,0, 8,2,20, 2,2,0, 8,2,20, 2,2,20, 2,2,0, 2,8,0, 2,8,20, 2,2,0, 2,8,20, 2,2,20];
+  const back = buildingArrays({q:1, o:[0,0,0], b:[24], c:[0]}, [...block, ...wall], ['panel'], {panel:{w:3.6,h:2.8}}, false, index);
+  if (back.found.join() !== '1') throw Error('a landmark with its walls set back must stay one');
+  // (the fields the build gives a cut building, #199: `seed` keeps its whole model's colours, `paint` a part's own, `k` 2 its glass)
+  const many = (head) => { let s = ''; for (let i = 0; i < 12; i++) s += [...buildingArrays({q:1, o:[40*i,0,0], b:[12], c:[0], ...head?.(i)}, block, ['panel'],
+    {panel:{w:3.6,h:2.8}}).walls.panel.col.slice(0, 3)].join(); return s; };
+  const own = many(), middle = (i) => { let x = 0, y = 0; for (let k = 0; k < 36; k += 3) { x += block[k]; y += block[k + 1]; } return [Math.round((40 * i + x / 12) * 10), Math.round(y / 12 * 10)]; };
+  if (many((i) => ({seed:{0:middle(i)}})) !== own) throw Error("a cut building's seed must draw its whole model's colours");
+  if (many(() => ({seed:{0:[7,7]}})) === own) throw Error("a building's seed must be what its colours are drawn by");
+  const parts = buildingArrays({q:1, o:[0,0,0], b:[3,3], c:[0,0], k:[1,2], paint:{0:'#ff0000'}}, [0,0,5, 9,0,5, 0,9,5, 0,0,8, 9,0,8, 0,9,8], ['panel'], {panel:{w:3.6,h:2.8}}, true);
+  if (parts.roof.pos.length !== 9 || parts.glass.pos.length !== 9 || parts.roof.col[0] !== 1 || parts.roof.col[1] !== 0) throw Error('a painted part and a glass one');
   const L = window.landmarks, meshes = [];
   window.world.traverse((o) => { if (o.isMesh && o.userData.landmark) meshes.push({ part: o.userData.part, building: !!o.userData.building }); });
   // (the rule's buildings only: a structure the review made a landmark, dsm@E,N, is no building of the rule)
@@ -78,7 +91,7 @@ def main():
         print(f"(skipped: no data/line{args.line}.json; python -I tools/snapshot.py data-fetch)")
         return
     faulthandler.dump_traceback_later(600, exit=True)  # the whole test: page.evaluate has no time limit
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+    server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         with sync_playwright() as p:

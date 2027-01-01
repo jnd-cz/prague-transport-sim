@@ -225,10 +225,18 @@ function cityGround(tiles, ride, heights, foot, roads, lanes) {
   };
 }
 
+// (the piece of `pieces`, in order of their s0, that s lies on)
+function pieceAt(pieces, s) {
+  let lo = 0, hi = pieces.length - 1;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (pieces[m].s0 <= s) lo = m; else hi = m - 1; }
+  return lo;
+}
+
 // The ride's traffic: `files` readCarFiles's; `index` data/tiles.json as read (its network layer); `game` the ride's
 // (src/rideGame.js); `junctions` src/cityJunctions.js's or null; `rand` the run's stream; `level` the menu's Traffic.
+// `laneChange`: the cars change lane to reach their turn (#1508, src/laneChange.js; `&lanechange=1`).
 // Returns { traffic, view, feed, step(h), draw(camera), dispose() }.
-export function cityTraffic({ scene, graph, ride, game, tiles, index, files, junctions, rand, level, dealer = null, trams = null }) {
+export function cityTraffic({ scene, graph, ride, game, tiles, index, files, junctions, rand, level, dealer = null, trams = null, laneChange = false, compactQueue = false }) {
   const net = index?.layers?.network || null;
   const heights = net ? new RoadHeights(net) : null, foot = net ? new Footways(net) : null;
   const feed = net ? new NetworkFeed(index, [heights, ...(foot ? [foot] : [])], tiles.hold ? tiles : null) : null;
@@ -256,10 +264,18 @@ export function cityTraffic({ scene, graph, ride, game, tiles, index, files, jun
       const st = game.onRun && game.stops[game.nextStop];
       return st && st.id === id && st.departClock == null ? game.platformEnds(st)[0] : null;
     },
-    walkerTrackDist: (x, y, reach) => tracks.nearest(x, y, NEAR, reach)?.d ?? Infinity,
+    // (the nearest track; none where it lies more than `apart` m over or under the walker's height z, #449: a tunnel's under
+    // a street's or a deck's walkers, who turned back before it)
+    walkerTrackDist(x, y, reach, z = NaN, apart = Infinity) {
+      const n = tracks.nearest(x, y, NEAR, reach);
+      if (!n) return Infinity;
+      if (z !== z) return n.d;
+      const p = all.pieces[pieceAt(all.pieces, n.s)];
+      return Math.abs(ride._z(p.edge, n.s - p.s0) - z) > apart ? Infinity : n.d;
+    },
     data: { line: 'city', stops: [] },
     line: '',
-    opts: { traffic: level, dealer, speedFacts: { general: 50 / 3.6 } },
+    opts: { traffic: level, dealer, laneChange, compactQueue, speedFacts: { general: 50 / 3.6 } },
     junctions,
     backRoute: null, stops: [], signals: [], switches: [], segments: [], platforms: [], gauntlets: [], nextStop: 0,
     limits: null, aiSwitchLog: { waits: 0 },
@@ -325,7 +341,8 @@ export function cityTraffic({ scene, graph, ride, game, tiles, index, files, jun
       const a = mine.get(trams.yieldAhead(game.tram.s) === d ? trams.meYield.to : trams.aheadOf);
       return a && others.includes(a) ? { d, a } : null;
     };
-    trams.cars = (R, s0, look) => traffic.inWay(viewOf(R), s0, look, cars ||= traffic.tramCars(), walkers ||= traffic.tramWalkers());
+    trams.cars = (R, s0, look) => traffic.inWay(viewOf(R), s0, look, cars ||= traffic.tramCars(), walkers ||= traffic.tramWalkers(),
+      (s) => { const p = R.placeAt(s, PL); return p ? ride._z(p.edge, p.off) : NaN; });
   }
   console.log(`city traffic: ${traffic.laneList.length} lanes, ${traffic.heads.length} car heads, ${traffic.pedHeads.length} walkers' heads; ` +
     `${placed} controllers of cars and walkers alone; level ${level}; ${Math.round(performance.now() - t0)} ms`);
@@ -335,9 +352,9 @@ export function cityTraffic({ scene, graph, ride, game, tiles, index, files, jun
   return {
     traffic, view, feed, game: G, gameView, viewOf,
     // one step: the traffic stepped round our tram's front; what it found on our track handed to the ride's game
-    step(h, clock = null) {
+    step(h) {
       cars = walkers = null;
-      traffic.update(h, traffic.focus(), clock?.cars(h), clock?.walkers(h));
+      traffic.update(h, traffic.focus());
       game.carsOnTrack = G.carsOnTrack;
       game.carsCrossing = G.carsCrossing || [];
     },

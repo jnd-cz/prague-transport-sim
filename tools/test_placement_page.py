@@ -56,6 +56,18 @@ class BuildAgrees(unittest.TestCase):
     the maintainer's answer on the switch's lamp names (data/truth.json switchLamps, tools/city_placement.py signal_ways,
     #1415) is the build's alone: the game's rule knows the track's bend only."""
 
+    # Differences the next data batch takes away, by line: a rule changed here and in tools/city_placement.py, the published
+    # data still the old rule's. Each only while the published record holds the old place, so none hides a later one:
+    # (the difference, the switch's trunk, its way out, its old contact). Take an entry out with the batch that rebuilds it.
+    AWAITS_BUILD = {}  # (#1607's entry for line 17, the contact at s 11200, went with the batch of 30 December, #1599)
+
+    @classmethod
+    def awaited(cls, line, switches):
+        """The line's differences that wait for a rebuild: those whose published record still has the old contact."""
+        return [text for text, trunk, leg, old in cls.AWAITS_BUILD.get(line, ())
+                if any(w['trunk'] == trunk and any(x.get('leg') == leg and x.get('contact') == old for x in w.get('ways', ()))
+                       for w in switches)]
+
     @staticmethod
     def lamp_names(points, facts):
         """Whether one of the answered lamps stands at a fork of the route's points (x, y, heading) at a signal."""
@@ -66,9 +78,13 @@ class BuildAgrees(unittest.TestCase):
 
     def test_no_line_differs(self):
         path = ROOT / 'data' / 'city.placement.json'
-        if not path.exists() or 'switches' not in json.loads(path.read_text(encoding='utf-8')):
+        switches = json.loads(path.read_text(encoding='utf-8')).get('switches') if path.exists() else None
+        if switches is None:
             self.skipTest('no switches in data/city.placement.json (python -P -E tools/city_placement.py)')
         lines = [p.stem[4:] for p in sorted((ROOT / 'data').glob('line*.json')) if p.stem[4:].isdigit()]
+        import geo
+        if not geo.have_grid():  # (the lamps' places are lat, lon)
+            self.skipTest(geo.NO_GRID)
         faulthandler.dump_traceback_later(900, exit=True)
         import city_placement
         import headless
@@ -96,11 +112,14 @@ class BuildAgrees(unittest.TestCase):
                     page.close()
                     named = [t for t, points in r['ways'] if self.lamp_names(points, facts)]
                     r['ways'] = [t for t, _ in r['ways'] if t not in named]
+                    waiting = [t for t in self.awaited(line, switches) if t in r['diffs']]
+                    r['diffs'] = [t for t in r['diffs'] if t not in waiting]
                     print(f"line {line}: {r['n']} facing switches, {r['city']} of the city's along the route, "
                           f"{len(r['diffs'])} differ{': ' + '; '.join(r['diffs']) if r['diffs'] else ''}; {r['signals']} signals, "
                           f"{r['theirs']} with the build's ways, {r['distants']} distant signals, {len(r['ways'])} differ"
                           f"{': ' + '; '.join(r['ways']) if r['ways'] else ''}"
-                          f"{'; by an answered lamp: ' + '; '.join(named) if named else ''}")
+                          f"{'; by an answered lamp: ' + '; '.join(named) if named else ''}"
+                          f"{'; waits for the data batch: ' + '; '.join(waiting) if waiting else ''}")
                     with self.subTest(line=line):
                         self.assertIsNotNone(r['city'])
                         self.assertEqual(r['diffs'], [])

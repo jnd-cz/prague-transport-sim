@@ -108,7 +108,7 @@ export class Daylight {
   // without it did, so that nothing shows which materials have it.
   async _lamps(beside) {
     const t0 = performance.now();
-    const [N] = await Promise.all([import('./nightLight.js'), this.objects?.standLamps(christmasSeason(this.date))]);
+    const [N] = await Promise.all([import('./nightLight.js'), this.objects?.standLamps()]);
     lamps ??= { N, light: new N.NightLight() };
     const code = N.NIGHT_CODE, field = this.objects?.lamps, light = lamps.light;
     let programs = 0;
@@ -146,7 +146,7 @@ export class Daylight {
   // every lit material of the world, once for each way it is drawn (three.js makes a program for each), with an object of it
   _eachLit(each) {
     const seen = new Set();
-    this.scene.traverse((o) => {
+    const visit = (o) => {
       if (!o.material) return;
       const how = `${!!o.isInstancedMesh}${!!o.instanceColor}${!!o.isBatchedMesh}${!!o.isSkinnedMesh}${!!o.morphTargetInfluences}`;
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
@@ -154,7 +154,10 @@ export class Daylight {
         seen.add(`${m.id}${how}`);
         each(m, o);
       }
-    });
+    };
+    this.scene.traverse(visit);
+    // A tile first seen after dusk also needs the night program (#1572).
+    this.samples?.traverse(visit);
   }
 
   // the programs of `todo` with `code`, an object and what it is drawn on each, with its scene and camera where not the

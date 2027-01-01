@@ -118,8 +118,9 @@ YIELDS = """([from, span, step]) => {
 }"""
 
 
-def main_test(base):
+def main_test(base, core=False):
     errors, fails = [], []
+    more = "&core=1" if core else ""
 
     def check(ok, what):
         print(("ok   " if ok else "FAIL ") + what.encode("ascii", "replace").decode())
@@ -131,7 +132,7 @@ def main_test(base):
         page = browser.new_page()
         page.set_default_timeout(600000)
         page.on("pageerror", lambda e: errors.append(str(e)))
-        page.goto(f"{base}/index.html?line=city&radio=0&at={AT[0]},{AT[1]}")
+        page.goto(f"{base}/index.html?line=city&radio=0{more}&at={AT[0]},{AT[1]}")
         page.wait_for_function("() => window.ride && window.ride.trams")
         c = page.evaluate(CASES)
         print(json.dumps(c))
@@ -159,11 +160,13 @@ def main_test(base):
         # (the page's traffic seeded, #1193: unseeded, its cars differed each load; at seed 5 a car crossing in front of 31/9
         # and 37/5, each held by it, stood for a body 0.6 m into its way, the trams behind both for good, 31/1 giving way
         # to 37/4 for 638 s, until the circles through a tram took in the timetable's trams)
-        page.goto(f"{base}/index.html?line=city&radio=0&seed=5&at={w['x']:.1f},{w['y']:.1f}")
+        page.goto(f"{base}/index.html?line=city&radio=0{more}&seed=5&at={w['x']:.1f},{w['y']:.1f}")
         page.wait_for_function("() => window.ride && window.ride.trams")
         ys = page.evaluate(YIELDS, [7 * 3600, 2400, 0.2])
         print(json.dumps(ys))
         check(all(y["s"] <= 21 for y in ys), f"Spojovací, 7:00 for 40 min: the longest a tram gave way to a standing one {ys[:3]} (GIVE_UP 20 s)")
+        if core:
+            check(page.evaluate("() => window.ride.junctions.program.runs") == "core", "the controller core ran the junctions (--core)")
         browser.close()
     check(errors == [], f"page errors {errors[:3]}")
     return fails
@@ -172,6 +175,7 @@ def main_test(base):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default=serve.ROOT, help="the checkout to serve (default this one; another: the base's numbers)")
+    ap.add_argument("--core", action="store_true", help="the same with the controller core running the junctions (?core=1, #33)")
     args = ap.parse_args()
     if not all(os.path.exists(os.path.join(args.root, "data", f)) for f in NEEDS):
         print("skipped: needs " + ", ".join(NEEDS))
@@ -181,7 +185,7 @@ if __name__ == "__main__":
     server.identity, server.rate, server.lan = None, 0, False
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
-        fails = main_test(f"http://127.0.0.1:{server.server_port}")
+        fails = main_test(f"http://127.0.0.1:{server.server_port}", args.core)
     finally:
         server.shutdown()
     print("the right of way:", "OK" if not fails else f"{len(fails)} failed")

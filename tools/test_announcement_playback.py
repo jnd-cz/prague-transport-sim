@@ -75,7 +75,7 @@ class AnnouncementPlayback(unittest.TestCase):
     @contextmanager
     def fixture_page(cls, **options):
         if cls.chromium is None:
-            cls.chromium = cls.pw.chromium.launch()
+            cls.chromium = gpu.in_english(cls.pw.chromium.launch())
             cls.addClassCleanup(cls.chromium.close)
         with closing(cls.chromium.new_page(**options)) as page:
             yield page
@@ -147,6 +147,53 @@ class AnnouncementPlayback(unittest.TestCase):
             page.evaluate("stops => audio.announcements.prepareRun('17', stops, 24)", self.stops)
             page.wait_for_function("() => spoken.length === 1")
             self.assertEqual(page.evaluate("spoken[0].text"), "Čechův most. Výstup do vozovky. Příští zastávka: Štrosmajerovo náměstí.")
+
+    def recording_page(self, page, path, czech, answer):
+        """The fixture page with a recorded voice chosen, whose file `answer(route)` gives, and with or without a Czech system voice."""
+        page.add_init_script(f"({SPEECH_FIXTURE})()")
+        page.route(self.url + path, lambda route: route.fulfill(body=FIXTURE, content_type="text/html"))
+        page.route(re.compile(r"/assets/announcements/[^/]+\.pack\?"), answer)
+        page.goto(self.url + path)
+        page.wait_for_function("() => window.audio")
+        page.evaluate("czech => setVoices(czech ? [{name: 'Local Czech', lang: 'cs-CZ'}] : [{name: 'English', lang: 'en-GB'}])", czech)
+        page.click("#start")
+        page.evaluate("stops => audio.announcements.prepareRun('17', stops, 24)", self.stops)
+        page.wait_for_function("() => audio.announcements.current")
+
+    def test_a_late_recording_is_spoken_by_the_system(self):
+        """A recording on its way for longer than SPEECH_WAIT: the browser's Czech voice says the call; the next is recorded again (#1605)."""
+        held = []
+        with self.fixture_page() as page:
+            self.recording_page(page, "/announcement-late", True, held.append)
+            self.assertEqual(page.evaluate("spoken.length"), 0)
+            page.wait_for_function("() => spoken.length === 1", timeout=15000)
+            self.assertEqual(page.evaluate("[spoken[0].text, spoken[0].voice.name]"),
+                             ["Čechův most. Výstup do vozovky. Příští zastávka... Štrosmajerovo náměstí.", "Local Czech"])
+            # (the recording comes while it is spoken: not said twice)
+            for route in held:
+                route.fulfill(body=(OUTPUT / urlsplit(route.request.url).path.split("/")[-1]).read_bytes())
+            page.evaluate("async () => { await audio.announcements.run.preloads.get(24).get('Aoede'); }")
+            self.assertEqual(page.evaluate("[spoken.length, !!audio.announcements.source]"), [1, False])
+            page.evaluate("spoken[0].onend(); audio.announcements.approach(25, 99, false)")
+            page.wait_for_function("() => audio.announcements.current?.i === 25 && audio.announcements.source")
+            self.assertEqual(page.evaluate("spoken.length"), 1)
+
+    def test_a_lost_recording_is_spoken_by_the_system(self):
+        with self.fixture_page() as page:
+            self.recording_page(page, "/announcement-lost", True, lambda route: route.fulfill(status=404, body=""))
+            page.wait_for_function("() => spoken.length === 1", timeout=15000)
+            self.assertTrue(page.evaluate("spoken[0].text.startsWith('Čechův most.')"))
+
+    def test_a_late_recording_without_a_czech_voice_still_plays(self):
+        held = []
+        with self.fixture_page() as page:
+            self.recording_page(page, "/announcement-late-no-voice", False, held.append)
+            page.wait_for_timeout(4000)
+            self.assertEqual(page.evaluate("[spoken.length, audio.announcements.current?.i]"), [0, 24])
+            for route in held:
+                route.fulfill(body=(OUTPUT / urlsplit(route.request.url).path.split("/")[-1]).read_bytes())
+            page.wait_for_function("() => audio.announcements.source")
+            self.assertEqual(page.evaluate("spoken.length"), 0)
 
     def test_shared_cache_and_changed_itinerary(self):
         with self.fixture_page() as page:

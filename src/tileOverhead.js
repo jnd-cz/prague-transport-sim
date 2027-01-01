@@ -33,6 +33,7 @@ const ONE_LINE = 3 * Math.PI / 180;  // a pole's arms leaving within this of eac
 const SPAN_OVER = 6.74;   // m over the rail a span is tied to its supports (tools/tile_features.py)
 const POLE_H = 7.4;       // m: the pole's mesh
 const SUNK = 4.7;         // m: a pole whose rope is tied lower than this over its foot stands on ground 2 m or more over its track
+const TIE_NEAR = 0.1;     // m: a node's tie lies this near the support it names (rounded apart: 0.7 cm at most, the next one 6 m off, #1234)
 const POLE_LEAST = 0.9;   // m out of the ground, a mast sunk in ground as high as its rope: on a wall's top, by its shadow (#1234)
 // a support's style (tools/catenary.py styles, #1234): a pole that carries a span wire is the heavier one, a bracket's
 // pole (arm, centre) the lighter; a bracket arm a tube from the pole past its track, held by a stay from STAY_UP m higher
@@ -44,6 +45,7 @@ let shared = null;
 function materials() {
   return (shared ||= {
     wire: new THREE.LineBasicMaterial({ color: 0x222222 }),
+    painted: new THREE.MeshLambertMaterial(),
     pole: new THREE.MeshLambertMaterial({ color: 0x4b5a4f }), poleGeo: new THREE.CylinderGeometry(0.12, 0.17, POLE_H, 6),
     lightGeo: new THREE.CylinderGeometry(0.09, 0.13, POLE_H, 6),
     tubeGeo: new THREE.CylinderGeometry(1, 1, 1, 5),
@@ -136,7 +138,7 @@ export function ropeHeights(L, za, zb, hangs) {
 // ?gfx=supports, #1234): the masts, arms, rosettes and rope ends as Prague has them, else the plain cones and tubes;
 // `near` (src/nearbatch.js) has them drawn near the camera only; `paints` a mast's colour by its place where it carries a
 // lamp of another (src/lampModels.js); `webs`: the junctions' ropes, the catenary_rope records
-export function buildOverhead(tracks, supports, models = null, near = null, paints = null, webs = []) {
+export function buildOverhead(tracks, supports, models = null, near = null, paints = null, webs = [], paintPlain = false, replacesShaft = null) {
   const M = materials(), wire = [], poles = new Map(), roses = [], kit = models && new models.SupportKit();
   const V = (x, z, y) => new THREE.Vector3(x, z, -y);
   const byEdge = new Map();   // (the wire as drawn, so that what holds it ends on it)
@@ -184,6 +186,22 @@ export function buildOverhead(tracks, supports, models = null, near = null, pain
   const deltas = [], ropes = new Map(), lines = kit ? kit.lines : [];
   let bent = 0;
   const tied = new Set(), rosed = new Set(), lone = new Map();
+  // the wires that hold an air node, to the pole or node on either side: each once, though two nodes tied to each other both
+  // record it, straight from the height the one is tied at to the other's (#1234; it was level at each node's own height,
+  // two wires between two nodes of a bridge that climbs). An end in another tile has no height here: its wire goes on at the
+  // slope of the node's other one (within 3 cm of its pole at 6 of the 8 such ends), level where that has none either
+  const tiedAt = (o) => Math.max(...[o?.hz, o?.rope, ...(o?.also || []).map((s) => s[4])].filter(Number.isFinite));
+  const hold = (a) => {
+    const z = tiedAt(a.rec), ends = a.ties.map(([x, y]) => {
+      const o = supports.find((s) => Math.abs(s.x - x) < TIE_NEAR && Math.abs(s.y - y) < TIE_NEAR) ?? { x, y }, zo = tiedAt(o), d = Math.hypot(o.x - a.x, o.y - a.y);
+      return { o, d, zo, rise: Number.isFinite(zo) && d > 0 ? (zo - z) / d : null };
+    });
+    const on = -(ends.find((e) => e.rise !== null)?.rise ?? 0);
+    for (const { o, d, zo } of ends) {
+      const k = [`${a.x},${a.y}`, `${o.x},${o.y}`].sort().join('|');
+      if (!tied.has(k)) { tied.add(k); wire.push(V(a.x, z, a.y), V(o.x, Number.isFinite(zo) ? zo : z + on * d, o.y)); }
+    }
+  };
   for (const sp of spans(supports).values()) {
     const t = trackAt(byEdge, sp.edge, sp.span);
     if (!t) {
@@ -213,13 +231,7 @@ export function buildOverhead(tracks, supports, models = null, near = null, pain
         }
         continue;
       }
-      if (a.air) {
-        // (an air node: the wire that holds it, from the pole or node before it to the one after it, at the span's
-        // height; once a node, however many spans it carries)
-        const k = `${a.x},${a.y}`;
-        if (!tied.has(k)) { tied.add(k); for (const [x, y] of a.ties) wire.push(V(a.x, a.hz, a.y), V(x, a.hz, y)); }
-        continue;
-      }
+      if (a.air) { hold(a); continue; }
       if (gate(a)) continue;
       // (a pole from its foot to 0.4 m over the span, however low it stands; one pole a place, the tallest asked of it)
       const k = `${a.x},${a.y}`, zg = a.gz ?? t.z;
@@ -347,10 +359,26 @@ export function buildOverhead(tracks, supports, models = null, near = null, pain
     }
   }
   const out = [];
+  // A bridge support can lie just over a tile edge from its span. Keep its recorded
+  // foot and tie if this tile draws that shaft, even when it has no segment of that track.
+  if (replacesShaft) for (const { kind, style, x, y, gz, hz } of supports) {
+    if (kind !== 'catenary_pole' || style !== 'span' || !Number.isFinite(gz) || !Number.isFinite(hz)) continue;
+    const k = `${x},${y}`;
+    if (poles.has(k)) continue;
+    const p = { x, y, zg: gz, tie: hz - gz, top: hz + 0.4, light: false };
+    if (replacesShaft(p)) poles.set(k, p);
+  }
+  // A tailored bridge shaft stands on the same foot. Keep the pole in all wire work and
+  // in the lamp anchor map. Only the plain or stepped shaft itself is replaced.
+  const standard = replacesShaft ? [...poles.values()].filter((p) => {
+    if (!replacesShaft(p)) return true;
+    p.stood = Math.max(POLE_LEAST, p.top - p.zg);
+    return false;
+  }) : null;
   let supply = null;
   if (kit) {
     supply = kit.supplies(poles);
-    for (const p of poles.values()) p.stood = kit.stand(p.light ? 'three-step-light' : 'three-step', V(p.x, p.zg, p.y), Math.max(POLE_LEAST, p.top - p.zg), p.tie, paints?.get(`${p.x},${p.y}`));
+    for (const p of standard ?? poles.values()) p.stood = kit.stand(p.light ? 'three-step-light' : 'three-step', V(p.x, p.zg, p.y), Math.max(POLE_LEAST, p.top - p.zg), p.tie, paints?.get(`${p.x},${p.y}`));
     wire.push(...kit.ropes);
     out.push(...kit.meshes({ near }));
   }
@@ -367,9 +395,11 @@ export function buildOverhead(tracks, supports, models = null, near = null, pain
   }
   const m = new THREE.Matrix4();
   if (!kit) for (const light of [false, true]) {
-    const ps = [...poles.values()].filter((p) => p.light === light);
+    const ps = (standard ?? [...poles.values()]).filter((p) => p.light === light);
     if (!ps.length) continue;
-    const mesh = new THREE.InstancedMesh(light ? M.lightGeo : M.poleGeo, M.pole, ps.length);
+    const painted = paintPlain && paints?.size && ps.some((p) => paints.has(`${p.x},${p.y}`));
+    const mesh = new THREE.InstancedMesh(light ? M.lightGeo : M.poleGeo, painted ? M.painted : M.pole, ps.length);
+    if (painted) ps.forEach((p, i) => mesh.setColorAt(i, new THREE.Color(paints.get(`${p.x},${p.y}`) ?? 0x4b5a4f)));
     ps.forEach((p, i) => { const h = p.stood = Math.max(POLE_LEAST, p.top - p.zg); m.makeScale(1, h / POLE_H, 1).setPosition(p.x, p.zg + h / 2, -p.y); mesh.setMatrixAt(i, m); });
     out.push(mesh);
   }

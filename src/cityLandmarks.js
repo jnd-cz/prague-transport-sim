@@ -143,13 +143,14 @@ export function landmarkCorners(f) {
   for (let i = 0; i < head.ids.length; i++) {
     if (head.ids[i].startsWith('b3d:')) {
       const ox = head.o[3 * i], oy = head.o[3 * i + 1], oz = head.o[3 * i + 2];
-      const building = { index: i, top: -Infinity };
+      const building = { index: i, top: -Infinity, cells: 0 };
       for (let k = 0; k < head.nv[i]; k++) {
         const j = 3 * (vo + k), c = cellKey(ox + v[j] * q, oy + v[j + 1] * q);
         building.top = Math.max(building.top, oz + v[j + 2] * q);
         const owners = out.get(c);
-        if (!owners) out.set(c, [building]);
-        else if (owners[owners.length - 1] !== building) owners.push(building);
+        if (owners && owners[owners.length - 1] === building) continue;
+        building.cells++;
+        if (owners) owners.push(building); else out.set(c, [building]);
       }
     }
     vo += head.nv[i];
@@ -193,9 +194,12 @@ function silhouetteGeometries(f) {
 
 // The file as the pass past the far plane takes it: { geoms: the landmarks', occluders: the silhouette's, list: [x, y,
 // height, base] a landmark, base: the ground the rule's "high" stands over, ids }, or null where the data has no file
-export async function fetchLandmarks(load) {
-  const r = await load.get('data/tiles/landmarks.bin');
-  if (!r.ok) return null;
+// `later(landmarks)`: they come after the start (src/loading.js early); null till then
+export async function fetchLandmarks(load, later) {
+  const r = await load.early('data/tiles/landmarks.bin', async (b) => later(await landmarksOf(b)));
+  return r && landmarksOf(r);
+}
+async function landmarksOf(r) {
   const f = readLandmarks(await r.arrayBuffer()), h = f.head;
   return { geoms: landmarkGeometries(f), occluders: silhouetteGeometries(f), base: h.ground, ids: h.ids, file: f,
     list: h.ids.map((_, i) => [Math.round(h.c[2 * i]), Math.round(h.c[2 * i + 1]), Math.round(h.h[i]), Math.round(h.base[i])]) };

@@ -17,6 +17,7 @@ CC BY-NC 4.0: fine for a non-commercial public test, with its attribution shown 
 - [To a web host](#to-a-web-host)
 - [An update under open pages](#an-update-under-open-pages)
 - [The closed alpha](#the-closed-alpha)
+- [The asset viewer alone](#the-asset-viewer-alone)
 - [Feedback](#feedback)
 - [Package submissions](#package-submissions)
 - [Timetable archive](#timetable-archive)
@@ -30,19 +31,32 @@ The data payload uses the files listed in the manifest and the checked-in data s
 The uploader verifies the listed files and skips older generated files left in the deploy checkout (#917).
 - only the changed files go up (the server keeps `.deploy-manifest.json`), and removed ones are deleted;
 - a connection the host drops (the alpha's did after ~130 files, #861) is opened again and the step tried again, up to 4 times; the manifest goes up every 20 files too, so a deploy that stops is resumed by the next run, not started over;
+- a deploy that changes anything first writes `uncertain` into the manifest for each name it will send or delete. Wherever it stops, the next deploy, of the same version or an older one, sends or deletes each of those (#1654). A manifest that was wrong before is not repaired by this. A tag from before #1654 rolls back with its own `deploy.py`, which takes the host for an empty one if the stop fell just as the manifest was replaced, and leaves the newer files there: run the newer version's deploy to its end first, then the rollback;
 - the data heavy packs (`.json`, `.bin`, `.glb`, `.gltf` in `data/` and `assets/`) go up as `<name>.brotli` at quality 11 (#275), and the `.htaccess` hands that file to every request for `<name>`. The deploy manifest also tracks plain copies of the two files in `deploy.TIMETABLE_INPUTS` because the PHP timetable job reads local files (#1385). The rest stays plain for the host to compress on the fly. The site was 114.6 MB plain and is 31.5 MB this way. Browsers accept brotli only over HTTPS, so the host must redirect HTTP (Plesk: Permanent SEO-safe 301 redirect from HTTP to HTTPS). Without it Chromium refuses the files (`ERR_CONTENT_DECODING_FAILED`), a browser that hands the page the raw bytes shows the bar at 5 % with every file ticked, and the loading screen says to open the page over https (#371);
 - it adds `version.json`, shown in the menu's credits, and that `.htaccess`;
-- a deploy that sends or deletes anything first puts up the host's own `version.json` with an update mark, `"updating": {"to": "<commit>", "since": "<time>"}`, so it still names the commit the host serves; the new `version.json` replaces it after the last file, before the deletions and the manifest. A deploy with nothing to change puts up no mark. A deploy that stops half-way leaves the mark on the host: run it again (autodeploy does after an hour), and the run that ends clears it (every deploy ends with its `version.json`). The mark keeps the `since` of the first try. Files are still replaced in place, so for the upload's minutes (11 for alpha-8) the host is a mix of two builds (#1459);
+- a deploy that sends or deletes anything then puts up, before the first file, the host's own `version.json` with an update mark, `"updating": {"to": "<commit>", "since": "<time>"}`, so it still names the commit the host serves; the new `version.json` replaces it after the last file, before the deletions and the manifest. A deploy with nothing to change puts up no mark. A deploy that stops half-way leaves the mark on the host: run it again (autodeploy does after an hour), and the run that ends clears it (every deploy ends with its `version.json`). The mark keeps the `since` of the first try. Files are still replaced in place, so for the upload's minutes (11 for alpha-8) the host is a mix of two builds (#1459);
 - `--dry-run` lists the changes, `--reports` adds `reports/headless/*.json` for review mode, and a rollback is a deploy from the older commit.
 
-The host, the FTP user and the folder go in `deploy.local.json` (git-ignored; format at the top of the tool). The password is asked for each time, or read from `TRAM_DEPLOY_PASSWORD` or `~/.netrc` (`machine <host>`, or the config's `"netrc"` name when two FTP users share one host, as the test site and the alpha's `sim.8b.cz`, #350). The site's own protection is the host's: in Plesk, Password-Protected Directories on `/`. After each upload the tool checks that `version.json` answers 401 without a login.
+The host, the FTP user and the folder go in `deploy.local.json` (git-ignored; format at the top of the tool). The password is asked for each time, or read from `TRAM_DEPLOY_PASSWORD` or `~/.netrc` (`machine <host>`, or the config's `"netrc"` name when the entry has another name or two FTP users share one host, as the test site and the alpha's `sim.8b.cz`, #350).
+
+`"host"` is the FTP server's own name, the one the hosting company gives, not the site's domain. The tool checks the server's certificate and that name before the login and on every file it sends. When they do not match it stops, tries nothing again and says what to change:
+- set `"host"` to the server's own name. The hosting company's panel shows it, and this lists the names the certificate covers (take one only when it is the hosting company's):
+
+  ```bash
+  openssl s_client -starttls ftp -connect <host>:21 </dev/null 2>/dev/null | openssl x509 -noout -ext subjectAltName
+  ```
+- where `~/.netrc` has the password under the old name, leave it there and add `"netrc": "<old name>"` beside the host. The top level and each named target have their own; a named target does not take the top level's.
+
+An expired certificate or an issuer this computer does not know stops it too, and then the config is not what to change. Autodeploy, the pulls and the overview's upload read the same config: each writes the reason to its log and tries again after an hour.
+
+The site's own protection is the host's: in Plesk, Password-Protected Directories on `/`. After each upload the tool checks that `version.json` answers 401 without a login.
 
 Automatic (#131): `python -I tools/autodeploy.py` in a checkout kept for deploys (detached HEAD, with
 `deploy.local.json`, as `../tg-deploy`) deploys `origin/main` when it moved since the last deploy:
 checkout, `snapshot.py data-fetch`, `deploy.py`. `--install` registers a Windows scheduled task that runs
 it every 10 minutes while you are logged on (`--uninstall` removes it). It needs the password in
-`~/.netrc` (`machine <host> login <user> password <password>`); a failed deploy is retried after an
-hour. Log: `reports/autodeploy.log`. Every run also pulls the review verdicts and every target's feedback notes
+`~/.netrc` (`machine <host, or the config's "netrc"> login <user> password <password>`); a failed deploy is
+retried after an hour. Log: `reports/autodeploy.log`. Every run also pulls the review verdicts and every target's feedback notes
 (`deploy.py --pull`). It deploys only the test site.
 
 ## An update under open pages
@@ -78,7 +92,7 @@ named target takes the top level's keys it does not set. A public target:
 - is deployed only when `CHANGELOG.md` and `CHANGELOG.en.md` have the tag's section, not a draft's (#931);
 - is deployed only from a commit whose GitHub check runs all passed, the tests workflow's `tools` among them (#721;
   every push to main runs it): one still running, failed or missing stops the deploy, and a dry run says so;
-- is checked after a deploy: the page and `version.json` served, every review tool 404, `feedback/` 403.
+- is checked after a deploy: the page, `version.json` and the asset viewer served, every review tool 404, `feedback/` 403.
 
 Every target also gets `data/LICENCES.md`: the licence and the credits of the data the site serves (ODbL 4.2, #721).
 
@@ -106,11 +120,34 @@ A release (#931, #721), on the maintainer's word:
    clean-machine restore and smoke test remain necessary for #721. If Python cannot build the certificate chain
    on Windows, `--windows-trust` uses the system curl with native HTTPS verification for the downloads.
 
+## The asset viewer alone
+
+A release carries `asset-viewer.html` like any page. Between releases the viewer goes up by itself (#726), into a folder of
+its own:
+
+    python -P -E tools/deploy.py --viewer --target alpha --dry-run    # what would go up; writes nothing
+    python -P -E tools/deploy.py --viewer --target alpha              # https://sim.8b.cz/viewer/
+
+- **What goes up:** the page as `viewer/index.html`, its icon, its rules and the modules it imports
+  (`make_dist.viewer_files`, some 45 files, 0.8 MB), with a `viewer/version.json`. No data, no model, no review tool. The game's
+  furniture pack, which the page can open (#1606), is asked for from the game beside it, `../assets/furniture/`.
+- **What it leaves alone:** everything outside `viewer/`. The game there keeps the modules of its own release, which is why
+  the viewer has a folder: both use `src/i18n.js` and others, and a newer one under an older game could break it. The game's
+  next deploy does not touch the folder either: it is not in the site's manifest.
+- **When it refuses:** with uncommitted changes, and on a public target from a commit that is not on `origin/main` or whose
+  GitHub check runs did not all pass. It needs no tag and no changelog section: it is no release of the game.
+- **After it:** `viewer/` is asked for without a login, 200 on a public target, 401 on the test site.
+- A second run sends only what changed. A file the page no longer loads is deleted from the folder by the next run.
+- **To take it down:** delete the folder `viewer/` on the host.
+
+Without `--target` it goes to the test site, for a look first. `deploy.local.json` comes from `../tg-deploy` where the
+checkout has none.
+
 ## Feedback
 
 **Feedback** (#350): ✉ Feedback in a shift (F9, `src/report.js`) posts a note to `feedback.php` (`tools/feedback.php`,
 on every target): the note, the moment's state (place, tram, run, camera), the errors met on the page, the
-machine, the load times, the frame-time log (`src/perf.js`) and, if ticked, a screenshot. It only takes notes in,
+files that got lost and were asked for again (`lost`, `src/patient.js`, #1590), the machine, the load times, the frame-time log (`src/perf.js`) and, if ticked, a screenshot. It only takes notes in,
 within its caps (2 MB a post, 5000 characters, 3000 notes and 500 MB kept, 20 a minute), stores no IP address,
 and nothing reads them back over HTTP. `deploy.py --pull` moves them off each host into the machine's feedback
 folder (`$TRAM_FEEDBACK`, else beside the data cache: `tramdata/feedback/<target>/`, never in git); `tools/serve.py`

@@ -2,7 +2,7 @@
 """The greasing car's run sheets read (tools/greasing_run.py, #1554): python -I tools/test_greasing_run.py
 A made-up sheet's text out of a made-up PDF, the times over midnight and a sheet whose times run back; the platforms on a
 made-up network: the shorter way, the lines' own track where two ways are about as long, a stop named again, the turn off
-a stop's platforms. The file in the checkout: its form, its times, its platforms among the city's (needs data/), and the
+a stop's platforms, the last stop on the way into the depot. The file in the checkout: its form, its times, its platforms among the city's (needs data/), and the
 same file again from the sheets (needs raw/reference/ and data/, else said and skipped)."""
 import json
 import os
@@ -57,8 +57,8 @@ class Toy:
     """A line of places by their metre, each stop's platforms one a direction; a way from a to b costs what `far` says,
     else the metres between them"""
 
-    def __init__(self, stops, hops=(), far=None):
-        self.byname, self.at = {}, {}
+    def __init__(self, stops, hops=(), far=None, into=None):
+        self.byname, self.at, self.into = {}, {}, into or {}
         for name, ids in stops.items():
             self.byname[name] = list(ids)
             self.at.update(ids)
@@ -69,6 +69,9 @@ class Toy:
 
     def near(self, x, y):
         return [(x, 1, 0.0)]
+
+    def home(self, stop, depot):
+        return self.into[stop, depot]
 
     def way(self, a, b):
         return self.far.get((a[0], b[0]), abs(a[0] - b[0]))
@@ -96,6 +99,12 @@ class Match(unittest.TestCase):
         c, places = Toy({"A": {"A1": 0, "A2": 10}, "B": {"B1": 100}, "C": {"C1": 300}}), {"B": ("loop", (150, 0))}
         self.assertEqual([x[0] for x in G.match(["A", "B", "B", "A"], c, places)][1:3], ["loop", None])
         self.assertEqual(G.match(["A", "B", "C"], c, places)[1][0], "B1")
+
+    def test_its_day_ends_on_the_way_into_the_depot(self):
+        """The last stop's nearer platform lies in the loop, 445 m from the depot; the other, 60 m further on, at its gate."""
+        c = Toy({"A": {"A1": 0}, "B": {"B4": 100, "B6": 160}}, into={("B4", "D"): 445.0, ("B6", "D"): 111.0})
+        self.assertEqual(G.match(["A", "B"], c, {})[-1][0], "B4")
+        self.assertEqual(G.match(["A", "B"], c, {}, "D"), [("A1", 0.0), ("B6", 160)])
 
     def test_a_name_unknown_and_no_way(self):
         c = Toy({"A": {"A1": 0}, "B": {"B1": 100}}, far={(0, 100): None})
@@ -135,6 +144,15 @@ class TheFile(unittest.TestCase):
         missing = [i + 1 for i, r in enumerate(self.doc["rows"]) if r[0] and r[0] not in ids and r[0] not in self.doc["places"]]
         self.assertEqual(missing, [])
         self.assertEqual([i + 1 for i, r in enumerate(self.doc["rows"]) if not r[0]], [50, 143, 169])
+
+    @unittest.skipUnless(os.path.exists(os.path.join(ROOT, "data", "city.depots.json")), "no data/city.depots.json (tools/snapshot.py data-fetch)")
+    def test_it_ends_at_the_platform_nearest_its_depot(self):
+        """Not in the loop where line 18 waits (#1608): the greasing car stood on the waiting tram's tail there."""
+        with open(os.path.join(ROOT, "data", "city.depots.json"), encoding="utf-8") as f:
+            stops = json.load(f)["stops"]
+        last = self.doc["rows"][-1][0]
+        into = {k: dict(x.get("in", ())).get(self.doc["depot"]) for k, x in stops.items() if k.split("Z")[0] == last.split("Z")[0]}
+        self.assertEqual(into[last], min(m for m in into.values() if m is not None), into)
 
     @unittest.skipUnless(os.path.isdir(G.RAW) and os.path.exists(os.path.join(ROOT, "data", "city.graph.json")), "no run sheets in raw/reference/ or no data/: the file not made again")
     def test_it_is_what_the_sheets_give(self):

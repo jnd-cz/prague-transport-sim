@@ -6,7 +6,7 @@ line whose route the feed has no such trip of takes the trip of that line from t
 
     python -I tools/heavy.py --expect 25m "#1195 city signals" -- python -P -E tools/bench/city_signals.py --json OUT
     python -P -E tools/bench/city_signals.py [--lines 9,17,22,23,37] [--seeds 1] [--time 08:00] [--trams 0] [--in-back M] [--secs 7200]
-                                             [--junctions FILE]
+                                             [--junctions FILE] [--core [--prefer-all]]
 
 Per run: heads passed, heads the tram stood at and the seconds there, the seconds held by what the autopilot stopped
 for (as the line game's `stops` check counts `held.signal`: from moving off; with the stands at a head just past the stop
@@ -20,6 +20,10 @@ the build puts it at the sign (#1195's question).
 
 --junctions FILE gives the page that file for data/city.junctions.json (a local rebuild of tools/junctions.py with a
 changed rule, measured before its data is published; nothing in data/ is written).
+
+--core drives with the controller core (`?core=1`, #33); it stops where the page runs today's program all the same. Each
+line's own part says what every controller near the run did: every tram's mean wait at a head, the longest red of each kind,
+who was in a junction as somebody else's go began.
 """
 import argparse
 import faulthandler
@@ -71,7 +75,7 @@ def moved_back(body, m):
     return json.dumps(d)
 
 
-def open_run(page, url, day, line, seed, at, trams=True):
+def open_run(page, url, day, line, seed, at, trams=True, core=False, prefer_all=False):
     """The page opened on the run over a line game's route; (the trip, whether it is the whole route) or (None, why)."""
     name, first, last = ends(line)
     trip, whole = pick(day["trips"], name, first, last, at)
@@ -79,19 +83,24 @@ def open_run(page, url, day, line, seed, at, trams=True):
         return None, f"no trip of line {name} from {first} the graph covers"
     # Pause before the first frame as city_run.js does. Waiting for the trip page to load let
     # real time advance the ride before the first measured step. Keep the seed in the address.
-    page.goto(f"{url}/?line=city&seed={seed}")
+    page.goto(f"{url}/?line=city&seed={seed}{'&core=1' if core else ''}")
     page.wait_for_function("() => window.cityPage?.ride && !document.getElementById('menu').classList.contains('hidden')",
                            timeout=600000)
+    if prefer_all:
+        page.evaluate("() => { document.getElementById('optPreferAll').checked = true; }")
     page.evaluate("""async url => {
       if (!await window.cityPage.begin(url)) throw Error('signal test trip did not start');
       const A = window.ride;
       A.paused = true;
       if (A.traffic?.feed) A.traffic.feed.auto = false;
     }""", f"?trip={quote(trip[0])}&day={day['date']}&trams={int(trams)}&temp=autumn&weather=dry&traffic=medium")
+    ran = page.evaluate("() => window.ride.junctions?.program ?? null")
+    if core and (not ran or ran["runs"] != "core"):
+        raise SystemExit(f"city_signals: --core, and the page runs today's program: {ran}")
     return trip, whole
 
 
-def measure(lines, seeds, at, trams=True, in_back=0.0, opts=None, junctions=None):
+def measure(lines, seeds, at, trams=True, in_back=0.0, opts=None, junctions=None, core=False, prefer_all=False):
     from playwright.sync_api import sync_playwright
     from headless import serve, stop_server
     import gpu
@@ -117,7 +126,7 @@ def measure(lines, seeds, at, trams=True, in_back=0.0, opts=None, junctions=None
             out["date"] = day["date"]
             for line in lines:
                 for seed in seeds:
-                    trip, whole = open_run(page, url, day, line, seed, at, trams)
+                    trip, whole = open_run(page, url, day, line, seed, at, trams, core, prefer_all)
                     if not trip:
                         out["runs"].append({"line": line, "error": whole})
                         print(row(out["runs"][-1]), flush=True)
@@ -138,6 +147,8 @@ def row(r):
     if "error" in r:
         return f"line {r['line']}: {r['error']}"
     h, ha = r["held"], r.get("heldAll", {})
+    a, c = r["all"], r["caught"]
+    longest = ", ".join(f"{k} {v[0][0]:.0f} s at {v[0][1]} ({v[0][3]}, {v[0][4]})" for k, v in r["reds"].items() if v)
     return (f"line {r['gameLine']} seed {r['seed']} ({r['from']} > {r['to']}{'' if r['whole'] else ', not the whole route'}): {r['km']} km in {r['minutes']} min"
             f"{'' if r['done'] else ' NOT DONE at ' + str(r['atS']) + ' m (' + str(r['pilotWhy']) + ')'}; heads {r['signals']}, stood at {r['metStop']} for {r['waitSum']} s"
             f" (longest {max(r['waits'], default=0)}; at a shared section's entry {r.get('atSection', 0)} s); held signal {h.get('signal', 0)} s (with the stands before moving off {ha.get('signal', 0)} s), tram {h.get('tram', 0)} s, none {h.get('none', 0)} s;"
@@ -145,7 +156,8 @@ def row(r):
             f" stops {r['stops']['served']}/{r['stops']['done']} (needed {r['stops']['needed']}), late mean {r['devMean']} s, max {r['devMax']} s;"
             f" near trams up to {r['nearMax']}, the latest {r['lateMax']} s ({r['latest']}), their longest stands at a head {r['otherWaits'][:3]};"
             f" stood before a crossing tram {r['crossHeld']} s, stops served from behind {r['servedBehind']}, our collisions {r['collisions']};"
-            f" {r['controllers']} controllers; {r['wallS']} s")
+            f" {r['controllers']} controllers ({r['program']['runs']}), {r['stepMs']} ms a second; every tram: {a['passed']} heads passed, {a['stood'] / max(1, a['passed']):.1f} s at each, {a['over60']} stands over 60 s;"
+            f" the longest red: {longest}; still in the junction at another's go: cars {c['car']}, walkers {c['walk']} of {c['starts']} starts; {r['wallS']} s")
 
 
 def main(argv=None):
@@ -157,10 +169,12 @@ def main(argv=None):
     ap.add_argument("--in-back", type=float, default=0.0, help="m every check-in contact is read further back")
     ap.add_argument("--secs", type=float, default=7200.0, help="s of the game's time a run may take (a run not done by then says so)")
     ap.add_argument("--junctions", help="a file the page reads for data/city.junctions.json (a local rebuild)")
+    ap.add_argument("--core", action="store_true", help="the controller core runs the junctions (?core=1)")
+    ap.add_argument("--prefer-all", action="store_true", help="with --core: trams have preference at every junction (the menu's option)")
     ap.add_argument("--json")
     a = ap.parse_args(argv)
     hh, mm = a.time.split(":")
-    out = measure([x for x in a.lines.split(",") if x], [int(x) for x in a.seeds.split(",")], int(hh) * 3600 + int(mm) * 60, a.trams != "0", a.in_back, {"secs": a.secs}, a.junctions)
+    out = measure([x for x in a.lines.split(",") if x], [int(x) for x in a.seeds.split(",")], int(hh) * 3600 + int(mm) * 60, a.trams != "0", a.in_back, {"secs": a.secs}, a.junctions, a.core, a.prefer_all)
     for e in out.get("errors", []):
         print("page error:", e)
     if a.json:

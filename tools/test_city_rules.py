@@ -3,8 +3,8 @@
 `alone`): python -P -E tools/test_city_rules.py (tools/serve.py's handler on a free port; needs data/ with the city's
 tiles, data/city.routes.json, data/city.junctions.json and data/tram.gtfs.zip).
 
-- A controller of trams alone: 141 of the city's 142 get a cross group with no heads, the on-demand crossing's a
-  walkers' button; such a program stands the trams at stop until they call, and the on-demand one rests on their go
+- A controller of trams alone gets a cross group with no heads, the on-demand crossing's a walkers' button, each one the
+  file has (counted from it: a build may move a tram's head to the junction it stands at); such a program stands the trams at stop until they call, and the on-demand one rests on their go
   until a walker presses, the trams first: a walker waits while a tram has called.
 - A run of the pinned feed's first day (test_run_end's pick), with the timetable's trams:
   - begun at its stop, the shift's start said;
@@ -13,6 +13,8 @@ tiles, data/city.routes.json, data/city.junctions.json and data/tram.gtfs.zip).
   - a collision with the tram ahead: 400 points, the tram held 10 s to recover, nothing added to its departures'
     deviations; set back on the rails after a derailment, held 10 s too (the user, 2026-12-14);
   - the sand box refilled at a trip's end;
+  - passenger comfort as the line game scores it: a harsh pull and a curve taken fast with passengers aboard cost
+    points, the curve said once; nothing with nobody aboard, nor on a ride that scores nothing (#1308);
   - driven by the autopilot: the junction turns and the kerb stops along its route, and its indicators on at them.
 - 31/1's run begun in its depot's yard (test_run_depot's): the shift's start in the depot said."""
 import faulthandler
@@ -27,7 +29,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 import serve  # noqa: E402
 from test_run_depot import TRIP as DEPOT_TRIP  # noqa: E402
-from test_run_end import NEEDS, PICK, Quiet, begin_paused  # noqa: E402
+from test_run_end import NEEDS, PICK, ROOT, Quiet, begin_paused  # noqa: E402
 
 STEP = 0.05
 
@@ -108,6 +110,25 @@ RULES = """async () => {
   G._finishStop({ name: 'x', trip: 0, served: true, sched: G.clock, departClock: G.clock, last: false });
   out.dev = G.log[k]?.dev ?? null;
   G.log.length = k;
+  // (passenger comfort, the line game's: 60 aboard, pulling at 2 m/s² in a curve at 1.5 m/s² sideways, for 1 s; then
+  // the same with nobody aboard)
+  out.onRun = G.onRun;
+  const pax = T.passengers, a = T.a, jerk = T.jerk, lat = G.latAcc, sc = G.score, pc = G.penalties.comfort || 0;
+  T.passengers = 60; T.a = 2.0; T.jerk = 0; G.latAcc = 1.5; G.latWarned = false; G.messages.length = 0;
+  G._comfort(1);
+  G._comfort(1); // (said once)
+  out.comfort = { pts: +(sc - G.score).toFixed(3), pen: +((G.penalties.comfort || 0) - pc).toFixed(3),
+    said: said().filter((x) => /passengers thrown sideways/.test(x)).length };
+  const sc2 = G.score;
+  T.passengers = 0; G._comfort(1);
+  out.comfort.empty = +(sc2 - G.score).toFixed(3);
+  // (the first screen's rides, `scoring` false: no points, the curve said all the same)
+  const sc3 = G.score, pc3 = G.penalties.comfort, scoring = G.scoring;
+  T.passengers = 60; G.scoring = false; G.latWarned = false; G.messages.length = 0;
+  G._comfort(1);
+  out.comfort.unscored = [sc3 - G.score, G.penalties.comfort - pc3, said().filter((x) => /passengers thrown sideways/.test(x)).length];
+  G.scoring = scoring;
+  Object.assign(T, { passengers: pax, a, jerk }); G.latAcc = lat; G.latWarned = false;
   // (the sand at a trip's end)
   T.sand = 0.2;
   G._tripDone({ trip: 0 });
@@ -159,8 +180,13 @@ def main_test(base):
 
         a = page.evaluate(ALONE)
         print(json.dumps(a))
-        # (140 since #733: the head at Chmelnice, its stop line past the stop sign, is of the junction there)
-        check(a["crossed"] == 140 and a["buttons"] == 1, f"the controllers of trams alone given a cross group: {a['crossed']}, the on-demand crossing's a walkers' button: {a['buttons']}")
+        # (the file's own count, and that within a band: 140 of them since #1607 gave a head the track its trams use, 141 before.
+        # Many more would be tram heads that lost their road or crossing)
+        with open(os.path.join(ROOT, "data", "city.junctions.json"), encoding="utf-8") as f:
+            alone = sum(1 for j in json.load(f)["junctions"] if j["groups"] and all(g["kind"] == "tram" for g in j["groups"])
+                        and not j["conflicts"] and not j.get("sections"))
+        check(130 <= alone <= 150 and a["crossed"] == alone - 1 and a["buttons"] == 1,
+              f"the controllers of trams alone given a cross group: {a['crossed']} of the file's {alone}, the on-demand crossing's a walkers' button: {a['buttons']}")
         check(a["stop"] > 100 and a["go"] is not None and a["go"] <= 20, f"one of trams alone: at stop {a['stop']} s of 120 with nobody calling, at go {a['go']} s after its call")
         check(a["dstop"] == 0 and a["pressed"] is not None and a["back"] is not None,
               f"the on-demand one: at stop {a['dstop']} s of 120 untouched; a press stopped it after {a['pressed']} s, go again {a['back']} s after the press")
@@ -184,6 +210,12 @@ def main_test(base):
         check(r["dev"] is not None and abs(r["dev"]) < 0.01, f"a departure on time after it: {r['dev']} s late (no time added)")
         check(9.9 <= r["rerailed"] <= 10.2, f"set back on the rails after a derailment: held {r['rerailed']} s to recover")
         check(r["sand"] == 1, f"the sand box after a trip's end: {r['sand']} (was 0.2)")
+        # ((2.0 - 1.5) × 4 + (1.5 - 1.0) × 5 = 4.5 a second, × (0.5 + 60 / 60): 6.75 points a second, twice)
+        c = r["comfort"]
+        check(r["onRun"] and c["pts"] == 13.5 and c["pen"] == 13.5 and c["said"] == 1 and c["empty"] == 0,
+              f"passenger comfort as the line game's: {c['pts']} points and {c['pen']} of the comfort penalty for 2 s "
+              f"of 2 m/s² in a 1.5 m/s² curve with 60 aboard, the curve said {c['said']} times, {c['empty']} with nobody aboard")
+        check(c["unscored"] == [0, 0, 1], f"on a ride that scores nothing no comfort points, the curve said: {c['unscored']}")
 
         begin_paused(page, pick["first"], pick["date"])
         b = page.evaluate(BLINK, 900)

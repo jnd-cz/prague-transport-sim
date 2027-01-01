@@ -177,12 +177,14 @@ head only: 0.28 of it seen from above, 0.5 at a grazing look. The gloss in the w
 
 | | Today | With `bed=1` |
 |---|---:|---:|
-| First load, compressed | | +152 KB: the sheet 79 KB, the junctions' areas 58 KB, the code 14 KB. The sheet is not waited for. Without the switch +0.3 KB. The areas go when the build lays them |
-| Files of a tile | | none |
+| First load, compressed | | +152 KB: the sheet 79 KB, the junctions' areas 58 KB, the code 14 KB. The sheet is not waited for. Without the switch +0.3 KB. With every tile's pattern from the build the areas are not fetched: +94 KB |
+| Files of a tile | | none; from the build +1.9 KB at the median, 109 KB at the most (below) |
 | Triangles, draw calls | | one draw call more for a tile with a filled junction; bed vertices +61 % over the tiles round four large junctions (+31 % without the junctions' areas). **The tile with the junction itself 2.0 to 2.9 times** (Palmovka 30,943 to 90,908; by the review, with the first areas), triangles +32 to 58 % |
 | A bed vertex | 36 bytes | 61: its place on the track, its layer, its place by the two nearest rails |
 | Graphics memory | | +7 MB for the sheet |
 | Page's time a tile, once, on the thread that draws (a fast PC) | | **median 11 ms, one in ten over 290, the longest 800** (26 tiles at four large junctions), all of it in one frame, when the tile comes into view and again when it comes back after it was dropped. Without the junctions' areas a mean of 22. The net's frame 0.3-0.6 s at the start |
+| the same with the pattern from the build | 1-2 ms | **1-3 ms**, no frame at the start; the ground's worker 2-51 ms a tile more (ten tiles, an RTX 4070 laptop, where the page's own way took 7 to 1,690) |
+| A tile's bed with the pattern from the build | | 15 to 41 % fewer vertices than the page's own cuts, a draw call fewer on seven of ten tiles |
 | A frame's graphics time, 3840 × 2160, Dlabačov | 1.29 ms | 1.39 ms |
 | the same, Plzeňská | 1.26 ms | 1.43 ms |
 | the same, 1920 × 1080 | 1.19 and 0.73 ms | 1.17 and 0.74 ms |
@@ -232,25 +234,43 @@ falls; the head's own light is the same.
    through both, panels on most Legií between them, asphalt on most of Národní. It is in `data/truth.json` (`trackStyles`) in place of the older answer,
    asphalt from Újezd to Národní třída, and shows after a rebuild. With it laid by the build's rule on the edges there, both junctions come out without
    any asphalt (738 and 679 m² of setts), the other 246 as they were, and 30 m of the 182 m in the table above are left.
-2. **The build writes the junctions and the beds' place on their track** (next section). Until then a tile with a large junction stops the picture for up to
-   most of a second when it comes into view: too long for a drive.
+2. **The build writes the junctions and the beds' place on their track:** done (next section), and shows after a rebuild of the ground. Until then a tile
+   with a large junction stops the picture for up to most of a second or more when it comes into view: too long for a drive.
 3. The frame time on an N100.
 4. The rails' mirrored sky shut off under roofs, and the look on bridges' decks (6.9 km of track on 84 spans, 2.6 km of it panels).
 5. The browser matrix and the smoke drives.
 
 ## What the build takes over
 
-The prototype finds (d, s) in the page, because no data may be rebuilt here. As the game's own there are two ways:
+What can be worked out before goes in the build (the maintainer, 2026-12-06), and the net's frame is the same for every page. So the ground's
+build writes each bed corner's place on its track, (d, s), into the tile's ground file (2026-12-31, #1407; the format: `tools/track_pattern.py`).
+The other way, the page's ground worker, would have cost no bytes, but its work on every visit and 0.4 s at the start.
 
-1. **The build writes them into the tiles' ground files.** With the first frame, on 13 tiles: the median tile 15.6 KB more compressed
-   (+7.5 %), at the 90th percentile 39 KB, the largest 212 KB. The frame above cuts more triangles, so it would be more; if the ground is
-   triangulated with the borders as edges (tools/ground_mesh.py does so for the rails and the beds' edges), less than cut here. To be
-   measured on a place's build.
-2. **The page's ground worker finds them:** no bytes, the times above off the thread that draws, and 0.4 s for the net at the start.
+- **The frame** (`tools/track_frame.py`, `data/city.trackframe.json`, 1.5 MB, not sent to the page): each edge's run and s, and the junctions'
+  areas. It is the page's frame in Python: the same run and direction on all 2,582 edges, d and s on 60,000 places the same but one.
+- **The borders are cut into the finished ground,** not given to the triangulation as lines. As lines they would have moved the ground's heights
+  between them. Cut afterwards every new corner lies on the triangle it cuts: over the 260 tiles with a bed the ground moves 1.3 mm at the most.
+  The first try moved it 23 mm at one place, where a corner rounded to a mm fell beside the side of a bank 36 cm high over 5 mm.
+- **A border between two tiles is cut the same from both sides,** also where they are built in two blocks: of 721 such borders none differs that did
+  not before.
+- **A tile without it goes the page's old way,** so old and new tiles can stand side by side. Only when `data/tiles.json` says that every tile has it
+  does the page leave out the net's frame and `assets/track/junctions.json`.
 
-**Recommended: the first.** What can be worked out before goes in the build (the maintainer, 2026-12-06), and the net's frame is the same for every page.
-It needs: the frame in Python, per edge its run and s (some 2,600 edges); two numbers a bed vertex in the tile format, whose version changes; the
-borders as edges of the triangles; in a junction four numbers more for the two rails, and its area and style; a rebuild of the ground. The tiles' files could then also say where a rail is covered (below). An earlier version of this page recommended the worker.
+| The 260 tiles with a bed | Median | One in ten over | Largest | All |
+|---|---:|---:|---:|---:|
+| Ground file, before | 401 KB | 635 KB | 1,223 KB | 110.4 MB |
+| with the pattern | 425 KB | 692 KB | 1,430 KB | 116.8 MB |
+| Compressed (brotli 9), before | 257 KB | 407 KB | 777 KB | 70.3 MB |
+| with the pattern | 266 KB | 437 KB | 875 KB | 72.5 MB |
+| More, compressed | 1.9 KB | 23.5 KB | 108.4 KB | 2.2 MB (+3.1 %) |
+
+The city's other 606 tiles have no bed, or beds in asphalt alone (31 tiles), which stay plain; they grow by 0.3 KB at the most of the 17 looked at.
+With today's look nobody sees the pattern but everybody loads it. The build of the ground takes about 15 minutes more over all its blocks (57 before)
+and no more memory (7 GB for the largest block).
+
+The areas in the build are those of `tools/junction_setts.py` without the orthophoto's readings, because those are in no pinned source: 59,851 m²
+against the prototype's 59,779, of which 56,187 are the same. So 3,591 m² of the prototype's are missing (408 at Otakarova stay asphalt) and 3,664
+are laid that it left out: at Národní divadlo the straight tracks have the junction's grey setts where the readings kept the street's mixed ones (150 m²).
 
 ## Limits
 

@@ -608,16 +608,18 @@ CHAIN = {  # name: (what it reads, what it writes, a file of its own)
     "city_placement": (["data/city.routes.json", "data/city.platforms.json", "data/city.dtm.json", "data/city.features.json"], "data/city.placement.json", True),
     "track_plates": (["data/city.graph.json", "data/city.features.json", "data/city.placement.json"], "data/city.plates.json", True),
     "edge_limits": (["data/city.curvature.json", "data/city.cant.json", "data/city.speeds.json", "data/city.placement.json", "data/city.heights.json"], "data/city.limits.json", True),
-    "street_graph": (["data/city.graph.json", "raw/in.txt"], "data/city.roads.json", True),
+    "street_graph": (["data/city.graph.json", "data/city.structures.json", "data/city.dtm.json", "raw/in.txt"], "data/city.roads.json", True),
     "loop_rests": (["data/city.routes.json", "data/city.depots.json", "data/city.placement.json", "data/city.roads.json",
                     "raw/in.txt"], "data/city.rests.json", True),
     "city_names": (["data/city.graph.json", "raw/in.txt"], "data/city.names.json", True),
     "edge_drive": (["data/city.graph.json", "data/city.routes.json"], "data/city.drive.json", True),
     "city_heads": (["data/city.placement.json", "data/city.roads.json", "data/city.footways.json", "data/city.features.json", "data/city.dtm.json"], "data/city.heads.json", True),
     "junctions": (["data/city.heads.json", "data/city.roads.json", "data/city.routes.json"], "data/city.junctions.json", True),
+    "junction_plan": (["data/city.junctions.json", "data/city.placement.json", "data/city.heads.json", "data/city.routes.json", "data/city.graph.json"], "data/city.plans.json", True),
     "ipr_track_scheme": (["data/city.graph.json", "data/city.platforms.json", "raw/in.txt"], "data/city.scheme.json", True),
     "edge_styles": (["data/city.dtm.json", "data/city.platforms.json", "data/city.scheme.json"], "data/city.styles.json", True),
     "edge_beds": (["data/city.styles.json", "data/city.dtm.json"], "data/city.beds.json", True),
+    "track_frame": (["data/city.styles.json", "data/city.beds.json", "data/city.dtm.json"], "data/city.trackframe.json", True),
     "edge_cant": (["data/city.platforms.json", "data/city.routes.json"], "data/city.cant.json", True),
     "edge_structures": (["data/city.structures.json"], "data/city.decks.json", True),
     "edge_cross_level": (["data/city.styles.json", "data/city.decks.json", "data/city.dtm.json"], "data/city.crosslevel.json", True),
@@ -938,6 +940,7 @@ class StepsTest(unittest.TestCase):
         self.assertLess(first.index("ipr_track_scheme.py"), first.index("edge_styles.py"))
         self.assertLess(first.index("dtm.py --city"), first.index("features.py --city"))   # (the survey's shelters, #973)
         self.assertLess(first.index("city_heads.py"), first.index("junctions.py"))   # (the heads' groups, #33)
+        self.assertLess(first.index("junctions.py"), first.index("junction_plan.py --records"))   # (a plan of each record, #33)
         self.assertEqual([st[0] for st, _, _ in rebuild.CITY_AFTER],
                          ["deck_fit.py", "edge_structures.py", "edge_limits.py", "edge_cross_level.py", "street_profile.py", "edge_wire.py",
                           "carriageway.py", "city_lanes.py"])   # (the division and the lanes on the street surface: #556, #1188)

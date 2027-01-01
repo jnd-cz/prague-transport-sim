@@ -116,7 +116,7 @@ def runs(p, url, n, cpu, headless, vsync, out):
     if headless:
         browser = gpu.launch(p)[0]
     else:
-        browser = p.chromium.launch(headless=False, args=[*gpu.HARDWARE, *([] if vsync else ["--disable-gpu-vsync", "--disable-frame-rate-limit"])])
+        browser = gpu.launch(p, headless=False, args=[] if vsync else ["--disable-gpu-vsync", "--disable-frame-rate-limit"])[0]
     got = []
     for i in range(n):
         page = browser.new_page(viewport={"width": 1280, "height": 720}, device_scale_factor=1)
@@ -207,6 +207,7 @@ def main():
             after = page.evaluate("""() => ({ released: !cityPage.ride && !window.ride && !cityPage.kept(),
               results: !document.getElementById('results').classList.contains('hidden'),
               rides: [...testRides.values()].map(a => [a.model, a.refs.map(x => !!x.deref())]) })""")
+            print(f"after Back to the menu: {after}", flush=True)
             # Start a normal ride for the F9 note and reports.
             page.evaluate("async () => { await cityPage.begin([...testRides.values()][0].url); }")
             page.wait_for_function("() => window.perfLog.n > 30", timeout=60000)

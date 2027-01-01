@@ -2,15 +2,19 @@
 """Upload the game to the web host over FTPS (#131): python -P -E tools/deploy.py [--target NAME] [--dry-run] [--reports]
     python -P -E tools/deploy.py --target alpha --tag alpha-N [--yes] [--no-data]   # a release in one command (#721)
     python -P -E tools/deploy.py --pull [--target NAME]   # only fetch review verdicts, feedback notes, submissions,
-                                                          # and copy the host's timetable archive (#1471)
+                                                          # and copy the host's timetable archive (#1471); always live,
+                                                          # with --dry-run refused (#1654)
     python -P -E tools/deploy.py --review-set [FILE ...]  # a branch's review sets onto the test site (#1076)
+    python -P -E tools/deploy.py --viewer [--target alpha] [--dry-run]   # the asset viewer alone, into viewer/ (#726)
 
 Config (git-ignored, in the checkout's root): deploy.local.json
-    {"host": "<FTP host>", "user": "<FTP user>", "dir": "/httpdocs", "url": "https://testing.pipethebytes.com/",
+    {"host": "<the FTP server's own name>", "user": "<FTP user>", "netrc": "testing.pipethebytes.com",
+     "dir": "/httpdocs", "url": "https://testing.pipethebytes.com/",
      "targets": {"alpha": {"user": "<FTP user>", "netrc": "sim.8b.cz", "url": "https://sim.8b.cz/", "public": true}}}
     The top level is the target "test" (the default, which tools/autodeploy.py deploys); a named target takes
-    the top level's keys it does not set. "netrc": the ~/.netrc machine to read instead of the host (two users
-    on one FTP host).
+    the top level's keys it does not set, but "netrc". "host": the name the server's certificate covers, the hosting
+    company's and not the site's; it is checked before the login, and another name stops the run. "netrc": the ~/.netrc
+    machine to read instead of the host (an entry under the site's name; two users on one FTP host).
 Password: TRAM_DEPLOY_PASSWORD, else ~/.netrc (machine <netrc or host> login <user>), else asked; never
 stored by this tool.
 The test site's access protection is the web host's (Plesk: Password-Protected Directories); after a deploy
@@ -45,7 +49,11 @@ fly. The server keeps .deploy-manifest.json (path -> sha256, of what is on the s
 changed files are uploaded (each to a .part name, then renamed), files no longer in the site are
 deleted, the manifest is written last, and every 20 files on the way of what is up by then. A connection the host
 drops is opened again and the step tried again (#861); a deploy that stops all the same is resumed by the next run.
-Before the first file a deploy that changes anything puts up the host's own version.json with "updating" (the
+A deploy that changes anything first writes "uncertain" into the manifest for every name it will change, so the next
+one, of this version or of another (a rollback), sends or deletes each of them wherever this one stopped (#1654). A
+deploy.py from before #1654 (--tag runs the tag's own) cannot read a manifest whose replacing stopped: end the newer
+version's deploy first, then roll back.
+Then, before the first file, it puts up the host's own version.json with "updating" (the
 commit going up and since when, #1459): the page then tells its player the game is being updated. The new
 version.json replaces it last; a deploy that stops leaves the mark, and the next one clears it.
 A rollback is a deploy from the older commit.
@@ -57,6 +65,11 @@ branch's worktree (the config then from ../tg-deploy when the checkout has none)
 those it changed since origin/main) and adds or replaces only their entries in the host's index, leaving the
 manifest alone; a deploy keeps the host's entries of sets it does not send while their files are on the host and
 their issue is open (tools/review_sets.py kept).
+The asset viewer alone (#726): --viewer sends its page and the modules it loads (make_dist.viewer_files, no data) into a
+folder of their own, viewer/, with a version.json there, and touches nothing else: the game beside it keeps its own
+modules, so the viewer can be newer than the last release. viewer/ has its own manifest, so only changed files go up, a
+file the viewer no longer loads is deleted there, and a deploy of the site leaves the folder alone. On a public target it
+needs no tag, but a commit of origin/main whose check runs passed.
 """
 import argparse
 import base64
@@ -69,6 +82,7 @@ import io
 import json
 import netrc
 import os
+import ssl
 import subprocess
 import sys
 import time
@@ -83,7 +97,7 @@ import reviews  # noqa: E402
 import review_sets  # noqa: E402
 import submissions  # noqa: E402
 import timetable_archive  # noqa: E402
-from make_dist import ROOT, files  # noqa: E402
+from make_dist import ROOT, VIEWER_PAGE, files, viewer_files  # noqa: E402
 
 CONFIG = os.path.join(ROOT, "deploy.local.json")
 MANIFEST = ".deploy-manifest.json"
@@ -101,6 +115,7 @@ HTACCESS = """# tools/deploy.py: every request for <name> gets <name>.brotli whe
   AddType model/gltf-binary .glb
   AddType application/octet-stream .bin
   AddType application/manifest+json .webmanifest
+  AddType font/woff2 .woff2
   AddEncoding br .brotli
 </IfModule>
 RewriteEngine On
@@ -374,7 +389,7 @@ def password(cfg):
 
 
 INDEX = "reports/review/index.json"
-# A worktree without deploy.local.json can use the deploy checkout for --review-set and --tag.
+# A worktree without deploy.local.json can use the deploy checkout for --review-set, --viewer and --tag.
 DEPLOY_CHECKOUT_CONFIG = os.path.join(os.path.dirname(ROOT), "tg-deploy", "deploy.local.json")
 
 
@@ -399,9 +414,10 @@ def keep_review_sets(ftp, local, hashes, remote, up, gone):
     """A deploy of main keeps the sets the host's index lists that main does not send (#1076: every deploy of main
     dropped the branches' sets, uploaded by hand, from the review directory, #447): review_sets.kept on the host's
     index and the names in its reports/review/ after the deploy. Returns local, hashes and the plan with that index."""
-    raw = ftp.again(INDEX, lambda: fetch(ftp, INDEX))
+    raw = ftp.again(INDEX, lambda: last(ftp, INDEX))
     folder = review_sets.PREFIX.rstrip("/")
-    on_host = set(ftp.again(folder, lambda: listing(ftp, folder))) - {r.rsplit("/", 1)[-1] for r in gone if r.startswith(review_sets.PREFIX)}
+    there = set(ftp.again(folder, lambda: listing(ftp, folder)))
+    on_host = there - {r.rsplit("/", 1)[-1] for r in gone if r.startswith(review_sets.PREFIX)}
     shas = {r: h for r, h in hashes.items() if r.startswith(review_sets.PREFIX)}
     index, keep, closed = review_sets.kept(json.loads(local[INDEX]), as_json(raw), on_host, set(up), shas,
                                            info=review_sets.issues)
@@ -412,7 +428,9 @@ def keep_review_sets(ftp, local, hashes, remote, up, gone):
     local = {**local, INDEX: json.dumps(index, ensure_ascii=False, indent=1).encode()}
     hashes = {**hashes, INDEX: digest(local[INDEX])}
     # (the index is compared with the host's own, not with the manifest's record of it: a branch's upload changed it)
-    up, gone = plan(hashes, {**remote, INDEX: digest(raw) if raw is not None else None})
+    # (a .part beside it: its replacing stopped, so it goes up again whatever it says, #1654)
+    half = INDEX.rsplit("/", 1)[-1] + ".part" in there
+    up, gone = plan(hashes, {**remote, INDEX: digest(raw) if raw is not None and not half else None})
     return local, hashes, up, gone
 
 
@@ -441,7 +459,7 @@ def review_set_up(conf, names, connect, dry_run=False):
     ftp = Host(connect, cfg, password(cfg))
     try:
         def merged():
-            return review_sets.with_sets(as_json(ftp.again(INDEX, lambda: fetch(ftp, INDEX))), ours, set(files), branch, shas)
+            return review_sets.with_sets(as_json(ftp.again(INDEX, lambda: last(ftp, INDEX))), ours, set(files), branch, shas)
         index = merged()
         print(f"{cfg['name']}: {len(files)} review sets of {branch} ({', '.join(os.path.basename(f) for f in files)}); "
               f"the index then lists {len(index['sets'])} sets")
@@ -460,12 +478,103 @@ def review_set_up(conf, names, connect, dry_run=False):
     finally:
         try:
             ftp.quit()
-        except (ftplib.Error, OSError):
+        except (ftplib.Error, OSError, AttributeError):  # (AttributeError: again() closed it and found no new one)
             pass
 
 
+VIEWER = "viewer/"  # (the asset viewer's own folder on a host, --viewer)
+
+
+def viewer_commit(public):
+    """The commit whose viewer goes up alone, and what is against sending it to a public target ([] when nothing is)."""
+    if git("status", "--porcelain", "--untracked-files=no"):
+        raise SystemExit("uncommitted changes: commit them")
+    commit, bad = git("rev-parse", "HEAD"), []
+    if public:
+        if git("merge-base", commit, "origin/main") != commit:
+            bad.append(f"{commit[:7]} is not on origin/main as fetched here")
+        try:
+            bad += unchecked(commit)
+        except SystemExit as e:  # (GitHub not reached)
+            bad.append(str(e))
+    return commit, bad
+
+
+def viewer_site(commit):
+    """{path: bytes or a local file path} of the viewer alone: its page as viewer/index.html, the rest under the names it asks for."""
+    out = {VIEWER + ("index.html" if rel == VIEWER_PAGE else rel): os.path.join(ROOT, rel) for rel in viewer_files()}
+    version = {"commit": commit, "alone": True, "deployed": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+               **({"tag": tag(commit)} if tag(commit) else {})}
+    out[VIEWER + "version.json"] = json.dumps(version, ensure_ascii=False, indent=1).encode()
+    return out
+
+
+def viewer_up(cfg, connect, dry_run=False):
+    """--viewer: the asset viewer into its folder on the host, and nothing beside it."""
+    public = bool(cfg.get("public"))
+    commit, bad = viewer_commit(public)
+    if bad:
+        if not dry_run:
+            raise SystemExit(f"not sent to {cfg['name']}: {'; '.join(bad)}")
+        print(f"note: a deploy would stop here: {'; '.join(bad)}")
+    local = viewer_site(commit)
+    hashes = {r: digest(v) for r, v in local.items()}
+    ftp = Host(connect, cfg, password(cfg))
+    try:
+        remote = {r: h for r, h in ftp.again("the viewer's manifest", lambda: remote_manifest(ftp, VIEWER)).items() if r.startswith(VIEWER)}
+        up, gone = plan(hashes, remote)
+        # (its version goes up every time, and the page after all it loads)
+        up = [r for r in up if not r.endswith(("/version.json", "/index.html"))] + [VIEWER + "version.json"] + [r for r in up if r == VIEWER + "index.html"]
+        size = sum(len(local[r]) if isinstance(local[r], bytes) else os.path.getsize(local[r]) for r in up)
+        print(f"{cfg['name']} {commit[:7]}, the asset viewer alone: {len(up)} files to upload into {VIEWER} ({size / 1e3:.0f} kB), {len(gone)} to delete, "
+              f"{len(hashes) - len(up)} unchanged; nothing outside {VIEWER} is touched")
+        if dry_run:
+            for what, rels in (("up ", up), ("del", gone)):
+                for r in rels:
+                    print(f"  {what}", r)
+            return
+        replace(ftp, local, hashes, remote, up, gone, VIEWER)
+    finally:
+        try:
+            ftp.quit()
+        except (ftplib.Error, OSError, AttributeError):  # (AttributeError: again() closed it and found no new one)
+            pass
+    if cfg.get("url"):
+        got, want = status(cfg["url"], VIEWER), 200 if public else 401  # (the test site asks for a login)
+        print(f"{cfg['url'].rstrip('/')}/{VIEWER} answers {got}{'' if got == want else f', wants {want}'}")
+        if got != want:
+            raise SystemExit(1)
+
+
+def refused(e):
+    """OpenSSL's reason a certificate was refused, in its own words."""
+    return (getattr(e, "verify_message", None) or str(e)).rstrip(".")
+
+
+def untrusted(cfg, e):
+    """What to say when the FTP server's certificate is refused: what to change in the config when it is the name (62 a
+    host name, 64 an address: OpenSSL's codes), else what to look at on this machine."""
+    said = f"the FTP server's certificate was refused, before the login ({refused(e)}). "
+    if getattr(e, "verify_code", None) not in (62, 64):
+        return said + ("The name in the config is not the reason: check this machine's clock and root certificates, "
+                       "then ask the hosting company")
+    said += (f'"host" in {os.path.basename(CONFIG)} must be the server\'s own name, which its certificate covers: the hosting '
+             "company's, not the site's (docs/deployment.md, To a web host). ")
+    if cfg.get("netrc"):
+        return said + f'"netrc": "{cfg["netrc"]}" stays as it is'
+    where = "the top level" if cfg.get("name", "test") == "test" else f"the target {cfg['name']}"
+    return said + (f'To keep the password under machine {cfg["host"]} in ~/.netrc, add "netrc": "{cfg["host"]}" to {where}')
+
+
 def connect(cfg, pw):
-    ftp = ftplib.FTP_TLS(cfg["host"], timeout=60)
+    # (the context checks the certificate and its name here and on every data connection; auth() on its own, so a
+    # refused one stops before the login)
+    ftp = ftplib.FTP_TLS(cfg["host"], timeout=60, context=ssl.create_default_context())
+    try:
+        ftp.auth()
+    except ssl.SSLCertVerificationError as e:
+        ftp.close()
+        raise SystemExit(untrusted(cfg, e)) from e
     ftp.login(cfg["user"], pw)
     ftp.prot_p()  # (the data connection encrypted too, not only the login)
     ftp.cwd(cfg.get("dir", "/"))
@@ -473,11 +582,16 @@ def connect(cfg, pw):
 
 
 # A host that closes the connection mid-deploy (#861: the alpha's, twice after ~130 of 199 files, EOFError from
-# ftplib): the step is tried again on a new connection, a few times with a growing pause.
+# ftplib): the step is tried again on a new connection, a few times with a growing pause. A refused certificate is an
+# OSError too, but no drop: connect() and again() stop on it.
 DROPS = (EOFError, OSError, ftplib.error_temp)
 TRIES, PAUSE = 4, 5
 # the manifest of what is up goes up every so many files, so a deploy that stops is resumed, not started over
 MANIFEST_EVERY = 20
+# what the manifest holds in place of a digest for a name a deploy is about to change: no file has it, so the next
+# deploy, of any version (an older deploy.py too, but for a stop as the manifest itself was replaced: last()), sends the
+# file again or deletes it
+UNCERTAIN = "uncertain"
 
 
 class Host:
@@ -491,10 +605,16 @@ class Host:
         return getattr(self.ftp, name)
 
     def again(self, what, fn):
-        """fn(), tried again on a new connection while the host drops it; stops after TRIES."""
+        """fn(), tried again on a new connection while the host drops it; stops after TRIES (a new connection that fails
+        is one of them)."""
         for k in range(TRIES):
             try:
+                if self.ftp is None:
+                    self.ftp = self.connect(self.cfg, self.pw)
                 return fn()
+            except ssl.SSLCertVerificationError as e:  # (the data connection's: the login's is connect()'s)
+                raise SystemExit(f"{what}: the certificate on the data connection was refused ({refused(e)}); not tried "
+                                 "again") from e
             except DROPS as e:
                 if k == TRIES - 1:
                     raise SystemExit(f"{what}: the host dropped the connection {TRIES} times ({e!r}); run the deploy "
@@ -505,22 +625,32 @@ class Host:
                     self.ftp.close()
                 except Exception:  # (a connection already gone)
                     pass
-                try:
-                    self.ftp = self.connect(self.cfg, self.pw)
-                except DROPS as e2:
-                    print(f"  (connecting failed: {e2!r})", flush=True)  # (the next try reconnects or stops)
+                self.ftp = None
 
 
-def remote_manifest(ftp):
-    buf = io.BytesIO()
-    try:
-        ftp.retrbinary(f"RETR {MANIFEST}", buf.write)
-    except ftplib.error_perm:
-        return {}  # (a first deploy)
-    return json.loads(buf.getvalue() or b"{}")
+def remote_manifest(ftp, folder=""):
+    return json.loads(last(ftp, folder + MANIFEST) or b"{}")  # ({}: a first deploy)
+
+
+def last(ftp, rel):
+    """The last whole copy of a JSON file only the host has (the manifest, the review index), None when there is none:
+    under its name, or its .part where a run stopped, or was dropped, between the delete and the rename of upload()."""
+    raw = fetch(ftp, rel)
+    if raw is None:
+        raw = fetch(ftp, f"{rel}.part")
+        raw = raw if as_json(raw) is not None else None  # (half sent: a first one, that replaced nothing)
+    return raw
+
+
+def settle(ftp, rel):
+    """That last copy under its name again: the next upload would write over the .part."""
+    if fetch(ftp, rel) is None and last(ftp, rel) is not None:
+        ftp.rename(f"{rel}.part", rel)
 
 
 def upload(ftp, rel, value, made):
+    if rel == INDEX or rel.endswith(MANIFEST):
+        settle(ftp, rel)
     parts = rel.split("/")
     for i in range(1, len(parts)):
         d = "/".join(parts[:i])
@@ -538,6 +668,44 @@ def upload(ftp, rel, value, made):
     except ftplib.error_perm:
         pass  # (new)
     ftp.rename(f"{rel}.part", rel)
+
+
+def replace(ftp, local, hashes, remote, up, gone, folder="", mark=None):
+    """The files `up` sent in their order and those `gone` deleted, with the host's manifest never behind them: before
+    the first of them it says UNCERTAIN for each name about to change, so wherever this stops, the next deploy, of this
+    version or another, puts every one of them right. `mark` is called between that manifest and the first file. With
+    nothing to change but version.json, which goes up every time, there is neither."""
+    made = set()
+
+    def record(m):
+        body = json.dumps(m, indent=0).encode()
+        ftp.again(folder + MANIFEST, lambda: upload(ftp, folder + MANIFEST, body, made))
+
+    # (what is on the host as it goes: a deploy that stops leaves it there, and the next one sends only the rest, #861)
+    now = dict(remote)
+    if gone or any(r != folder + "version.json" for r in up):
+        now.update(dict.fromkeys([*up, *gone], UNCERTAIN))
+        record(now)
+        if mark:
+            mark(made)
+    for i, r in enumerate(up, 1):
+        ftp.again(r, lambda r=r: upload(ftp, r, local[r], made))
+        now[r] = hashes[r]
+        print(f"  [{i}/{len(up)}] {r}", flush=True)
+        if i % MANIFEST_EVERY == 0 and i < len(up) - 1:
+            record(now)
+
+    def delete(r):
+        # (a name a stopped deploy left uncertain may have a .part there, never renamed)
+        for name in (r, f"{r}.part") if remote.get(r) == UNCERTAIN else (r,):
+            try:
+                ftp.delete(name)
+            except ftplib.error_perm:
+                pass
+
+    for r in gone:
+        ftp.again(r, lambda r=r: delete(r))
+    record(hashes)
 
 
 def listing(ftp, folder):
@@ -702,9 +870,9 @@ def status(url, path=""):
 
 
 def public_ok(url, get=status):
-    """A public target's answers without a login: the page and version.json served, every review tool and
+    """A public target's answers without a login: the page, version.json and the asset viewer served, every review tool and
     the stored notes not ([] when all is as it should be, else what is wrong)."""
-    want = {"": 200, "version.json": 200, "feedback/": 403, "submissions/": 403, **{p: 404 for p in ("review.php", "reviews.html", "reports/review/index.json", "overview.html", "overview.json")}}
+    want = {"": 200, "version.json": 200, VIEWER_PAGE: 200, "feedback/": 403, "submissions/": 403, **{p: 404 for p in ("review.php", "reviews.html", "reports/review/index.json", "overview.html", "overview.json")}}
     bad = []
     for p, w in want.items():
         got = get(url, p)
@@ -800,28 +968,36 @@ def main(argv=None, connect=connect, sync=sync_store):
     if hasattr(sys.stdout, "reconfigure"):  # (a Czech note in a report broke the print on cp1252 consoles, #258)
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--dry-run", action="store_true", help="list what would change, write nothing")
+    ap.add_argument("--dry-run", action="store_true", help="list what would change, write nothing (not with --pull)")
     ap.add_argument("--reports", action="store_true", help="also upload reports/headless/*.json")
     ap.add_argument("--dirty", action="store_true", help="deploy with uncommitted changes (a test)")
     ap.add_argument("--target", help="the target in deploy.local.json (default: test, the top level)")
     ap.add_argument("--pull", "--pull-reviews", dest="pull", action="store_true",
                     help="only fetch the review verdicts, the feedback notes, the package submissions and the timetable "
-                         "archive (every target unless --target), then exchange notes and timetables with the data store")
+                         "archive (every target unless --target), then exchange notes and timetables with the data store; "
+                         "always live: the notes and submissions are moved off the host")
     ap.add_argument("--review-set", nargs="*", metavar="FILE",
                     help="only these review sets (default: the ones this branch changed) onto the test site, into its index")
+    ap.add_argument("--viewer", action="store_true", help="only the asset viewer, into viewer/ on the target; nothing else is touched (#726)")
     ap.add_argument("--tag", help="release this tag in one command, from a checkout of it beside this one (#721)")
     ap.add_argument("--yes", action="store_true", help="with --tag: deploy after the dry run without asking")
     ap.add_argument("--no-data", action="store_true", help="with --tag: no data release on GitHub")
     args = ap.parse_args(argv)
     if (args.yes or args.no_data) and not args.tag:
         raise SystemExit("--yes and --no-data go with --tag")
+    if args.pull and args.dry_run:
+        raise SystemExit("--pull has no dry run: it moves the notes and the submissions off the hosts, so nothing was asked of them")
     config = CONFIG
-    if not os.path.exists(config) and (args.review_set is not None or (args.tag and not args.pull)):
+    if not os.path.exists(config) and (args.viewer or args.review_set is not None or (args.tag and not args.pull)):
         config = DEPLOY_CHECKOUT_CONFIG
     if not os.path.exists(config):
         raise SystemExit(f"no {os.path.basename(CONFIG)}: see the usage at the top of tools/deploy.py")
     with open(config, encoding="utf-8") as fh:
         conf = json.load(fh)
+    if args.viewer:
+        if args.tag or args.pull or args.dirty or args.reports or args.review_set is not None:
+            raise SystemExit("--viewer goes with --target and --dry-run alone")
+        return viewer_up(target(conf, args.target), connect, args.dry_run)
     if args.review_set is not None:
         if args.target not in (None, "test"):
             raise SystemExit("--review-set goes to the test site only: the review tools are there")
@@ -885,42 +1061,20 @@ def main(argv=None, connect=connect, sync=sync_store):
             for r in gone:
                 print("  del", r)
             return
-        made = set()
-        # (what is on the host as it goes: the old record with each file sent since; a deploy that stops leaves it
-        # there, and the next one sends only the rest, #861)
-        now = dict(remote)
-
-        def record(m):
-            body = json.dumps(m, indent=0).encode()
-            ftp.again(MANIFEST, lambda: upload(ftp, MANIFEST, body, made))
 
         # (the host marked as updating before anything of the new build goes up, #1459: the old version with
-        # "updating"; the new version.json below replaces it. Nothing to change: no mark. A deploy that stops leaves
+        # "updating"; the new version.json, last, replaces it. Nothing to change: no mark. A deploy that stops leaves
         # it, and the next run that ends clears it: every deploy ends with its version.json)
-        if up or gone:
-            mark = updating(ftp.again("version.json", lambda: fetch(ftp, "version.json")), commit)
-            ftp.again("the update mark", lambda: upload(ftp, "version.json", mark, made))
+        def mark(made):
+            body = updating(ftp.again("version.json", lambda: fetch(ftp, "version.json")), commit)
+            ftp.again("the update mark", lambda: upload(ftp, "version.json", body, made))
             print(f"  version.json: marked as updating to {commit[:7]}", flush=True)
-        for i, r in enumerate(up + ["version.json"], 1):
-            ftp.again(r, lambda r=r: upload(ftp, r, local[r], made))
-            now[r] = hashes[r]
-            print(f"  [{i}/{len(up) + 1}] {r}", flush=True)
-            if i % MANIFEST_EVERY == 0 and i < len(up):
-                record(now)
 
-        def delete(r):
-            try:
-                ftp.delete(r)
-            except ftplib.error_perm:
-                pass
-
-        for r in gone:
-            ftp.again(r, lambda r=r: delete(r))
-        record(hashes)
+        replace(ftp, local, hashes, remote, up + ["version.json"], gone, mark=mark)
     finally:
         try:
             ftp.quit()
-        except (ftplib.Error, OSError):
+        except (ftplib.Error, OSError, AttributeError):  # (AttributeError: again() closed it and found no new one)
             pass
     said = None
     if cfg.get("url") and public:

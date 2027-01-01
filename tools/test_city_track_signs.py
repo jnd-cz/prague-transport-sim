@@ -2,7 +2,7 @@
 """The track signs on the city's page (#1314, src/cityTrackSigns.js): python -P -E tools/test_city_track_signs.py
 [--shots DIR] (its own server on a free port).
 
-Opened before line 9's speed switch R07 (Kotlářka, edge 296, the way to the switch), no timetable's trams:
+With the plates off (`gfx=nosigns`), opened before line 9's speed switch R07 (Kotlářka, edge 296, the way to the switch), no timetable's trams:
 - the records are the city's files': every board of data/city.limits.json `signs`, a contact sign and a marker at every
   facing switch with a contact (data/city.placement.json `switches`), the plate, call and entry signal of every speed
   switch; with the radio (`radio=1`) a radio switch sign at each instead, and no marker;
@@ -11,18 +11,22 @@ Opened before line 9's speed switch R07 (Kotlářka, edge 296, the way to the sw
 - the route's distant signals are drawn (one at least here);
 - the route's diagnostic boards are hidden, and shown after F8;
 - the signs hang from the overhead line's spans (the user, 2026-12-14): of the boards at least HUNG_MIN of the records
-  find a span (236 of 289 on 2026-12-14: the rest have only an arm from the left, or a span on the side of the board
+  find a span (246 of 294 on 2026-12-28, 18 of them past the end of their edge; 236 of 289 on 2026-12-14: the rest
+  have only an arm from the left, or a span on the side of the board
   that would mislead, or none near), and so do R07's plate and call; each one's rod ends on the rope the tiles draw (#1234).
-With the signs' switch (`gfx=signs`, src/signPlates.js, #1521), at the same place with the radio and F8:
+As the page comes, with the plates (src/signPlates.js, #1521), at the same place with the radio and F8:
 - the plates take over every board, contact or radio sign and number plate (none drawn one by one), every face is in the
   atlas, all of them take two draw calls at most, and no matrix of theirs is made again each frame (#908);
 - the records are the files': the boards, and of data/city.plates.json (skipped where the build has none) the section
   insulators', the photographed and, with the radio, the receivers' signs; F8 marks those a rule or a photo put there;
-- with the supports' switch too (`gfx=signs,supports`, #1234) the insulators' diamonds are here unless its models have one;
-- R07's plate hangs ahead on the right as without the switch, each plate's rod ends on the rope the tiles draw, and the
-  signs take fewer draw calls of a frame.
+- with the supports' switch (`gfx=supports`, #1234) the insulators' diamonds are here unless its models have one;
+- R07's plate hangs ahead on the right as without the plates, each plate's rod ends on the rope the tiles draw, and the
+  signs take fewer draw calls of a frame;
+- what the page fetches for the plates alone (`fetched`: the files a fresh page asks for with them and not without, bytes
+  as sent and as read; `all`: every file but the tiles' of the page without and with them, their number and bytes) is
+  printed.
 `--shots DIR`: a picture from the cab at R07's plate and at three boards (a restriction, a warning, a higher speed), and
-at PLATES without and with the switch, with the signs' draw calls (none where the data has no sign near).
+at PLATES without and with the plates, with the signs' draw calls (none where the data has no sign near).
 """
 import argparse
 import faulthandler
@@ -37,6 +41,7 @@ from playwright.sync_api import Error as PlaywrightError, sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves tools/ out)
 import gpu  # noqa: E402
+import serve  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.stdout.reconfigure(encoding="utf-8")
@@ -81,6 +86,10 @@ SIGNS = r"""() => {
   }
   return { ...P.counts(), alone, rods, r07: r07 && { ahead: +(dx * h[0] + dy * h[1]).toFixed(1), right: +(dx * h[1] - dy * h[0]).toFixed(1), hung: r07.slot.hung } };
 }"""
+
+# the files the page has fetched that are not a tile's (those come by the window round the tram): [bytes sent, bytes read]
+FETCHED = r"""() => Object.fromEntries(performance.getEntriesByType('resource').map((r) => [new URL(r.name), r])
+  .filter(([u]) => !u.pathname.includes('/tiles/')).map(([u, r]) => [u.pathname, [r.transferSize, r.decodedBodySize]]))"""
 
 # the plates' nodes whose world matrix a frame makes again (src/settle.js, as tools/test_sign_draws.py marks them)
 STILL = r"""async () => {
@@ -149,13 +158,13 @@ def placed():
         return {k: sum(v.values()) for k, v in json.load(f)["counts"].items()}
 
 
-def open_at(page, base, at, radio=0, gfx="", some=True):
+def open_at(page, base, at, radio=0, gfx="nosigns", some=True):
     e, m, d = at
     page.goto(f"{base}/?line=city&radio={radio}&trams=0&place={e},{m}&dir={d}" + (f"&gfx={gfx}" if gfx else ""), timeout=300000)
     page.wait_for_function("() => window.ride && window.ride.trackSigns", timeout=300000)
     # (the signs are looked for twice a second of the page's own steps; the frames run)
     page.wait_for_function("() => { const T = window.ride.trackSigns; return T.plates ? %s || T.plates.counts().calls > 0 : %s && (%s || Object.keys(T.counts().drawn).length > 0); }"
-                           % ("false" if some else "true", "false" if "signs" in gfx else "true", "false" if some else "true"), timeout=120000)
+                           % ("false" if some else "true", "true" if "nosigns" in gfx else "false", "false" if some else "true"), timeout=120000)
     page.wait_for_timeout(1500)
 
 
@@ -169,7 +178,7 @@ def main():
             return 0
     boards, contacts, speed = records()
     faulthandler.dump_traceback_later(1200, exit=True)  # the whole test: page.evaluate has no time limit
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+    server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base, fails, out, warned = f"http://127.0.0.1:{server.server_port}", [], {}, []
 
@@ -192,27 +201,37 @@ def main():
             open_at(page, base, R07, radio=1)
             out["radio"] = page.evaluate(STATE)
             out["callsWithout"] = page.evaluate(OWN_CALLS)
-            open_at(page, base, R07, radio=1, gfx="signs")
+            open_at(page, base, R07, radio=1, gfx="")
             out["callsWith"] = page.evaluate(OWN_CALLS)
             page.keyboard.press("F8")
             page.wait_for_timeout(1500)
             out["signs"] = page.evaluate(SIGNS)
             out["still"] = page.evaluate(STILL)
-            open_at(page, base, R07, gfx="signs")
+            open_at(page, base, R07, gfx="")
             out["signsContacts"] = page.evaluate(SIGNS)
-            open_at(page, base, R07, radio=1, gfx="signs,supports")
+            open_at(page, base, R07, radio=1, gfx="supports")
             out["withSupports"] = page.evaluate("async () => ({ insulators: window.ride.trackSigns.plates.counts().records.insulator || 0, theirs: !!(await import('/src/supportModels.js')).DIM.diamond })")
+            files = {}
+            for gfx in ("nosigns", ""):  # (each in a context of its own: nothing kept from the other)
+                ctx = browser.new_context(viewport={"width": 1280, "height": 720})
+                fresh = ctx.new_page()
+                open_at(fresh, base, R07, gfx=gfx)
+                files[gfx] = fresh.evaluate(FETCHED)
+                ctx.close()
+            own = {k: v for k, v in files[""].items() if k not in files["nosigns"]}
+            out["fetched"] = {"files": own, "sent": sum(v[0] for v in own.values()), "read": sum(v[1] for v in own.values()),
+                              "all": {gfx or "signs": [len(f), sum(v[0] for v in f.values()), sum(v[1] for v in f.values())] for gfx, f in files.items()}}
             if args.shots:
                 os.makedirs(args.shots, exist_ok=True)
                 for name, at in SHOTS.items():
                     open_at(page, base, at)
                     page.screenshot(path=os.path.join(args.shots, f"{name}.png"))
                 for name, at in PLATES.items():
-                    for gfx in ("", "signs"):
+                    for gfx in ("nosigns", ""):
                         open_at(page, base, at, radio=1, gfx=gfx, some=False)
                         page.wait_for_timeout(8000)    # (the tiles round the place)
-                        page.screenshot(path=os.path.join(args.shots, f"plates-{name}-{gfx or 'before'}.png"))
-                        out[f"{name} {gfx or 'before'}"] = page.evaluate(OWN_CALLS)
+                        page.screenshot(path=os.path.join(args.shots, f"plates-{name}-{gfx or 'plates'}.png"))
+                        out[f"{name} {gfx or 'plates'}"] = page.evaluate(OWN_CALLS)
             browser.close()
             check(not errors, f"page errors: {errors[:3]}")
     except PlaywrightError:
@@ -241,10 +260,10 @@ def main():
     check(not sg["missing"] and not sc["missing"], f"every face is in the atlas: {sg['missing']} {sc['missing']}")
     check(0 < sg["calls"] <= 2 and 0 < sc["calls"] <= 2, f"the plates' draw calls: {sg['calls']}, {sc['calls']}")
     check(out["still"]["nodes"] > 1 and out["still"]["again"] == 0, f"the plates stand: their matrices made again in a frame: {out['still']}")
-    check(0 < out["callsWith"]["own"] < out["callsWithout"]["own"], f"the signs' draw calls of a frame: {out['callsWithout']} without the switch, {out['callsWith']} with it")
+    check(0 < out["callsWith"]["own"] < out["callsWithout"]["own"], f"the signs' draw calls of a frame: {out['callsWithout']} without the plates, {out['callsWith']} with them")
     for name, x in (("radio", sg), ("contacts", sc)):
         n, e = x["records"], x["r07"]
-        check(e is not None and e["hung"] and e["ahead"] > 0 and 0.5 < e["right"] < 4, f"R07's plate with the switch ({name}): {e}")
+        check(e is not None and e["hung"] and e["ahead"] > 0 and 0.5 < e["right"] < 4, f"R07's plate with the plates on ({name}): {e}")
         check(n.get("plate") == speed, f"the number plates ({name}): {n}")
         check(x["rods"] and max(map(abs, x["rods"])) < 0.02, f"hung plates' rods against the ropes they hang from ({name}), m: {x['rods']}")
         if files:
@@ -257,6 +276,7 @@ def main():
         check(ws["insulators"] == (0 if ws["theirs"] else files["insulator"]), f"the insulators' diamonds with the supports' switch, theirs or these: {ws}")
     else:
         print("(data/city.plates.json not built: the insulators and receivers not checked; python -P -E tools/track_plates.py)")
+    check("/src/signPlates.js" in out["fetched"]["files"], f"the plates' own files: {out['fetched']}")
     for f in fails:
         print("FAIL", f)
     print("the city's track signs:", "OK" if not fails else f"{len(fails)} failed")

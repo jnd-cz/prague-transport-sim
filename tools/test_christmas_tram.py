@@ -16,6 +16,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
+import serve  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -85,7 +86,7 @@ RUN = '''async () => {
 class ChristmasTram(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Page, directory=ROOT))
+        server = serve.Server(("127.0.0.1", 0), functools.partial(Page, directory=ROOT))
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             with sync_playwright() as p:
@@ -203,7 +204,7 @@ class TheRidesDay(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Page, directory=ROOT))
+        server = serve.Server(("127.0.0.1", 0), functools.partial(Page, directory=ROOT))
         threading.Thread(target=server.serve_forever, daemon=True).start()
         cls.got = {}
         try:

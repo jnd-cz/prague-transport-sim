@@ -5,7 +5,7 @@
 <!-- What the page may load and run (#713; tools/test_csp.py holds it): its own files; three.js from jsDelivr at its pinned
      version and the importmap below by its hash (change the hash with the map); packages from any https address (the
      installer's), the weather's and the orthophoto's hosts; files of installed packages as blob: URLs. No inline code. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/three@0.188.0/ 'sha256-WuiQfPZa/J1hRZyihfkNgvJ5u5Y9YHbgZtzJJ7V768Q='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://gs-pub.praha.eu; font-src 'self' https://cdn.jsdelivr.net/gh/amcchord/datto-d-din@e199c8441e758d6e492cd01ef52c3c67ba4bae26/; connect-src 'self' data: blob: https:; media-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/three@0.188.0/ 'sha256-WuiQfPZa/J1hRZyihfkNgvJ5u5Y9YHbgZtzJJ7V768Q='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://gs-pub.praha.eu; font-src 'self'; connect-src 'self' data: blob: https:; media-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- (added to the home screen it opens full screen, #485; Safari on an iPhone reads its own tags, not the manifest) -->
 <link rel="manifest" href="app.webmanifest">
@@ -321,6 +321,8 @@
           <label><input type="checkbox" id="optAuto" data-keep data-shift> <span data-i18n="menu.autopilot"></span></label>
           <label><input type="checkbox" id="optDeadman" data-keep data-shift> <span data-i18n="menu.deadman"></span></label>
           <label><input type="checkbox" id="optAutoSwitch" data-keep data-shift checked> <span data-i18n="menu.autoSwitch"></span></label>
+          <label><input type="checkbox" id="optCallBar" data-keep data-shift> <span data-i18n="menu.callBar"></span></label>
+          <label hidden><input type="checkbox" id="optPreferAll" data-keep data-shift> <span data-i18n="menu.preferAll"></span></label>
         </div>
         <div class="grid">
           <label><span data-i18n="menu.obstacles"></span> <select id="optObst" data-keep data-shift><option value="off" data-i18n="obst.off"></option><option value="normal" selected data-i18n="obst.normal"></option><option value="many" data-i18n="obst.many"></option></select></label>

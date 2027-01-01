@@ -241,6 +241,52 @@ class Build(unittest.TestCase):
         (w,) = [w for k in out for w in out[k] if w["edge"] == 0]
         self.assertEqual(w["z"][-1], 195.0)                               # (without the decks: the ground under it)
 
+    def test_walks_that_meet_on_a_deck_stay_on_it(self):
+        # (#1638, Národní over Divadelní: the sidewalk onto the deck (x 30-60, 200.3 m, the passage's floor 195), a walk of
+        # 3 m all on the deck from it to the steps, the steps down to the passage's side; a walk through the passage)
+        class Decks:
+            def tops(self, xs, ys, skip):
+                return [[200.3] if 30 <= x <= 60 and y > -9 else [] for x, y in zip(np.asarray(xs, float), np.asarray(ys, float))]
+        ground = lambda x, y: np.where((np.asarray(x, float) >= 30) & (np.asarray(x, float) <= 60), 195.0, 200.0)  # noqa: E731
+        F = footways([(0, 1, [[0, 0], [45, 0]]), (1, 2, [[45, 0], [45, -3]]), (2, 3, [[45, -3], [45, -15]]), (4, 5, [[45, 3], [45, -20]])])
+        F["edges"]["cls"] = [0, 0, tn.STEPS, 0]
+        out, c = tn.footways(F, np.ones(4, bool), ground, T, E0, N0, log=lambda *a: None, decks=Decks())
+        z = {r["edge"]: r["z"] for v in out.values() for r in v}
+        np.testing.assert_allclose(z[1], 200.3)
+        np.testing.assert_allclose(z[2], [200.3, 195, 195, 195, 195])   # (the steps' top alone)
+        np.testing.assert_allclose(z[3], 195.0)                          # (the passage's walk meets none on the deck)
+        self.assertEqual(c["stations on a deck a walk they meet came onto"], 3)
+
+    def test_a_walk_beside_a_passage_crosses_it_on_the_deck(self):
+        # (#1638, Legerova: the deck over x 12-15, the passage's ground beside it at x 9 and 18 too; a walk through a long
+        # passage that comes up out of it stays below)
+        z, moved = tn.onto_decks([200, 200, 200, 197, 197, 197, 197, 200, 200], [[], [], [], [], [200.4], [200.4], [], [], []])
+        np.testing.assert_allclose(z, [200, 200, 200, 200.2, 200.4, 200.4, 200.2, 200, 200])
+        self.assertEqual(moved.tolist(), [False] * 3 + [True] * 4 + [False] * 2)
+        low = [200.0, 199.0, 197.5, 196.0, 195.0, 195.0, 195.0, 196.5, 198.5, 200.0]
+        z, moved = tn.onto_decks(low, [[200.4] if 3 <= k <= 6 else [] for k in range(10)])
+        self.assertEqual((z.tolist(), moved.any()), (low, False))
+
+    def test_a_footway_over_a_tracks_tunnel_follows_the_deck_there(self):
+        # (#449: a cutting with its floor at 194 under a deck at x 18-42 that falls from 200.2 to 199.4; its wall in the
+        # tiles' ground a slope 6 m wide at both ends, so the ground next to the deck says nothing of the way's height.
+        # A second deck 7 m higher, and one the way runs under at x 72-78, are not its own)
+        class Decks:
+            def tops(self, xs, ys, skip):
+                return [[200.2 - (x - 18) / 30, 207.0] if 18 <= x <= 42 else [206.0] if 72 <= x <= 78 else [] for x in np.asarray(xs, float)]
+        def ground(x, y):
+            x = np.asarray(x, float)
+            return np.interp(x, [0, 12, 18, 42, 48, 90], [200.0, 200.0, 194.0, 194.0, 200.0, 200.0])
+        F = footways([(0, 1, [[0, 0], [90, 0]])], way=[7])
+        run = lambda over: tn.footways(F, np.array([True]), ground, T, E0, N0, log=lambda *a: None, decks=Decks(), over=over)  # noqa: E731
+        (out, c), (old, _) = run({7: [(30.0, 0.0)]}), run({8: [(30.0, 0.0)]})
+        z, was = ({r["k0"] + k: h for v in o.values() for r in v for k, h in enumerate(r["z"].tolist())} for o in (out, old))
+        self.assertLess(min(was.values()), 195)                                # (by the ground beside the deck: the floor)
+        np.testing.assert_allclose([z[k] for k in range(6, 15)], [200.2 - k * 0.1 for k in range(9)])
+        np.testing.assert_allclose([z[5], z[15]], [200.1, 199.7])              # (x 15 and 45: the line over the slope)
+        np.testing.assert_allclose([z[k] for k in (*range(5), *range(16, 31))], 200.0)
+        self.assertEqual(c["stations on a deck over a track's tunnel"], 11)
+
     def test_a_bridge_keeps_to_its_own_deck(self):
         # a chain of two bridge edges (x 0-30, 30-60) between streets at 200 and 201; a deck under it 1.5 m lower all
         # along, and its own deck rising 1 m to the middle; past x 51 no deck: on the line from the last to the street

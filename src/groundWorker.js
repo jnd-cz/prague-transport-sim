@@ -19,7 +19,10 @@
 // - coarse: { pos, nor, col, cls, idx }, the far ground (#30): the lookup's heights, colours and land classes on a
 //   `coarse` m grid from the tile's corner, made a mesh as the city's far file's grid is (src/farMesh.js); asked only
 //   where that file is not there.
+// Then or before, { pattern: look } (src/trackSurface.js, ?bed=): from then on a tile whose file has the track pattern (src/trackPattern.js) gives its beds
+// laid out for it: its meshes have `track`, `layer` and `rails` on the bed's, and `patterned` is set in what is sent.
 import { farMesh } from './farMesh.js';
+import { readPattern, layPattern } from './trackPattern.js';
 
 function varints(bytes, n, off, out) {
   for (let i = 0; i < n; i++) {
@@ -39,11 +42,13 @@ function decodeOne(bytes, off, layout, areas, areaId, names, edge) {
   const raw = new Float64Array(3 * n);
   off = varints(bytes, 3 * n, off, raw);
   const vx = new Float64Array(n), vy = new Float64Array(n), vz = new Float64Array(n), border = edge ? new Uint8Array(n) : null;
+  const own = cfg?.pattern && edge && layout.track ? { X: new Int32Array(n), Y: new Int32Array(n) } : null; // (mm, for the track pattern)
   let a = 0, b = 0, c = 0;
   for (let i = 0; i < n; i++) {
     a += unzig(raw[3 * i]); b += unzig(raw[3 * i + 1]); c += unzig(raw[3 * i + 2]);
     vx[i] = layout.x0 + a * q; vy[i] = layout.y1 - b * q; vz[i] = layout.base + c * q;
     if (edge && (a === 0 || a === edge || b === 0 || b === edge)) border[i] = 1;
+    if (own) { own.X[i] = a; own.Y[i] = -b; }
   }
   const classes = {};
   for (const [name, m] of Object.entries(layout.classes)) {
@@ -74,7 +79,7 @@ function decodeOne(bytes, off, layout, areas, areaId, names, edge) {
     let k = 0;
     for (let i = 0; i < runs; i++) area.fill(ids[r[2 * i]], k, (k += r[2 * i + 1]));
   }
-  return { vx, vy, vz, border, classes };
+  return { vx, vy, vz, border, classes, pattern: own && readPattern(bytes, layout, classes, own.X, own.Y) };
 }
 
 // (a wall stands upright: two of its corners share x and y)
@@ -122,6 +127,8 @@ function meshes(g, cfg, box, ring) {
   let total = 0;
   for (const { draw } of Object.values(classes)) total += draw.length;
   const all = new Uint32Array(3 * total), key = new Float64Array(total);
+  // (for the track pattern: each triangle's class, its index there and the bed's style it is drawn as)
+  const of = g.pattern ? { cls: new Array(total), t: new Uint32Array(total), name: new Array(total) } : null;
   let n = 0;
   for (const [name, { tris, draw }] of Object.entries(classes)) {
     const names = cfg.names[name];
@@ -135,6 +142,7 @@ function meshes(g, cfg, box, ring) {
       if (!s) continue;
       all[3 * n] = tris[3 * i]; all[3 * n + 1] = tris[3 * i + 1]; all[3 * n + 2] = tris[3 * i + 2];
       key[n] = (s[0] * 256 + sid.get(s)) * 16777216 + n;
+      if (of) { const d = names[draw[i]]; of.cls[n] = name; of.t[n] = i; of.name[n] = name === 'wall' && d.startsWith('bed:') ? d.slice(4) : d; }
       n++;
     }
   }
@@ -149,11 +157,12 @@ function meshes(g, cfg, box, ring) {
     let j = i;
     while (j < n && groupOf(order[j]) === mesh) j++;
     // one mesh: its vertices, each draw class's own (the tile's border ones remembered: the neighbours' normals)
-    const pos = [], col = [], cls = [], idx = new Uint32Array(3 * (j - i)), edge = [];
+    const pos = [], col = [], cls = [], idx = new Uint32Array(3 * (j - i)), edge = [], from = of ? [] : null, tri = of ? new Uint32Array(j - i) : null;
     let nv = 0, last = -1;
     for (let k = i; k < j; k++) {
       const t = order[k] % 16777216, s = style[Math.floor(order[k] / 16777216) % 256];
       if (s !== last) { gen++; last = s; }
+      if (tri) tri[k - i] = t;
       for (let e = 0; e < 3; e++) {
         const v = all[3 * t + e];
         if (stamp[v] !== gen) {
@@ -161,6 +170,7 @@ function meshes(g, cfg, box, ring) {
           pos.push(vx[v] - x0, vz[v], y0 - vy[v]);
           col.push(s[1], s[2], s[3]);
           cls.push(s[4] || 0);
+          if (from) from.push(v);
           if (border[v]) edge.push(local[v], v, cfg.sid.get(s));
         }
         idx[3 * (k - i) + e] = local[v];
@@ -186,10 +196,11 @@ function meshes(g, cfg, box, ring) {
     }
     // (cls: the terrain's land class per vertex, where the mesh's styles carry one: src/weather.js landCls, #707)
     const first = style[Math.floor(order[i] / 16777216) % 256];
-    out.push({ group: first[0], pos: P, nor: N, col: new Float32Array(col), cls: first.length > 4 ? new Uint8Array(cls) : null, idx });
+    out.push({ group: first[0], pos: P, nor: N, col: new Float32Array(col), cls: first.length > 4 ? new Uint8Array(cls) : null, idx, ...(of && { from, tri }) });
     i = j;
   }
-  return out;
+  if (!of) return out;
+  return layPattern(out, g.pattern, of, cfg.pattern).map(({ from, tri, ...m }) => m);
 }
 
 const COVER_CELL = 10; // m: the cells of covered (src/groundFile.js), whether the survey is about at all
@@ -275,6 +286,7 @@ function coarse(lk, col, side, step) {
 
 let cfg = null;
 onmessage = ({ data }) => {
+  if (data.pattern) { cfg.pattern = data.pattern; return; }
   if (data.init) {
     cfg = data.init;
     cfg.sid = new Map(); // (each style an id: the neighbours' normals are matched by it)
@@ -297,8 +309,9 @@ onmessage = ({ data }) => {
   }
   const t2 = performance.now();
   if (data.meshes) {
+    out.patterned = !!g.pattern;
     out.meshes = meshes(g, cfg, data.box, data.ring?.length ? ringNormals(data.ring, data.box, cfg) : null);
-    for (const m of out.meshes) { transfer.push(m.pos.buffer, m.nor.buffer, m.col.buffer, m.idx.buffer); if (m.cls) transfer.push(m.cls.buffer); }
+    for (const m of out.meshes) { transfer.push(m.pos.buffer, m.nor.buffer, m.col.buffer, m.idx.buffer); if (m.cls) transfer.push(m.cls.buffer); if (m.track) transfer.push(m.track.buffer, m.layer.buffer, m.rails.buffer); }
   }
   out.times = { decode: t1 - t0, lookup: t2 - t1, meshes: performance.now() - t2 };
   postMessage(out, transfer);

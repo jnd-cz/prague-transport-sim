@@ -182,6 +182,17 @@ def main():
                        overPanel: c.bottom > panel.top && c.right > panel.left,
                        sources: R.sourceLines?.geometry.attributes.position.count || 0, tracks: (R.data.tracks || []).length };
             }""")
+            # the card's Photo button (#1545): the other flight of the same box, its name on the button and in the credit, back again,
+            # and with the layer off the button switches it on
+            r["flights"] = page.evaluate("""async () => {
+              const R = window.review, wait = async (f) => { for (let i = 0; i < 100 && !f(); i++) await new Promise((ok) => setTimeout(ok, 100)); return !!f(); };
+              const button = () => document.querySelector('#rvCard [data-flight]'), layer = document.querySelector('#rvLayers [data-layer="ortho"]');
+              const now = async (was) => ({ drawn: await wait(() => R.orthoMesh && R.orthoMesh !== was), text: button().textContent, credit: R.credit.textContent,
+                service: R.orthoUrl.split('/ort/')[1].split('/')[0], box: R.orthoUrl.match(/bbox=([^&]+)/)[1], on: R.layers.ortho, cur: R.cur });
+              const press = async (off) => { const was = R.orthoMesh; if (off) layer.click(); button().click(); return now(off ? null : was); };
+              const first = await now(null);
+              return [first, await press(), await press(), await press(true), await press()];
+            }""")
             page.unroute("https://gs-pub.praha.eu/**")
             page.route("https://gs-pub.praha.eu/**", lambda q: q.abort("connectionrefused"))
             r["orthoDown"] = page.evaluate("""async () => {
@@ -520,6 +531,12 @@ def main():
         fails.append(f"orthophoto close up: not a 75 m box at 0.05 m, heights missing, or the classes left over it: {o['near']}")
     if not o["shown"] or "IPR Praha (CC BY 4.0)" not in o["credit"] or o["overPanel"]:
         fails.append(f"orthophoto credit missing or under the panel: {o}")
+    flights = [("April 2026", "mimovegetacni_letecke_snimkovani"), ("August 2026", "letecke_snimkovani")]
+    for i, q in enumerate(r["flights"]):
+        name, service = flights[i % 2]
+        if (q["text"], q["service"]) != (f"Photo: {name}", service) or name not in q["credit"] or not q["drawn"] or not q["on"] \
+                or (q["box"], q["cur"]) != (r["flights"][0]["box"], r["flights"][0]["cur"]):
+            fails.append(f"the Photo button, press {i}: not {name}'s photo of the same box: {q}")
     if not o["sources"] or not o["tracks"]:
         fails.append(f"track sources layer drew nothing: {o}")
     if not od["err"] or "not available" not in od["text"] or od["cur"] != 0 or not od["hidden"]:

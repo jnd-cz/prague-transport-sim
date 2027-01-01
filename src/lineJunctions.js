@@ -226,7 +226,7 @@ export class LineJunctions {
     if (!J || !g || line - from <= 0 || line - from > FLUSH_REACH) return;
     for (const o of cars || []) {
       if (o.s <= from || o.s >= line || o.car.conn) continue;
-      const L = o.car.lane?.light || o.car.next?.light;
+      const L = o.car.atLight || o.car.lane?.light || o.car.next?.light;
       if (L && L.J === J) { J.flush(g, L.group); return; }
     }
   }

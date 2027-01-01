@@ -8,13 +8,15 @@ change builds again the tiles it reaches and keeps the others' files as they wer
 A tile's key has two parts, as a ground tile's (tools/tile_keys.py):
 
 - **The city's files by place** (`places`): tile_keys.places over every tile, each with the records within MARGIN of
-  it, and three sources of the layers' own (Extra): each tile's ground by its file's digest (the ground the objects
+  it, and five sources of the layers' own (Extra): each tile's ground by its file's digest (the ground the objects
   stand on, built before them: tools/city_ground.py), the feature layer's shelters by their outline (a solid of IPR's
-  that is a shelter is left out, tools/tile_objects.py surrogate) and the contact wire's records by their place (the
-  bridge models' cutter, tools/tile_bridges.py). An object reaches past its tile (a building up to 199 m, a bridge
+  that is a shelter is left out, tools/tile_objects.py surrogate), the survey's buildings by their outline (the walls
+  set back to them, tools/tile_walls.py, #984), its staircases, posts, columns and walks by the tracks (what stands under
+  a roof and in a passage, tools/zps_pieces.py, #199) and the contact wire's records by their place (the bridge models' cutter,
+  tools/tile_bridges.py). An object reaches past its tile (a building up to 199 m, a bridge
   model up to 542 m, data 2026-12-12), so a tile's key holds the places of every tile its objects reach (`deps`), and
   each of those the records within MARGIN of it: what an object reads lies within MARGIN of it (its ground, the
-  tracks within 2.5 m, the roofs over a tree, the trees a tree is thinned against).
+  tracks within 2.5 m, the survey's buildings under it, the roofs over a tree, the trees a tree is thinned against).
 - **What the run read** (`reads`): the modules, the packages and every other file it read, traced in the process
   (tools/stepcache.py), but the files keyed by place (tile_keys.PLACED, the tiles' ground and index, the shelters'
   and the wire's files: NOT_READS) and the layers' own folder. A module or a file that changed since makes each tile
@@ -48,7 +50,7 @@ FORMAT = 1
 MARGIN = 100.0   # m round a tile: what its objects read past themselves (tile_keys.places' reach)
 # (read by a layer's step and keyed by place here: no input of its reads)
 NOT_READS = ("data/tiles.json", "data/city.features.json", "data/city.wire.json")
-NOT_READS_UNDER = ("data/tiles/", "reports/tile-layers/", "reports/layer-keys/")
+NOT_READS_UNDER = ("data/tiles/", "raw/dtm/", "snapshots/", "reports/tile-layers/", "reports/layer-keys/")
 BOOKKEEPING = ("tools/stepcache.py", "tools/tile_keys.py", "tools/layer_keys.py")   # (the keys' own code: FORMAT)
 KEYS = "keys.json"
 
@@ -62,7 +64,7 @@ def cache_dir(tool, root=ROOT):
 # ---------------------------------------------------------------- the layers' own sources
 class Extra(tile_keys.Sums):
     """Sums of the sources tile_keys has none of."""
-    SOURCES = ("ground tiles", "shelters", "wire")
+    SOURCES = ("ground tiles", "shelters", "survey buildings", "survey pieces", "wire")
 
     def __init__(self, cells):
         super().__init__(cells)
@@ -105,6 +107,26 @@ def extras(cells, index, root=ROOT, reach=MARGIN):
         if B:
             H = np.array(H, np.uint64).reshape(-1, 2)
             E.add("shelters", np.array(B, float), H[:, 0], H[:, 1], reach)
+    import tile_walls
+    B, H = [], []
+    for r in tile_walls.outlines(root):
+        if r[2]:
+            xs, ys = zip(*r[2][0])
+            B.append((min(xs), min(ys), max(xs), max(ys)))
+            H.append(tile_keys.h128({"building": r}))
+    if B:
+        H = np.array(H, np.uint64).reshape(-1, 2)
+        E.add("survey buildings", np.array(B, float), H[:, 0], H[:, 1], reach)
+    import zps_pieces
+    pieces = zps_pieces.city(root, log=lambda *a: None) if B else None   # (no survey here: none of its pieces)
+    B, H = [], []
+    for kind, gs in (pieces.of.items() if pieces is not None else ()):
+        for g in gs:
+            B.append(g.bounds)
+            H.append(tile_keys.h128({"piece": [kind, g.wkb_hex]}))
+    if B:
+        H = np.array(H, np.uint64).reshape(-1, 2)
+        E.add("survey pieces", np.array(B, float), H[:, 0], H[:, 1], reach)
     p = os.path.join(root, "data", "city.wire.json")
     if os.path.exists(p):
         import track_graph

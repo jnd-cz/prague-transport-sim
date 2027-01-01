@@ -1,8 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Source registry and provenance stamps: python -I tools/test_sources.py."""
 import dataclasses
+import fnmatch
+import gzip
+import hashlib
 import json
 from pathlib import Path
+import re
 import sys
 import unittest
 from unittest import mock
@@ -102,6 +106,155 @@ class Registry(unittest.TestCase):
                     walk(x, f"{path}.{k}")
         walk(truth, "")
         self.assertEqual(undated, [])
+
+
+class Readings(unittest.TestCase):
+    """The project's own readings registered as sources (#1603): each with its group, its files and what its blind re-read found."""
+
+    def test_a_reading_is_a_source_that_says_what_is_not_fit(self):
+        groups = {g["name"]: g for g in snapshot.SOURCES}
+        self.assertIn("bus-stops-read", S.READINGS)
+        for sid, r in S.READINGS.items():
+            s, g = S.SOURCES[sid], groups[S.SOURCES[sid].group]
+            self.assertIs(S.RAW[s.group][0], True, sid)
+            for path, (size, sha) in r["files"].items():      # (each file in its group's folder, with a size and a whole hash)
+                self.assertTrue(any(fnmatch.fnmatch(path, pat) for pat in g["globs"]), path)
+                self.assertGreater(size, 0, path)
+                self.assertRegex(sha, r"^[0-9a-f]{64}$", path)
+            for name, path in filter(None, (r["pack"], r.get("later"))):
+                self.assertIn(path, r["files"], sid)
+                self.assertIn(name, g["source"], sid)
+            self.assertLessEqual(r.get("awaits", set()), set(r["files"]), sid)
+            # what is not fit is said wherever a reader of the source looks first: the source's note and the snapshot's words on the group,
+            # both naming where the re-read is written
+            (pr,) = set(re.findall(r"PR #\d+", s.note))
+            self.assertIn(pr, r["checked"], sid)
+            self.assertIn(pr, g["source"], sid)
+            self.assertTrue(r["unfit"], sid)
+            for words in (s.note, g["source"]):
+                self.assertRegex(words, "NOT FIT|EXCEPT", sid)
+            for field, (bad, why) in r["unfit"].items():
+                self.assertTrue(callable(bad) and why, f"{sid} {field}")
+        for words in (S.SOURCES["bus-stops-read"].note, groups["bus-stop-reading"]["source"]):
+            self.assertIn("a sign post read `low`", words)
+            self.assertIn("a bus lane's `yes`", words)
+
+        for words in (S.SOURCES["railways-read"].note, groups["railway-reading"]["source"]):
+            for what in ("dwarf signal", "read `low`", "only one flight shows", "the reader alone has"):
+                self.assertIn(what, words)
+
+    def test_what_is_not_fit_is_named_for_each_list_of_the_railways(self):
+        named = lambda **r: sorted(S.unfit("railways-read", r))  # noqa: E731
+        track = lambda sure: [1.0, 2.0, "wood", "used", sure]  # noqa: E731
+        self.assertEqual(named(tracks=[track("high"), track("medium")]), [])
+        self.assertEqual(named(tracks=[track("high"), track("low")]), ["bed"])
+        self.assertEqual(named(tracks=2, way="road", barrier="none"), [])      # (a crossing's count of tracks)
+        self.assertEqual(named(k="mast", sure="low", at=[1.0, 2.0]), [])       # (a support)
+        self.assertEqual(named(k="mast", sure="low", at=[1.0, 2.0], faces="?"), ["signal"])
+        self.assertEqual(named(k="mast", sure="medium", at=[1.0, 2.0], faces="?"), [])
+        self.assertEqual(named(k="dwarf", sure="high", at=[1.0, 2.0], faces="?"), ["signal"])
+        self.assertEqual(named(id=1, node=[1.0, 2.0], at=None), [])             # (OSM's signal without a foot)
+        self.assertEqual(named(k="plate", flights="both"), [])
+        self.assertEqual(named(k="plate", flights="april"), ["plate"])
+        # what later readers and OSM say of a weak record; where they say nothing the first reading's verdict stands
+        low = [track("low"), track("high"), track("low")]
+        self.assertEqual(named(tracks=low, settled=[True, None, True]), [])
+        for no in (False, None):
+            self.assertEqual(named(tracks=low, settled=[True, None, no]), ["bed"])
+        self.assertEqual(named(k="dwarf", sure="medium", at=[1.0, 2.0], faces="?", osm=True, second=False), [])
+        self.assertEqual(named(k="dwarf", sure="medium", at=[1.0, 2.0], faces="?", osm=False, second=True), ["signal"])
+        self.assertEqual([named(k="plate", flights="april", seen=w) for w in (True, False, None)], [[], ["plate"], ["plate"]])
+        self.assertEqual([named(k="plate", flights="both", seen=w) for w in (True, False, None)], [[], ["plate"], []])
+        self.assertEqual(named(access=[{"kind": "stairs"}], access_read_alone=[]), [])
+        self.assertEqual(named(access=[], access_read_alone=[{"kind": "ramp"}]), ["access_read_alone"])
+
+    def test_later_words_hold_for_their_own_readings_only(self):
+        pack = lambda doc: gzip.compress(json.dumps(doc).encode())  # noqa: E731
+        raw = pack({"rows": [{"tracks": [[0, 0, "wood", "used", "low"]]}], "signals": [{"at": None}, {"at": [1, 2]}], "plates": [{"flights": "both"}]})
+        words = {"of": hashlib.sha256(raw).hexdigest(), "beds": {"0": [True]}, "signals": {"1": {"osm": True, "second": None}}, "plates": [False]}
+        doc = S.settled(raw, pack(words))
+        self.assertEqual((doc["rows"][0]["settled"], doc["signals"][1]["osm"], "osm" in doc["signals"][0], doc["plates"][0]["seen"]), ([True], True, False, False))
+        with self.assertRaises(ValueError):
+            S.settled(raw, pack({**words, "of": "0" * 64}))
+        with self.assertRaises(ValueError):
+            S.settled(raw, pack({**words, "plates": []}))
+
+    def test_what_is_not_fit_is_named_record_by_record(self):
+        named = lambda **r: sorted(S.unfit("bus-stops-read", r))  # noqa: E731
+        self.assertEqual(named(sign=[1.0, 2.0, "high"], buslane=["no", "?"]), [])
+        self.assertEqual(named(sign=[1.0, 2.0, "medium"], buslane=["?", "?"]), [])
+        self.assertEqual(named(sign=None, buslane=["no", "no"]), [])
+        self.assertEqual(named(sign=[1.0, 2.0, "low"], buslane=["no", "no"]), ["sign"])
+        self.assertEqual(named(sign=None, buslane=["yes", "no"]), ["buslane"])
+        self.assertEqual(named(sign=[1.0, 2.0, "low"], buslane=["?", "yes"]), ["buslane", "sign"])
+        self.assertIn("14 of 19", S.unfit("bus-stops-read", {"sign": [1.0, 2.0, "low"]})["sign"])
+        with self.assertRaises(KeyError):      # (a source that was not read again blind has no verdict to pass for one)
+            S.unfit("osm", {})
+
+    def test_a_reading_is_held_to_its_files(self):
+        # the files in raw/ (gathered or fetched) and the snapshot's list (once a snapshot pins them) are the ones registered
+        listed = {f["path"]: f for g in S._snapshot()["groups"] for f in g["files"]}
+        held = 0
+        for sid, r in S.READINGS.items():
+            for path, (size, sha) in r["files"].items():
+                if path in listed:
+                    self.assertEqual((listed[path]["size"], listed[path]["sha256"]), (size, sha), f"the snapshot's {path}")
+                    held += 1
+                if (RAW.parent / path).exists():
+                    self.assertEqual(((RAW.parent / path).stat().st_size, snapshot.sha256(RAW.parent / path)), (size, sha), path)
+                    held += 1
+            of_group = {p for p, f in listed.items() if fnmatch.fnmatch(p, f"raw/{S.SOURCES[sid].group}/*")}
+            if of_group:      # (a snapshot with the group has every file of it and no other, but for those named as registered ahead of it)
+                self.assertLessEqual(of_group, set(r["files"]), sid)
+                self.assertLessEqual(set(r["files"]) - of_group, r.get("awaits", set()), sid)
+        if not held:
+            self.skipTest("no reading's files in raw/ and no snapshot pins them yet")
+
+    @unittest.skipUnless((RAW / "bus-stop-reading/readings.json.gz").exists() and (RAW / "bus-stop-reading/readers.json.gz").exists(),
+                         "gather or fetch raw/bus-stop-reading/")
+    def test_the_bus_stops_records_have_the_form_the_verdict_reads(self):
+        load = lambda name: json.loads(gzip.decompress((RAW / "bus-stop-reading" / name).read_bytes()))  # noqa: E731
+        doc = load("readings.json.gz")
+        self.assertEqual(load("readers.json.gz")["readings"], doc)      # (the hand-over holds the very records by place)
+        self.assertEqual(len(doc["stops"]), 3337)
+        n = {"sign": 0, "buslane": 0}
+        for r in doc["stops"]:
+            self.assertTrue(r["sign"] is None or len(r["sign"]) == 3 and r["sign"][2] in ("high", "medium", "low"), r["stop"])
+            self.assertTrue(len(r["buslane"]) == 2 and set(r["buslane"]) <= {"no", "yes", "?"}, r["stop"])
+            for field in S.unfit("bus-stops-read", r):
+                n[field] += 1
+        self.assertEqual(n, {"sign": 638, "buslane": 185})      # (stop points whose post, or bus lane, no build takes from the reading)
+
+    @unittest.skipUnless((RAW / "railway-reading/readings.json.gz").exists() and (RAW / "railway-reading/readers.json.gz").exists(),
+                         "gather or fetch raw/railway-reading/")
+    def test_the_railways_records_have_the_form_the_verdict_reads(self):
+        load = lambda name: json.loads(gzip.decompress((RAW / "railway-reading" / name).read_bytes()))  # noqa: E731
+        doc = load("readings.json.gz")
+        self.assertEqual(load("readers.json.gz")["readings"], doc)      # (the hand-over holds the very records by place)
+        lists = {k: v for k, v in doc.items() if isinstance(v, list)}
+        self.assertEqual({k: len(v) for k, v in lists.items()}, {"platforms": 122, "rows": 2461, "supports": 4544, "over": 360, "crossings": 95, "signals": 2376,
+                                                                 "plates": 1531, "markers": 1222})
+        n = {}
+        for name, them in lists.items():
+            for r in them:
+                for field in S.unfit("railways-read", r):
+                    n[name, field] = n.get((name, field), 0) + 1
+        self.assertEqual(n, {("rows", "bed"): 868, ("signals", "signal"): 412, ("plates", "plate"): 479, ("platforms", "access_read_alone"): 36})
+        self.assertEqual(sum(t[-1] == "low" for r in doc["rows"] for t in r["tracks"]), 1828)
+
+    @unittest.skipUnless(all((RAW / "railway-reading" / name).exists() for name in ("readings.json.gz", "settled.json.gz", "second-readers.json.gz")),
+                         "gather or fetch raw/railway-reading/ with the later readers' files")
+    def test_the_later_words_settle_the_railways_records(self):
+        raw = lambda name: (RAW / "railway-reading" / name).read_bytes()  # noqa: E731
+        doc = S.settled(raw("readings.json.gz"), raw("settled.json.gz"))
+        n = {name: sum(field in S.unfit("railways-read", r) for r in doc[name]) for name, field in (("rows", "bed"), ("signals", "signal"), ("plates", "plate"))}
+        self.assertEqual(n, {"rows": 462, "signals": 148, "plates": 269})
+        low = [w for r in doc["rows"] for t, w in zip(r["tracks"], r.get("settled", [None] * len(r["tracks"]))) if t[-1] == "low"]
+        self.assertEqual([low.count(w) for w in (True, False, None)], [1049, 365, 414])
+        # the words are the ones the later readers' own file holds
+        later = json.loads(gzip.decompress(raw("second-readers.json.gz")))
+        self.assertEqual(sum(w["what"] == "bed" and w["confirmed"] is True for w in later["weak"]), 1049)
+        self.assertEqual(sum(q.get("confirmed") is True for q in later["plates"]), sum(r["seen"] is True for r in doc["plates"]))
 
 
 class Stamp(unittest.TestCase):

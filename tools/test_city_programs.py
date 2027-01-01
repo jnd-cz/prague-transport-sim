@@ -21,6 +21,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves tools/ out)
 import gpu  # noqa: E402
+import serve  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NEEDS = ["tiles.json", "city.graph.json", "city.routes.json", "city.placement.json", "tram.gtfs.zip"]
@@ -42,7 +43,37 @@ DRIVE = r"""async ([line, stop, seconds]) => {
     made.push(`${m.type}${R.getRenderTarget() ? ' in the mirror' : ''}: ${path.join(' < ')}`);
   };
   window.runSeed = 1;
+  let scene, camera;
+  const compile = R.compile, targets = new Set();
+  R.compile = function (group, cam, target) {
+    if (target?.isScene) { scene = target; camera = cam; targets.add(R.getRenderTarget()); }
+    return compile.call(this, group, cam, target);
+  };
   await window.cityPage.begin(`?trip=${encodeURIComponent(ref.id)}&stop=${ref.si}&traffic=low`);
+  R.compile = compile;
+  // The actual face and both instanced levels of its housing must already have
+  // programs for the canvas and the mirror, even with no board at the start.
+  const { matrixSurface } = await import('/src/matrixSurface.js');
+  const { StopKit } = await import('/src/stopModels.js'), { Vector3 } = await import('three');
+  const panel = matrixSurface({ width: 256, height: 128, family: 'pid', w: 1.4, h: 0.7 });
+  const kit = new StopKit();
+  kit.put('board', new Vector3(), 0);
+  const housing = [...kit.meshes(), ...kit.meshes({ level: 'far' })], saved = R.getRenderTarget();
+  if (!targets.has(null) || targets.size < 2) throw new Error('missing canvas or mirror samples');
+  try {
+    for (const target of targets) {
+      R.setRenderTarget(target);
+      for (const mesh of [panel, ...housing]) {
+        const before = R.info.programs.length;
+        R.compile(mesh, camera, scene);
+        if (R.info.programs.length !== before) throw new Error(`first ${mesh.name} compiled while driving${target ? ' in the mirror' : ''}`);
+      }
+    }
+  } finally {
+    R.setRenderTarget(saved);
+    for (const mesh of housing) mesh.dispose();
+    panel.userData.releaseMatrix();
+  }
   window.menu.back?.();
   const { Autopilot } = await import('/src/autopilot.js');
   window.ride.pilot = new Autopilot();
@@ -80,7 +111,7 @@ def main():
         print(f"(skipped: no data/{missing[0]}; python -I tools/snapshot.py data-fetch)")
         return
     faulthandler.dump_traceback_later(600, exit=True)  # the whole test: page.evaluate has no time limit
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+    server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     want = {}
     try:

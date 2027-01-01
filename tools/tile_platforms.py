@@ -22,13 +22,18 @@ platform's letter and lines (data/city.stops.json) and whether it is a request s
   the stop, a hole in the ground: not it); else TOP m over the top of rail, the strip's top. (The page stood them TOP
   over the rail everywhere but at a line's own Vienna-type stops.) One with neither height is left out and counted.
 
+**PID boards** (#1572): data/truth.json identifies the platforms with a display. Estimate the mast from the
+post along the track, clear of shelters and within the platform's band (board_place). Where the ground is another
+level, stand the mast on the tile's walkable bridge deck near rail height (Lihovar D, above another sidewalk).
+Each board goes to the tile of its own mast.
+
 **Where each goes:** a strip to the tile its middle lies in, whole; a sign or a shelter to the tile of its own point.
 A strip whose ends lie on two edges of the graph is left out and counted (none on graph 5aebb959).
 
 **A tile's file** (tools/tile_file.py), in its objects file: the header holds the origin `o` [x, y, z] (the tile's
 middle, the strips' mean height, else the signs'), `strips`, how many, and `runs` [the tops' vertices, the kerbs'
 vertices]; `signs` [{id (the stop's), x, y, z, h (the heading, radians from east), name, code, lines, request}] and
-`shelters` [{id, x, y, z, h, model, name}]; the payload Float32 x, y, z of each triangle's corners from `o`, the
+`shelters` [{id, x, y, z, h, model, name}]; `boards` [{id, x, y, z, h, name, code, back, across}]; the payload Float32 x, y, z of each triangle's corners from `o`, the
 tops' triangles first, then the kerbs'. The index's layer entry says `furniture`: FURNITURE.
 """
 import argparse
@@ -141,12 +146,101 @@ def build(stops, net, rail_of, ground, other_tracks, T, E0, N0):
     return out, counts
 
 
-def furniture(stops, platform_of, net, rail_of, ground, T, E0, N0):
-    """{(e, n): {"signs": [...], "shelters": [...]}} of every stop's sign and rule's shelter, and the counts.
+def board_deck(layer, x, y, top):
+    """Height of a walking surface (not the slab, street below or a roof) near the platform top."""
+    header, payload = layer
+    ox, oy, oz = header["o"]
+    a = np.frombuffer(payload, "<f4").reshape(-1, 3)
+    best, start = None, 0
+    for cls, (n, *_) in zip(header["classes"], header["runs"]):
+        end = start + n
+        if cls in ("platform", "sidewalk", "island", "paved"):
+            for (ax, ay, az), (bx, by, bz), (cx, cy, cz) in a[start:end].astype(float).reshape(-1, 3, 3):
+                d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
+                if not d:
+                    continue
+                u = ((by - cy) * (x - ox - cx) + (cx - bx) * (y - oy - cy)) / d
+                v = ((cy - ay) * (x - ox - cx) + (ax - cx) * (y - oy - cy)) / d
+                if min(u, v, 1 - u - v) < -1e-7:
+                    continue
+                z = float(oz + u * az + v * bz + (1 - u - v) * cz)
+                if abs(z - top) <= STAND_NEAR and (best is None or abs(z - top) < abs(best - top)):
+                    best = z
+        start = end
+    return best
+
+
+def board_decks(index, root=ROOT):
+    """Look up only tiles under elevated boards. Deck triangles belong to the tile of their centroid, so
+    include neighbours within the deck mesh size. Use this build's layer first (stepcache, #1243)."""
+    from tile_decks import MESH
+    T, (E0, N0) = index["tile"], index["origin"]
+    by = {(t["e"], t["n"]): t for t in index["tiles"] if "decks" in t}
+    cache = {}
+
+    def at(x, y, top):
+        def near(q):
+            return range(math.floor((q - MESH) / T), math.floor((q + MESH) / T) + 1)
+
+        for e in near(x + E0):
+            for n in near(y + N0):
+                t = by.get((e, n))
+                if not t:
+                    continue
+                name = t["name"]
+                if name not in cache:
+                    digest = t["decks"]["digest"]
+                    path = tile_file.path(name, "decks", root)
+                    blob = None
+                    if os.path.exists(path):
+                        with open(path, "rb") as f:
+                            blob = f.read()
+                    if not blob or tile_file.digest(blob) != digest:
+                        blob = tile_file.blob(name, "decks", root)
+                    if not blob or tile_file.digest(blob) != digest:
+                        raise ValueError(f"{name}: build decks before platforms")
+                    cache[name] = tile_file.unpack(blob)
+                z = board_deck(cache[name], x, y, top)
+                if z is not None:
+                    return z
+        return None
+
+    return at
+
+
+def board_place(st, net, way, shelters):
+    """Place and metres right of the track for a PID mast. The 1.40 m housing reaches 1.32 m towards the
+    track from the mast, so leave at least 1.50 m on that side. Aim a metre inside the far edge for railings
+    (Palackého náměstí, Okrouhlická). On a narrow platform keep the whole 30 cm foot inside the band.
+    Legacy tiles use the same estimates in src/pidBoards.js until their next rebuild."""
+    (e, m), _ = st["post"]
+    d = st["dir"]
+    inner, outer = st["band"]
+    across = round(max(inner + 1.5, min(4.0, outer - 1.0)), 2)
+    if across + 0.16 > outer or st["point"][0] != e:
+        raise ValueError(f"{st['id']}: check PID board clearance or post edge")
+    # Keep ahead of the rule shelter at 12 m. For surveyed shelters all we have here is their centre.
+    # Allow for half a double shelter (4 m) plus clearance, and move behind it if necessary.
+    back = 7 if st.get("shelter") else 8
+    while True:
+        t = m - d * back
+        if not (0 <= t <= net.length[e]) or any(edge == e and side * d * (t - stop) < 0.16
+                                                for side, (edge, stop) in ((1, st["p0"]), (-1, st["p1"]))):
+            raise ValueError(f"{st['id']}: no room for PID board on the platform")
+        x, y = net.at(e, t)
+        hx, hy = way(e, t, d)
+        if not any(abs((sx - x) * hx + (sy - y) * hy) < 5 and -2.5 < (sx - x) * hy - (sy - y) * hx - across < 1.4
+                   for sx, sy in shelters):
+            return (e, t), -across, back
+        back = max(15, back + 1)
+
+
+def furniture(stops, platform_of, net, rail_of, ground, T, E0, N0, *, boards=(), shelters=(), deck=None):
+    """{(e, n): {"signs": [...], "shelters": [...], "boards": [...]}} of every stop's sign and rule's shelter, and the counts.
     `platform_of`: {stop id: its record of data/city.stops.json (code, lines)}; `net.at(e, m)`, `net.length[e]`;
     `rail_of`, `ground`: as build()'s."""
     out = {}
-    counts = {"signs": 0, "shelters": 0, "on the ground": 0, "on the top": 0, "ground too far": 0, "no height": 0,
+    counts = {"signs": 0, "shelters": 0, "boards": 0, "on deck": 0, "on the ground": 0, "on the top": 0, "ground too far": 0, "no height": 0,
               "off": [], "far": []}   # (the ground's height over the strip's top where a thing stands on it; the ones too far)
 
     def way(e, m, d):
@@ -154,7 +248,7 @@ def furniture(stops, platform_of, net, rail_of, ground, T, E0, N0):
         ln = math.hypot(b[0] - a[0], b[1] - a[1]) or 1.0
         return (b[0] - a[0]) / ln * d, (b[1] - a[1]) / ln * d
 
-    def stand(st, place, off, ahead):
+    def stand(st, place, off, ahead, kind):
         """(x, y, z, heading) of a thing `off` m left of the track at `place` the way trams run, or None."""
         e, m = place
         hx, hy = way(e, m, st["dir"])
@@ -165,7 +259,13 @@ def furniture(stops, platform_of, net, rail_of, ground, T, E0, N0):
         rail = rail_of(e)
         top = rail(m) + TOP if rail is not None else None
         zg = ground(x, y) if st.get("surveyed") or st.get("vienna") is not None else math.nan
-        if math.isfinite(zg) and (top is None or abs(zg - top) <= STAND_NEAR):
+        zd = None
+        if kind == "boards" and deck and top is not None and (not math.isfinite(zg) or abs(zg - top) > STAND_NEAR):
+            zd = deck(x, y, top)
+        if zd is not None:
+            counts["on deck"] += 1
+            z = zd
+        elif math.isfinite(zg) and (top is None or abs(zg - top) <= STAND_NEAR):
             counts["on the ground"] += 1
             if top is not None:
                 counts["off"].append(zg - top)
@@ -185,18 +285,24 @@ def furniture(stops, platform_of, net, rail_of, ground, T, E0, N0):
             continue
         ahead = way(st["point"][0], st["point"][1], st["dir"])
         p = platform_of.get(st["id"]) or {}
-        for kind, rec in (("signs", st["post"]), ("shelters", st.get("shelter"))):
-            at = rec and stand(st, rec[0], rec[1], ahead)
+        board = board_place(st, net, way, shelters) if st["id"] in boards else None
+        for kind, rec in (("signs", st["post"]), ("shelters", st.get("shelter")), ("boards", board)):
+            at = rec and stand(st, rec[0], rec[1], ahead, kind)
             if not at:
                 continue
             x, y, z, h = at
             d = {"id": st["id"], "x": x, "y": y, "z": z, "h": h, "name": st["name"]}
             if kind == "signs":
                 d.update(code=p.get("code"), lines=p.get("lines") or [], request=bool(st.get("request")))
+            elif kind == "boards":
+                d.update(code=p.get("code"), back=rec[2], across=-rec[1])
             else:
                 d["model"] = rec[2]
             counts[kind] += 1
-            out.setdefault((math.floor((x + E0) / T), math.floor((y + N0) / T)), {"signs": [], "shelters": []})[kind].append(d)
+            out.setdefault((math.floor((x + E0) / T), math.floor((y + N0) / T)), {"signs": [], "shelters": [], "boards": []})[kind].append(d)
+    missing = set(boards) - {b["id"] for tile in out.values() for b in tile["boards"]}
+    if missing or counts["boards"] != len(boards):
+        raise ValueError(f"unplaced or duplicate PID boards: {sorted(missing)}")
     return out, counts
 
 
@@ -204,10 +310,10 @@ def platforms_file(name, graph, strips, box, things=None):
     tops = np.array([t for s in strips for t in s[0]], dtype=float).reshape(-1, 3)
     kerbs = np.array([t for s in strips for t in s[1]], dtype=float).reshape(-1, 3)
     things = things or {"signs": [], "shelters": []}
-    zs = tops[:, 2] if len(tops) else np.array([t["z"] for k in ("signs", "shelters") for t in things[k]])
+    zs = tops[:, 2] if len(tops) else np.array([t["z"] for k in ("signs", "shelters", "boards") for t in things.get(k, [])])
     o = [round((box[0] + box[2]) / 2, 3), round((box[1] + box[3]) / 2, 3), round(float(zs.mean()), 2)]
     header = {"tile": name, "layer": LAYER, "graph": graph, "o": o, "strips": len(strips), "runs": [len(tops), len(kerbs)],
-              "signs": things["signs"], "shelters": things["shelters"]}
+              "signs": things["signs"], "shelters": things["shelters"], "boards": things.get("boards", [])}
     return tile_file.pack(header, (np.concatenate([tops, kerbs]) - np.asarray(o)).astype("<f4").tobytes())
 
 
@@ -231,7 +337,8 @@ def write(out, graph, index, root=ROOT, things=None):
         tile_file.put(name, LAYER, blob, root)
         keep.add(tile_file.name_of(name, LAYER))
         th = things.get((e, n)) or {"signs": [], "shelters": []}
-        entry[LAYER] = {"bytes": len(blob), "digest": tile_file.digest(blob), "count": len(strips) + len(th["signs"]) + len(th["shelters"])}
+        count = len(strips) + sum(len(th.get(k, [])) for k in ("signs", "shelters", "boards"))
+        entry[LAYER] = {"bytes": len(blob), "digest": tile_file.digest(blob), "count": count}
         sizes.append(len(blob))
     tile_file.prune((LAYER,), keep, root, index.get("tiles") or [])    # (a tile with no strip now: its old file)
     index.setdefault("layers", {})[LAYER] = {"top": TOP, "furniture": FURNITURE}
@@ -241,6 +348,8 @@ def write(out, graph, index, root=ROOT, things=None):
                                     "strips of the stops' platforms the survey does not draw, between OSM's ends along the track"),
         "signs": sources.single("stops", "gtfs", sum(len(t["signs"]) for t in things.values()),
                                 "the stops' signs at their poles, with the timetable's names, letters and lines"),
+        "boards": sources.single("furniture", "truth", sum(len(t.get("boards", [])) for t in things.values()),
+                                 "PID departure boards on confirmed platforms with estimated mast positions"),
         "shelters": sources.single("stops", "osm", sum(len(t["shelters"]) for t in things.values()),
                                    "a rule's shelter where OSM tags a stop's platform with one and the survey has none")})
     index["attribution"] = sources.attribution(index["provenance"])
@@ -291,13 +400,14 @@ def main():
     T, (E0, N0) = index["tile"], index["origin"]
     zg = lambda x, y: float(ground(np.array([x]), np.array([y]))[0])  # noqa: E731
     out, c = build(plc["stops"], net, rail_of, zg, other_tracks, T, E0, N0)
-    things, f = furniture(plc["stops"], {s["id"]: s for s in cstops["stops"]}, net, rail_of, zg, T, E0, N0)
+    things, f = furniture(plc["stops"], {s["id"]: s for s in cstops["stops"]}, net, rail_of, zg, T, E0, N0,
+                          boards=rd("truth.json")["pidBoards"], shelters=plc["shelters"], deck=board_decks(index))
     sizes = write(out, graph["build"], index, things=things)
     print(f"platforms: {c['strips']} stops with a platform the survey does not draw; {c['drawn']} strips over {len(out)} tiles, "
           f"{c['metres']:.0f} m ({c['left out, m']:.0f} m left out over other tracks; {c['two edges']} on two edges and "
           f"{c['no heights']} on an edge with no heights left out)")
-    print(f"  {f['signs']} signs and {f['shelters']} rule's shelters of {len(plc['stops'])} stops over {len(things)} tiles: "
-          f"{f['on the ground']} on the tiles' ground, {f['on the top']} on the strip's top (no surveyed platform or "
+    print(f"  {f['signs']} signs, {f['boards']} PID boards and {f['shelters']} rule's shelters of {len(plc['stops'])} stops over {len(things)} tiles: "
+          f"{f['on the ground']} on the tiles' ground, {f['on deck']} on a deck, {f['on the top']} on the strip's top (no surveyed platform or "
           f"no ground there), {f['ground too far']} where the ground is over {STAND_NEAR} m from it, {f['no height']} with no height left out")
     if f["off"]:
         q = np.percentile(f["off"], [5, 50, 95])

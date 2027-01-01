@@ -213,9 +213,14 @@ def streets(dtm):
     return of
 
 
+def areas_of(found):
+    """The junctions of setts as polygons, one part after another."""
+    return [q for j in found if j["setts"] for q in shapely.get_parts(j["area"].simplify(0.03)) if q.geom_type == "Polygon" and q.area > 1]
+
+
 def write(found, graph, path=OUT, readings=None):
     rings = lambda q: [[round(float(v), 2) for xy in r.coords[:-1] for v in xy] for r in (q.exterior, *q.interiors)]  # noqa: E731
-    areas = [rings(q) for j in found if j["setts"] for q in shapely.get_parts(j["area"].simplify(0.03)) if q.geom_type == "Polygon" and q.area > 1]
+    areas = [rings(q) for q in areas_of(found)]
     with replacing(path, "w", encoding="utf-8", newline="\n") as f:
         json.dump({"format": FORMAT, "graph": graph, "readings": readings, "attribution": ATTRIBUTION, "areas": areas}, f, separators=(",", ":"), ensure_ascii=False)
     return len(areas)

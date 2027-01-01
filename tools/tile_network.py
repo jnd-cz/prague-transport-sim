@@ -31,6 +31,9 @@ at its chain's two ends, the ground under the deck where OSM's bridge begins on 
 A street on the ground whose station lies under a deck the street runs onto takes that deck (`onto_decks`): OSM's
 bridge often begins past the survey's deck end, up to 7 m on, and the ground under the deck there lies up to 8 m low
 (21 of the 27 joints of 19 tiles whose cars stepped over 1 m, PR #1447).
+A walked way the roads file's `over` puts on a deck over a track's tunnel (#449) follows that deck from the place it
+crosses the track (`over_decks`): the ground at the deck's edge is the cutting's slope, whose height says nothing of
+the way's, and by it 28 of the 85 such stations stood on the cutting's floor.
 
 **A run** is an edge's piece in one tile: its points lying in the tile with the point before and after, so a tile's runs
 share their end points with the neighbours' (an edge cut by a tile's edge is two runs or more), and its stations from
@@ -110,11 +113,14 @@ ACROSS = 3.0            # m left and right of a road's line its cross slope is r
 NO_Z = -32768           # a station with no height
 DECK_NEAR = 2.0         # m: a deck over a street's station this near the street's own height off the decks is the street's
 DECK_UNDER = 0.15       # m: the ground this far under that deck or more is the ground under it, not the street (`onto_decks`)
+DECK_GAP = 15.0         # m: a walk that comes to a deck at its height within this on both sides walks over it (`onto_decks`)
 DECK_FOLLOW = 1.0       # m: along a bridge, the deck this near the station before's is the same deck (`bridge_decks`)
 GROUND_FOLLOW = 0.45    # m: along a bridge with no deck over it, the ground this near the station before's (15 %) and
                         # DECK_NEAR m of the line between its streets' heights is its road's (OSM's bridge on the land)
 CAR_SKIP = ("roof", "rail", "green", "wall", "stairs", "tunnel", "underpass")   # (the survey's classes no car stands on)
 FOOT_SKIP = ("roof", "rail", "wall", "tunnel", "underpass")
+STEPS = 2               # the footways' class `steps` (tools/street_graph.py FOOT_CLASSES)
+ABUT = 5.0              # m past a deck over a tunnel the ground is still the cutting's slope (tools/street_graph.py ABUT)
 SLOPE_MAX = 32767       # ‰
 ACCESS_REACH = 5.0      # m: a walked edge this near a platform's outline is a way onto it (§6: 674 of 677 within it)
 DOOR_REACH = 8.0        # m: a building's outline this near a walked edge has a door on it (tools/network.py find_doors)
@@ -296,12 +302,14 @@ def stand_in_sides(F, R, lanes, walked, log=print, also=()):
     return out, c
 
 
-def footways(F, walked, ground, T, E0, N0, log=print, stand=None, sides=None, decks=None):
+def footways(F, walked, ground, T, E0, N0, log=print, stand=None, sides=None, decks=None,
+             over=None):
     """{tile: [run]} of the walked edges, a run {edge, p0, p (m), k0, z (m, NaN none), side [[l, r]] or None, on (the
     edge's `on`), stand (its sides are `stand`'s stand-in)}; counts. `stand`: {edge: sides} for the street's sidewalks
     the survey gives none (`stand_in_sides`); `sides`: the sides of every street checked against the road and the
     tracks (walk_places), (sides {edge: ...}, the edges whose are a stand-in's), instead of both; `decks`: the survey's
-    decks (SurveyDecks: a footway's station under a deck it runs onto takes it, `onto_decks`), None none."""
+    decks (SurveyDecks: a footway's station under a deck it runs onto takes it, `onto_decks`), None none; `over`: {way: [(x, y)]}, where
+    a way lies on a deck over a track's tunnel (`over_decks`)."""
     E = F["edges"]
     on = E.get("on") or [0] * len(E["a"])
     stand = stand or {}
@@ -318,6 +326,16 @@ def footways(F, walked, ground, T, E0, N0, log=print, stand=None, sides=None, de
     Z = ground(XY[:, 0], XY[:, 1])
     log(f"  footways: {len(XY):,} stations' ground in {time.time() - t0:.0f} s")
     tops = decks.tops(XY[:, 0], XY[:, 1], FOOT_SKIP) if decks is not None else None
+    at_z, decked = 0, []
+    if tops is not None:
+        for i, _, _, st, _ in jobs:
+            tp = tops[at_z:at_z + len(st)]
+            if not E["level"][i] and any(tp):
+                decked.append((i, *onto_decks(Z[at_z:at_z + len(st)], tp), tp))
+            at_z += len(st)
+        decked = [(i, z, tp, moved) for i, z, moved, tp in decked]
+        c["stations on a deck a walk they meet came onto"] = join_decks(E, decked)
+    decked = {i: (z, moved) for i, z, _, moved in decked}
     at_z = 0
     for i, p, s, st, xy in jobs:
         z = Z[at_z:at_z + len(st)].copy()
@@ -327,8 +345,12 @@ def footways(F, walked, ground, T, E0, N0, log=print, stand=None, sides=None, de
             z[:] = np.nan
             c["stations on a bridge or in a tunnel"] += len(st)
         elif tp is not None:
-            z, moved = onto_decks(z, tp)
+            z, moved = decked[i] if i in decked else (z, np.zeros(len(z), bool))
             c["stations under a deck their footway runs onto, on it"] += int(moved.sum())
+            here = [q for q in (over or {}).get(E["way"][i], ()) if min(np.hypot(*(xy - q).T)) <= STEP] if over else []
+            if here:
+                z, n = over_decks(z, st, xy, tp, here)
+                c["stations on a deck over a track's tunnel"] += n
         c["stations"] += len(st)
         c["stations off the ground"] += int((~np.isfinite(z)).sum()) - (len(st) if E["level"][i] else 0)
         side, std = E["side"][i], False
@@ -364,7 +386,10 @@ class SurveyDecks:
 def onto_decks(z, tops):
     """A street's stations under a deck it runs onto (`tops` [[deck top, ...] per station]): a station whose ground lies
     DECK_UNDER m or more under a deck within DECK_NEAR m of the street's own height off the decks (its nearest station
-    with no deck over it) takes that deck. Returns the heights and the stations moved (bool)."""
+    with no deck over it) takes that deck. So do those left whose street comes to the deck within DECK_NEAR m of it on
+    both sides, DECK_GAP m apart at the most: the nearest ground beside a deck over a passage can be the passage's
+    (Legerova, (524, -1147), #1638); its stations beside the deck in there lie on the line. Returns the heights and the
+    stations moved (bool)."""
     z = np.array(z, float)
     moved = np.zeros(len(z), bool)
     free = np.array([not t for t in tops], bool) & np.isfinite(z)
@@ -376,7 +401,88 @@ def onto_decks(z, tops):
         c = [h for h in tops[k] if abs(h - ref) <= DECK_NEAR and not h < z[k] + DECK_UNDER]
         if c:
             z[k], moved[k] = min(c, key=lambda h: abs(h - ref)), True
+    gap = int(DECK_GAP / STEP)
+    for k in np.flatnonzero(~free & ~moved & np.isfinite(z)).tolist():
+        if moved[k]:
+            continue
+        for h in sorted(tops[k]):
+            if h - z[k] <= DECK_NEAR:
+                continue
+            a = next((i for i in range(k - 1, max(-1, k - gap), -1) if abs(z[i] - h) <= DECK_NEAR), None)
+            b = next((i for i in range(k + 1, min(len(z), k + gap)) if abs(z[i] - h) <= DECK_NEAR), None)
+            if a is None or b is None or b - a > gap:
+                continue
+            on = {i: min(tops[i], key=lambda t: abs(t - h)) for i in range(a + 1, b) if tops[i]}
+            on = {a: z[a], b: z[b], **{i: t for i, t in on.items() if abs(t - h) <= DECK_FOLLOW}}
+            i = np.arange(a + 1, b)
+            z[i], moved[i] = np.interp(i, sorted(on), [on[j] for j in sorted(on)]), True
+            break
     return z, moved
+
+
+def join_decks(E, jobs):
+    """The walks that meet one another on a deck (jobs [(edge, heights, tops, moved)] of the ground's, the heights and
+    `moved` changed in place): a node where a walk came onto a deck lies on it. A walk under decks along its whole length
+    has no ground of its own beside them, and `onto_decks` leaves it below; from such a node it takes its decks too, but
+    steps only their end there. Národní's sidewalk over Divadelní meets the steps down to it by a walk of 2 m, all of it
+    on the deck, which lay 5 m under both (#1638). Returns how many stations moved."""
+    at, n = defaultdict(list), 0
+    for j, (e, z, tops, moved) in enumerate(jobs):
+        at[E["a"][e]].append((j, 0))
+        at[E["b"][e]].append((j, -1))
+    on = [(node, float(jobs[j][1][k])) for node, v in at.items() for j, k in v if jobs[j][3][k]]
+    while on:
+        node, h = on.pop()
+        for j, k in at[node]:
+            e, z, tops, moved = jobs[j]
+            c = [t for t in tops[k] if abs(t - h) <= DECK_FOLLOW and not t < z[k] + DECK_UNDER]
+            if moved[k] or not c:
+                continue
+            whole = all(tops) and not moved.any() and E["cls"][e] != STEPS
+            along = range(len(z)) if k == 0 else range(len(z) - 1, -1, -1)
+            last = h
+            for i in along if whole else along[:1]:
+                c = [t for t in tops[i] if abs(t - last) <= DECK_FOLLOW]
+                if not c:
+                    break
+                last = min(c, key=lambda t: abs(t - last))
+                if last >= z[i] + DECK_UNDER:
+                    z[i], moved[i] = last, True
+                    n += 1
+            if moved[along[-1]] and len(z) > 1:
+                on.append((E["a"][e] + E["b"][e] - node, float(z[along[-1]])))
+    return n
+
+
+def over_decks(z, st, xy, tops, places):
+    """The heights z of a walked way's stations (`st` m along it, at `xy`, `tops` the decks over each) where it lies on a
+    deck over a track's tunnel at `places` [(x, y)] (#449): from the lowest deck over the ground there, both ways,
+    station by station the deck within DECK_FOLLOW m of the one before; past the deck's end the stations within ABUT m
+    lie on the line to the next one. Returns (the heights, how many stations these gave)."""
+    ground, z, on = np.array(z, float), np.array(z, float), set()
+    for q in places:
+        near = np.hypot(*(np.asarray(xy, float) - q).T)
+        k0 = min((k for k in range(len(z)) if tops[k]), key=lambda k: near[k], default=None)
+        if k0 is None or near[k0] > STEP or k0 in on:
+            continue
+        for way in (range(k0, len(z)), range(k0, -1, -1)):
+            h, k1 = None, None
+            for k in way:
+                c = [t for t in tops[k] if h is None or abs(t - h) <= DECK_FOLLOW]
+                if not c:
+                    break
+                h = min(c) if h is None else min(c, key=lambda t: abs(t - h))
+                z[k], k1 = h, k
+                on.add(k)
+            rest = [k for k in way if (k - k1) * way.step > 0]
+            end = next((k for k in rest if abs(st[k] - st[k1]) > ABUT), None)
+            if end is None or not np.isfinite(ground[end]):
+                continue    # (the way ends on the slope: the next one's ground is not known here)
+            for k in rest[:rest.index(end)]:
+                if not tops[k]:
+                    z[k] = h + (ground[end] - h) * abs(st[k] - st[k1]) / abs(st[end] - st[k1])
+                    on.add(k)
+    return z, len(on)
 
 
 def side_decks(zs, tops, z, at):
@@ -958,7 +1064,11 @@ def build(F, R, H, P, ground, T, E0, N0, rings=(), entrances=(), only=None, log=
         for i in np.nonzero(walked)[0].tolist():
             walked[i] = reaches(F["edges"]["xy"][i])
     stand, cst = stand_in_sides(F, R, lanes, walked, log) if sides is None else ({}, Counter())
-    runs, cf = footways(F, walked, ground, T, E0, N0, log, stand, sides, decks)
+    over = defaultdict(list)    # (a way over a track's tunnel on a deck, tools/street_graph.py)
+    for o in R.get("over") or ():
+        if o["on"] == "foot" and o["by"] != "ground":
+            over[o["way"]].append((o["xy"][0] / 1000, o["xy"][1] / 1000))
+    runs, cf = footways(F, walked, ground, T, E0, N0, log, stand, sides, decks, over)
     cf.update({f"stand-in: {k}": v for k, v in cst.items()})
     if only is not None:
         E = R["edges"]
@@ -1126,9 +1236,11 @@ def main(argv=None):
     folder = city_cache.directory("network-ground")
     samples = GroundSamples(folder, T, E0, N0) if folder else None
     ground = tile_objects.CityGround(index, samples=samples)
-    tunnels = road_tunnels.Tunnels(R["edges"], ground, road_tunnels.covered_edges(R["edges"], road_tunnels.osm_tags(R["edges"])))
     import tile_decks
-    decks = SurveyDecks(tile_decks.Decks(rd("city.dtm.json")["areas"], tile_decks.city_tracks()))
+    areas = rd("city.dtm.json")["areas"]
+    tunnels = road_tunnels.Tunnels(R["edges"], ground, road_tunnels.covered_edges(R["edges"], road_tunnels.osm_tags(R["edges"])),
+                                   road_tunnels.surfaces_over(areas))
+    decks = SurveyDecks(tile_decks.city_decks())
     out, counts = build(F, R, H, P, ground, T, E0, N0, [] if a.no_doors else None, only=only, lanes=lanes, S=S, G=G, tunnels=tunnels,
                         places=walk_places.city(F, G), decks=decks)
     if samples:

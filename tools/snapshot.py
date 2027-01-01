@@ -178,6 +178,32 @@ SOURCES = [
      "licence": "CC BY 4.0, datový podklad © IPR Praha",
      "refresh": "python -P -E tools/lamp_reading.py --plan, --order, --tiles --ask, --sheets, readers by docs/research/lamp-reading.md, --gather "
                 "(the maintainer approves a run)"},
+    {"name": "bus-stop-reading", "globs": ["raw/bus-stop-reading/*"],
+     "source": "The bus routes' stops in Prague read picture by picture (tools/trolleybus_reading.py --bus, #1604) from IPR Praha's orthophotos of 7 and "
+               "8 April 2026 (gs-pub.praha.eu/imgs/rest/services/ort/mimovegetacni_letecke_snimkovani/ImageServer) and of 12 and 13 August 2026 "
+               "(.../ort/letecke_snimkovani/ImageServer), on 28 and 29 December 2026: how the bus stands, the bay, the kerb, the stop's paint, "
+               "shelters, the sign post, a bus lane before and after; the reading only: by place (readings.json.gz) and every reader's own with "
+               "the plan (readers.json.gz: the hand-over bus-stop-reading-laptop-2026-12-29a.json.gz, byte for byte; #1603). Read again blind at "
+               "100 stops (PR #1628): fit to build from, EXCEPT a sign post read `low` and a bus lane's `yes` (tools/sources.py READINGS, unfit())",
+     "licence": "CC BY 4.0, datový podklad © IPR Praha",
+     "refresh": "python -P -E tools/trolleybus_reading.py --bus --plan, --draws --batches, --tiles --fetch, --await, readers by "
+                "docs/research/bus-stop-reading.md, --again, --changed, --gather (some 36 million tokens of readers and 6.4 GB of tiles; the "
+                "maintainer approves a run), then a blind re-read by docs/research/bus-stop-reading-2026-12.md"},
+    {"name": "railway-reading", "globs": ["raw/railway-reading/*"],
+     "source": "Prague's railways read picture by picture (tools/railway_reading.py, tools/railway_marks.py, #1621) from IPR Praha's orthophotos of 7 and "
+               "8 April 2026 (gs-pub.praha.eu/imgs/rest/services/ort/mimovegetacni_letecke_snimkovani/ImageServer) and of 12 and 13 August 2026 "
+               "(.../ort/letecke_snimkovani/ImageServer), on 29 December 2026: platforms, tracks with their sleepers, the contact wire's supports, "
+               "level crossings, signals' feet, yellow plates, fouling point markers; the reading only: by place (readings.json.gz) and every "
+               "reader's own with the plan (readers.json.gz: the hand-over railway-reading-laptop-2026-12-29a.json.gz, byte for byte; #1619). The "
+               "plan holds local OSM's platforms, signals and ways (extract of 4 November 2026, ODbL). Read again blind at 180 pictures and 144 "
+               "turnouts (PR #1621): fit to build from, EXCEPT dwarf signals, signals and sleepers read `low`, plates only one flight shows and "
+               "ways onto a platform the reader alone has. 97 later readers and OSM's signals on 31 December settled part of those: their word on each record "
+               "(settled.json.gz) and all their answers (second-readers.json.gz: the hand-over railway-reading-second-laptop-2026-12-31a.json.gz, byte "
+               "for byte) (tools/sources.py READINGS, settled(), unfit())",
+     "licence": "CC BY 4.0, datový podklad © IPR Praha; the plan's and the signals' OSM data ODbL, © OpenStreetMap contributors",
+     "refresh": "python -P -E tools/railway_reading.py --plan, --draws --batches, --tiles --fetch, --pictures, readers by "
+                "docs/research/railway-reading.md, tools/railway_marks.py, --gather (some 19 million tokens of readers and 4.1 GB of tiles; the "
+                "maintainer approves a run), then a blind re-read by tools/railway_blind.py and --confirm --settled"},
     {"name": "proj", "globs": ["raw/proj/*.tif"],
      "source": "ČÚZK correction grid ETRS89 -> S-JTSK (cdn.proj.org/cz_cuzk_table_-y-x_3_v1710.tif), used by tools/geo.py",
      "licence": "CC BY 4.0, ČÚZK (PROJ-data)",

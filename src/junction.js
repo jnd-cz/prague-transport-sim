@@ -556,8 +556,52 @@ export class Junction {
     return g.kind === 'tram' ? 'stop' : 'red';
   }
 
+  // ------------------------------------------------------------ what src/cityJunctions.js reads (src/coreProgram.js has the same)
+
+  // the s until the group goes (0 while it goes; Infinity while no change to it is under way)
+  toGo(id) {
+    if (this.green.has(id)) return 0;
+    const at = this.starting.get(id);
+    return at === undefined ? Infinity : Math.max(0, at - this.clock);
+  }
+
+  // the s its warning lasts yet (0 unless it shows one)
+  warnLeft(id) {
+    const at = this.ending.get(id);
+    return at === undefined ? 0 : Math.max(0, AMBER - (this.clock - at));
+  }
+
+  // the s a committed tram can still be held for
+  holdLeft(id) {
+    return Math.max(0, PHASE_HOLD - (this.ending.has(id) ? this.stretched.get(id) ?? 0 : this.held));
+  }
+
+  // the program and its phase in a line (F8), as the signal of group `id` has it
+  describe(id) {
+    const st = this.stages[this.stage];
+    return `stage ${this.stage + 1}/${this.stages.length}${this.next !== null ? `→${this.next + 1}` : ''} [${st.groups.map((x) => (x === id ? 'this' : this.byId.get(x).kind)).join(' ')}], ` +
+      `${this.aspect(id)}${this.waiting(id) ? `, ${this.waiting(id)} called` : ''}`;
+  }
+
+  // the shared section the group enters ('' for none)
+  shared(id) {
+    const other = this.sect.get(id);
+    return other === undefined ? '' : `, shared section: ${this.inside.get(id).length} collectors in from here, ${this.inside.get(other).length} from the other end`;
+  }
+
   // whether a group may move into the junction now (its go, green, warning or amber)
   open(id) {
     return this.green.has(id) || (this.ending.has(id) && this.byId.get(id).kind !== 'walk');
   }
+}
+
+// What a tram head shows (src/models.js makeTramSignal `set`) from its group's aspect: the way of its go, and the call bar
+// under it, lit from the tram's call to its go and blinking for the last 3 s before it (`toGo`, s). The end of go is told by
+// the go itself, blinking, or with `bar` (the menu's option, #33) as DPP's D 1/2 § 42.5 has it: the go stays, the bar blinks.
+export function headShow(aspect, goDir, clock, called, toGo, bar = false) {
+  const ends = aspect === 'warn', dark = Math.floor(clock * 3) % 2 === 1;
+  let call = 'off';
+  if (aspect === 'stop' && called) call = toGo < 3 && dark ? 'off' : 'on';
+  else if (ends && bar) call = dark ? 'off' : 'on';
+  return { aspect, goDir, blink: ends && !bar && Math.floor(clock * 2) % 2 === 0, call };
 }

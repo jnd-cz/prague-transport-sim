@@ -9,9 +9,9 @@ Rules: DPP's regulation **D 1/2**, in force from 1 September 2025, part VIII. It
 marked *est.* are read from the drawings' proportions, the family's stated 200 × 300 mm
 ([signals.md](prazsketramvaje/signals.md), Speed signs) and the photos.
 
-**Drawn** says what a player sees: *yes* on the city's page as it is; *switch* with `?gfx=signs` only (`src/signPlates.js`,
-faces of `assets/signs/atlas.png`); *face* the face is in the atlas and nothing places it yet; *no*. With the switch every
-sign that is *yes* comes from the atlas too.
+**Drawn** says what a player sees: *yes* on the city's page as it is; *switch* as a plate only (`src/signPlates.js`,
+faces of `assets/signs/atlas.png`), so not with `?gfx=nosigns` or the menu's tick off; *face* the face is in the atlas and
+nothing places it yet; *no*. With the plates, the default, every sign that is *yes* comes from the atlas too.
 
 **Acts** says what the simulation does: *limit* (the timetable's trams, the autopilot and the driver's score keep it),
 *contact* (something happens there), *information* (nothing depends on it).
@@ -46,7 +46,7 @@ pantograph up and no current drawn. *Stáhni sběrač* is another sign, for an o
 
 | Sign (§) | Meaning for the driver | Size, mounting | Drawn, from which data | Acts | Photos (2026) |
 |---|---|---|---|---|---|
-| *Úsekový dělič*, section insulator (49.23) | green diamond, four white dots: every pantograph up, no traction current | at least 300 mm across; over the wire on the span or the arm at the insulator, one between two tracks or one for each | switch: the supports labelled `ÚD` in the city's survey (`city.features.json`), and photo facts | information: the simulation has no insulator to coast under yet | 25 photos from 31 Oct to 12 Dec |
+| *Úsekový dělič*, section insulator (49.23) | green diamond, four white dots: every pantograph up, no traction current | at least 300 mm across; over the wire on the span or the arm at the insulator, one between two tracks or one for each | switch: the supports labelled `ÚD` in the city's survey (`city.features.json`), on the tracks their spans cross or, in a junction's web, their ropes hold, and photo facts | information: the simulation has no insulator to coast under yet | 25 photos from 31 Oct to 12 Dec |
 | *Diodový úsekový dělič*, diode insulator (49.27) | the diamond with a white bar: may be passed drawing current | the same | switch: a photo fact says which `ÚD` is one | information | 8 Nov, 6, 12 Dec |
 | *Stáhni sběrač*, lower (49.24); *Zvedni sběrač*, raise (49.25); *Změna sběrače*, change (49.26) | dots in a V, in an inverted V, in a ring | the same | no: no place known; the change is for cars with two cabs | – | none |
 

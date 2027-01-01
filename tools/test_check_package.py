@@ -8,10 +8,16 @@ the caps, before a model is read; the same folder through the page as a contribu
 languages, a model of it shown. Nothing of a folder is run: a page, a script and a name with markup in it stay data, a link
 is not followed, a terminal's control characters do not reach the report, and no request leaves this machine but
 three.js's. Function only, nothing is timed.
+
+**On Windows**, whose file system holds no name with < > : " | ? * or a control character in it, none that ends in a dot or a
+space or is a device's (CON), and one of Notes.txt and notes.txt: a case with such a name lies there under numbers, and the page
+is told the names all the same, so every case runs. On Linux that case runs both ways. Linux alone: such names read from the
+disk, a link in the folder, and a control character in a name on the terminal.
 """
 import faulthandler
 import json
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -27,6 +33,9 @@ import test_asset_viewer as viewer  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 EVIL = '<img src=x onerror="window.pwned=1">.txt'
+ENTITY = "&lt;img src=x onerror=window.pwned=1&gt; & it's.txt"  # (markup once read as HTML, and a name Windows holds)
+POSIX = os.name == "posix"
+NOT_ON_WINDOWS = re.compile(r'[<>:"\\|?*\x00-\x1f]|[. ](?=/|$)|(?:^|/)(?:con|prn|aux|nul|com\d|lpt\d)(?=[./]|$)', re.I)
 GOOD = {"lamp.glb": viewer.glb(), "LICENSE.txt": b"These models are under CC BY 4.0,\nhttps://creativecommons.org/licenses/by/4.0/\n",
         "CREDITS.txt": "Autor: Jana Testová\n".encode(), "notes.txt": b"The height is from a photo.\n"}
 
@@ -45,6 +54,9 @@ def also(files):
     return {**GOOD, **files}
 
 
+NAMES = also({"žlutá.txt": b"a", "Notes.txt": b"a", EVIL: b"a"})
+ODD = {("look", "oddName"): [EVIL, "žlutá.txt"], ("look", "sameName"): ["notes.txt", "Notes.txt"]}
+TOLD = "names, the files elsewhere under numbers"
 PE = b"MZ" + b"\0" * 58 + struct.pack("<I", 64) + b"PE\0\0" + b"\0" * 60
 # a folder, what is found of the folder: {(level, code): files or None}, what of its models: {path: {(level, code)}}
 CASES = [
@@ -69,12 +81,16 @@ CASES = [
     ("an archive, a drawing program's file, an unknown one", also({"all.zip": b"PK\3\4", "lamp.blend": b"BLENDER", "a.xyz": b"1"}), {("stop", "archive"): ["all.zip"], ("look", "source"): ["lamp.blend"], ("stop", "otherKind"): ["a.xyz"]}, {}),
     ("what a system leaves, a sound, a picture for us, an empty file", also({"Thumbs.db": b"x", ".DS_Store": b"x", "hum.ogg": b"OggS", "photo.png": viewer.png(4, 4), "a.txt": b""}),
      {("note", "system"): [".DS_Store", "Thumbs.db"], ("note", "sounds"): ["hum.ogg"], ("note", "unused"): ["photo.png"], ("stop", "nothingIn"): ["a.txt"]}, {}),
-    ("names", also({"žlutá.txt": b"a", "Notes.txt": b"a", EVIL: b"a"}), {("look", "oddName"): [EVIL, "žlutá.txt"], ("look", "sameName"): ["notes.txt", "Notes.txt"]}, {}),
+    ("names", NAMES, ODD, {}),
+    (TOLD, NAMES, ODD, {}),
+    ("a name of HTML's own signs", also({ENTITY: b"a"}), {("look", "oddName"): [ENTITY]}, {}),
     ("a text in the old Czech encoding", also({"popis.txt": "žlutá lampa".encode("cp1250")}), {("look", "oldText"): ["popis.txt"]}, {}),
     ("models by the viewer's rules", also({"sunk.glb": viewer.glb(viewer.moved(y=-0.6)), "cm.glb": viewer.glb(viewer.moved(by=100)), "mm.glb": viewer.glb(viewer.moved(by=1000)), "tiny.glb": viewer.glb(viewer.moved(by=0.01)),
                                            "zup.glb": viewer.glb(lambda p: [p[0], -p[2], p[1]]), "light.glb": viewer.glb(change=viewer.light), "draco.glb": viewer.glb(change=viewer.needs("KHR_draco_mesh_compression")), "cut.glb": viewer.glb()[:-200]}), {},
      {"lamp.glb": set(), "sunk.glb": {("look", "sunk")}, "cm.glb": {("look", "largeUnits")}, "mm.glb": {("look", "largeUnits")}, "tiny.glb": {("look", "smallUnits")}, "zup.glb": {("look", "lying")}, "light.glb": {("look", "lights")},
       "draco.glb": {("stop", "packed")}, "cut.glb": {("stop", "cut")}}),
+    ("a pack of several models: the numbers are of its default scene, and it says so", also({"pack.glb": viewer.SCENES}), {}, {"lamp.glb": set(), "pack.glb": {("look", "scenes")}}),
+    ("a post in the paving is told, as a note", also({"post.glb": viewer.glb(viewer.moved(y=-0.2))}), {}, {"lamp.glb": set(), "post.glb": {("note", "post")}}),
     ("a .gltf in its folders", without("lamp.glb", **gltf("lamps/")), {}, {"lamps/lamp.gltf": set()}),
     ("two of them, each with its own files", without("lamp.glb", **gltf("a/"), **gltf("b/")), {}, {"a/lamp.gltf": set(), "b/lamp.gltf": set()}),
     ("a .gltf whose files lie elsewhere", without("lamp.glb", **{k.replace("parts/", ""): v for k, v in gltf().items()}), {}, {"lamp.gltf": {("stop", "missing"), ("look", "elsewhere")}}),
@@ -112,6 +128,21 @@ def write(folder, files):
     return folder
 
 
+def holds(files):
+    """Whether this system's disk can hold these names side by side."""
+    return POSIX or not any(NOT_ON_WINDOWS.search(n) for n in files) and len({n.lower() for n in files}) == len(files)
+
+
+def laid(folder, files, numbered=False):
+    """The files written, and [(path, file)] of them as tools/check_package.py hands them to the page: read from the folder, or,
+    `numbered`, their names told and the files under numbers (it gives the page the bytes by number either way)."""
+    if not numbered:
+        write(folder, files).mkdir(exist_ok=True)
+        return check_package.files_of(folder)[0]
+    write(folder, {f"{i}.bin": data for i, data in enumerate(files.values())})
+    return [(name, folder / f"{i}.bin") for i, name in enumerate(files)]
+
+
 def main():
     faulthandler.dump_traceback_later(800, exit=True)  # (page.evaluate has no time limit)
     shots = Path(sys.argv[sys.argv.index("--shots") + 1]) if "--shots" in sys.argv else None
@@ -125,18 +156,16 @@ def main():
     with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
         tmp = Path(tmp)
         # ---- each folder through one page, as tools/check_package.py hands it over
-        folders = [write(tmp / f"case {i}", files) if files else tmp / f"case {i}" for i, (_, files, _, _) in enumerate(CASES)]
-        given = []
-        for f in folders:
-            f.mkdir(exist_ok=True)
-            given += [(f.name, *g) for g in check_package.files_of(f)[0]]
+        folders, given = [tmp / f"case {i}" for i in range(len(CASES))], []
+        for f, (name, files, _, _) in zip(folders, CASES):
+            given += [(f.name, *g) for g in laid(f, files, name == TOLD or not holds(files))]
         browser, _ = gpu.launch(p, quiet=True)
         with check_package.site([(path, file) for _, path, file in given]) as origin:
             page = browser.new_context(viewport={"width": 1280, "height": 900}, locale="en-GB", accept_downloads=True, device_scale_factor=2 if shots else 1).new_page()
             page.set_default_timeout(120_000)
             errors, asked = [], []
             page.on("pageerror", lambda e: errors.append(str(e)))
-            page.on("request", lambda r: asked.append((r.method, r.url)))
+            page.on("request", lambda r: asked.append(viewer.ask(r)))
             page.add_init_script(viewer.WATCH)
             page.goto(origin + "/asset-viewer.html")
             page.wait_for_function("() => window.assetViewer")
@@ -148,6 +177,8 @@ def main():
                 for x in r["findings"]:
                     got.setdefault((x["level"], x["code"]), []).extend(x.get("files") or [])
                 check(f"{name}: {', '.join(c for _, c in want) or 'nothing of the folder'}", got.keys() == want.keys() and all(v is None or sorted(v) == sorted(got[k]) for k, v in want.items()), got)
+                for n in {EVIL, ENTITY} & files.keys():
+                    check(f"  as text on the page: {n}", n in page.inner_text("#pack") and page.locator("#pack img").count() == 0, page.inner_text("#pack"))
                 own = {m["path"]: {(x["level"], x["code"]) for x in m["findings"]} for m in r["models"]}
                 if models:
                     check(f"  its models: {len(models)}", own == models, own)
@@ -198,8 +229,8 @@ def main():
             page.set_viewport_size({"width": 390, "height": 844})
             check("no sideways scroll on a phone", page.evaluate("() => document.getElementById('side').scrollWidth <= innerWidth"))
 
-            away = [r for r in asked if r[0] != "GET" or not r[1].startswith((origin + "/", check_package.THREE, "blob:", "data:"))]
-            check("no request left the machine but three.js's", not away, away)
+            away = viewer.strays(asked, origin, ROOT, ("version.json", *(f"given/{i}" for i in range(len(given)))))
+            check("no request has room for anything of a folder: this server's own files, the folder's by their numbers, three.js's", not away, away)
             check("the page keeps its policy", page.evaluate("() => window.__csp") == [], page.evaluate("() => window.__csp"))
             check("no error on the page", errors == [], errors)
         browser.close()
@@ -212,14 +243,18 @@ def main():
         code, text, _ = run(good, "--lang", "en")
         check("the command passes a sound folder", code == 0 and text.startswith("Check of the folder good") and "It can be sent." in text and "Kontrola" not in text, (code, text[:200]))
         secret = write(tmp / "outside", {"secret.txt": b"Author: Nobody Else\nCC0\n"}) / "secret.txt"
-        odd = write(tmp / "odd", {"lamp.glb": GOOD["lamp.glb"], "\x1b[31mred.txt": b"x"})
-        if os.name == "posix":
+        odd = write(tmp / "odd", {"lamp.glb": GOOD["lamp.glb"], ENTITY: b"x", **({"\x1b[31mred.txt": b"x"} if POSIX else {})})
+        if POSIX:
             os.symlink(secret, odd / "LICENSE.txt")
             os.symlink(secret.parent, odd / "more")
         code, text, err = run(odd, "--json", str(tmp / "odd.json"))
         found = json.loads((tmp / "odd.json").read_text(encoding="utf-8"))
-        check("a link is not followed, and named", code == 1 and "Nobody" not in text and found["result"]["licence"]["ids"] == [] and found["links"] == (["LICENSE.txt", "more"] if os.name == "posix" else []) and "2" in err, (code, found["links"], err))
-        check("no control character on the terminal", "\x1b" not in text and "[31mred.txt" in text)
+        check("the command says what is wrong, a name as it is", code == 1 and ENTITY in text and found["result"]["licence"]["ids"] == [], (code, text))
+        if POSIX:
+            check("a link is not followed, and named", "Nobody" not in text and found["links"] == ["LICENSE.txt", "more"] and "2" in err, (found["links"], err))
+            check("no control character on the terminal", "\x1b" not in text and "[31mred.txt" in text)
+        else:
+            print("Linux alone, not run here: names with markup and in two cases from the disk, a link in the folder, a control character on the terminal")
         check("no folder: exit code 2", run(tmp / "none")[0] == 2)
     faulthandler.cancel_dump_traceback_later()
     print(f"{len(fails)} failed" if fails else "all passed")
