@@ -4,7 +4,8 @@ Status: **step 1 chosen by the maintainer on 1 January 2027** (the driver's book
 and 3 stay proposed (31 December 2026). No code. The maintainer's answers of 1 January are written in below, each with
 that date: the summary's measures, rides left early, the list sent on the player's word, the autopilot by stretches,
 the device's number and a nickname. Question 2 (when) was answered the same day: beside the gates. The first slice has
-its issue, #1675, which carries the two open points: question 7, and the rule that makes a stretch *ridden*. The
+its issue, #1675. Its two points were answered that day too: a ride left early is kept by itself after a minimum time
+(question 7), and a stretch is *ridden* if the autopilot held the controls at any moment of it. No question is open. The
 website, the community and replays are designed in their own record,
 [the website and community](2027-01-01-website-community.md).
 
@@ -57,17 +58,19 @@ into #733's list.
 - **A trip, not a run.** A vehicle's run can last from morning to night. The game already closes each
   trip by itself (`tripEnd`, and `ended` for the run's last).
 - **Finished** means its last stop was reached. A trip begun at a later stop counts from there and says so.
-- **A ride left early is kept too** (the maintainer, 1 January 2027: saved when the player pauses and ends, or by
-  itself at every pause and menu). Proposed: by itself. The entry is written at each stop's departure, at every pause
-  and on the way to the menu, and written over until the trip ends or is left. So a closed tab loses one stop at most,
-  and nobody is asked anything. It is marked *left at* its last stop, shows the same summary for the part driven, and
+- **A ride left early is kept too, by itself, after some minimum time** (the maintainer, 1 January 2027). A ride left
+  sooner leaves nothing in the book. Proposed for the minimum: 3 minutes of the trip's own time, a pause and a skipped
+  wait not counted. That is about two stops, as ten stops take about 15 minutes by the pinned timetable. The figure is
+  one constant, readable in F8 or `window.game`. From then on the entry is written at each stop's departure, at every
+  pause and on the way to the menu, and written over until the trip ends or is left. So a closed tab loses one stop at
+  most, and nobody is asked anything. It is marked *left at* its last stop, shows the same summary for the part driven, and
   stays out of the totals by line, which count whole trips. A trip ended by a derailment is kept the same way, with
   its cause. This reads "save" as keeping the ride's record. Its place is already kept for Continue
   (`src/rideKeep.js`).
 - **The autopilot, by stretches** (the maintainer, 1 January 2027: a ride can be part driven and part ridden, and a stop
   counts where the player drove to it). Each stretch from one stop to the next is marked *driven* or *ridden*. It is
-  ridden if the autopilot held the controls at any moment of it. Proposed so: a stop's time and stopping are the work
-  of the whole stretch before it. Every measure of the summary counts the driven stretches only, and the entry says
+  ridden if the autopilot held the controls at any moment of it (agreed, 1 January 2027): a stop's time and stopping
+  are the work of the whole stretch before it. Every measure of the summary counts the driven stretches only, and the entry says
   "18 of 29 stops driven". A trip ridden all the way is kept as *ridden* and stays out of the totals.
 - **Rides without a timetable** (first drive, Take a ride, the free ride), replays and tests are not entered.
 - **Going back to an earlier stop** is allowed and marked. Such a trip is not a clean one.
@@ -281,4 +284,5 @@ of them mention the book. If nobody opens it, step 2 is thought over again befor
    renewed by Clear. Without it two sendings of one player cannot be told from two players. *Answered, 1 January 2027:
    yes, a number for each device.*
 7. **Is a ride left early kept by itself, or only when the player says so?** Recommended: by itself, at each stop, pause
-   and menu. Deleting a ride from the list is the player's way to say no. *Open; asked again in #1675.*
+   and menu. Deleting a ride from the list is the player's way to say no. *Answered, 1 January 2027: by itself, after
+   some minimum time. Proposed: 3 minutes of the trip's own time (step 1a).*

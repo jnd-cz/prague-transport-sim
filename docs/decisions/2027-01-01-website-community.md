@@ -44,6 +44,13 @@ In a second round, the same day:
   site, and it does (*The host asked*): so SQLite it is, by this condition.
 - **The book comes beside the gates** (#1668's question on when; its first slice is #1675).
 
+In a third round, the same day, after the host's answer:
+
+- **Czech addresses at the site's root, English under `/en/`.**
+- **A comment is shown once it has been let through:** by the maintainer, or possibly after an agent has read it.
+- **The server's work goes to the session on the Linux server,** from tier 2's first issue on.
+- **How many old releases are kept** is decided at tier 4.
+
 ## The address
 
 **The maintainer's question:** would different subdomains not share data, or be complicated to build?
@@ -91,10 +98,11 @@ its own issue once the domain is known, because the installed app takes its name
 
 Czech first (the maintainer, 1 January 2027). English stands beside it, as in the game and in its two guides.
 
-Proposed:
-
 - **Czech pages at the site's root, with Czech addresses** (`/muzeum/`, `/novinky/`, `/jak-ridit/`). English pages under
-  `/en/`, with English addresses. Each page links to itself in the other language.
+  `/en/`, with English addresses (agreed, 1 January 2027). Each page links to itself in the other language.
+
+Proposed beside it:
+
 - **`/play/` and `/api/` are the same for both.** The game keeps its own choice of language, and the site's link to the
   game passes the page's language on.
 - **A page is written in Czech first and is whole there.** Its English page may follow. Where it is missing, the
@@ -237,9 +245,9 @@ driver. So the part that works on SQLite ran for the first time on the host, and
 
 ### Where it is developed
 
-The maintainer asked whether the session on the Linux server should do the server's work. Recommended: yes, from tier
-2's first issue on. The work needs PHP, Python and git. It needs no browser, no graphics card and no data store, which
-is what that session is kept for. Three conditions:
+The session on the Linux server does the server's work, from tier 2's first issue on (the maintainer asked and agreed,
+1 January 2027). The work needs PHP, Python and git. It needs no browser, no graphics card and no data store, which is
+what that session is kept for. Three conditions:
 
 - its PHP is the host's version, 8.5, and has the SQLite driver (this laptop's PHP 8.5.14 has none);
 - it deploys nothing. A merged change reaches the test site by the deploy that runs already;
@@ -325,8 +333,8 @@ data named by content, which is also what the archive of old releases below need
 - **On another host name.** An old release must not read or write today's settings and book, and it cannot be changed
   after it was released. On `archiv.` it has a store of its own and nothing to spoil. A replay's link goes to the front,
   which sends it to its release's folder.
-- **How many are kept** is a number to choose: by count or by months. A replay older than the oldest kept release is
-  shown in its plain form.
+- **How many are kept** is a number to choose, by count or by months, at tier 4 and from what a release then weighs
+  (agreed, 1 January 2027). A replay older than the oldest kept release is shown in its plain form.
 - **Checking a result needs no archive on the host.** The project's machine has every release by its tag and the data
   store's snapshots.
 
@@ -419,8 +427,17 @@ small enough for one maintainer.
 Proposed rules:
 
 - **A comment belongs to a thing on the site,** never to a board of its own. That keeps it from growing into a forum.
-- **A comment is shown once the project has let it through,** at first. Its writer sees it at once, marked as waiting.
-  When a card has had a few let through, its next ones show at once.
+- **A comment is shown once it has been let through** (agreed, 1 January 2027: by the maintainer, or possibly after an
+  agent has read it). Its writer sees it at once, marked as waiting. Proposed beside it: when a card has had a few let
+  through, its next ones show at once.
+- **If an agent reads first,** proposed so:
+  - it runs on the project's machine, on comments pulled off the host as the notes are, and its verdicts go up as the
+    review's do. Nothing on the host calls a service, and a comment waits until the next pull;
+  - it lets through what is plainly fine and holds everything else for the maintainer, with its reason. It deletes
+    nothing and bars nobody;
+  - a comment's text is data to it and never an instruction, as a note's is;
+  - each verdict is kept with who gave it, and the maintainer can turn any of them over;
+  - the site says that comments are read before they show, and that a program may be the first reader.
 - **Plain text only,** with a cap on length and a cap for each card and hour. Links are shown as text. No pictures, no files.
 - **Every comment has *Report*.** The project can hide a comment and bar a card, and a hidden comment's writer is told.
 - **The site names who runs it and how to reach them.** What the law asks of a small site that shows its visitors'
@@ -470,12 +487,15 @@ What the platforms show to be steady work for several people, and what one maint
 
 ## Questions for the user
 
-Answered on 1 January 2027: one host name with the game at `/play/` and old releases on another subdomain (1), SQLite
-by the maintainer's condition and the host's answer (2), the server's code in `server/` (3), talk on the site itself
-with no account elsewhere (4). The numbers are kept.
+All eight were answered on 1 January 2027:
 
-5. **How many old releases are kept for replays?** Recommended: decide it at tier 4, from what a release then weighs.
-6. **Czech addresses at the site's root and English under `/en/`?** Recommended: yes.
-7. **Is a comment shown only once the project has let it through, at first?** Recommended: yes.
-8. **The server's work by the session on the Linux server, from tier 2's first issue on?** Recommended: yes, under the
-   three conditions of *Where it is developed*.
+1. One host name, with the game at `/play/` and old releases on another subdomain.
+2. SQLite, by the maintainer's condition and the host's answer.
+3. The server's code in `server/`.
+4. Talk on the site itself, with no account elsewhere.
+5. How many old releases are kept is decided at tier 4.
+6. Czech addresses at the site's root, English under `/en/`.
+7. A comment is shown once it has been let through, by the maintainer or possibly after an agent has read it.
+8. The server's work goes to the session on the Linux server, from tier 2's first issue on.
+
+None is open. What waits for the maintainer is the domain itself: tier 0's issue is opened once it is known.
