@@ -479,6 +479,7 @@ FOCUS = [
     (("src/cityRun.js", "src/runPicker.js", "src/runMenu.js"), ("run_picker", "run_ride")),
     (("src/cityLandmarks.js",), ("landmarks",)),
     (("tools/bench/walls.py",), ("tile_walls",)),   # (its section is what the rule's test measures by, #984)
+    (("tools/tile_passages.py", "tools/tile_objects.py"), ("buildings_over_rails",)),   # (what the openings' linings leave over the rails, #199)
     (("src/traffic.js", "src/cityTraffic.js"), ("traffic_scenes",)),
     (("src/traffic.js", "src/laneChange.js", "tools/bench/lane_scenes.js", "tools/bench/lane_place.json"), ("lane_change",)),
     (("src/input.js", "src/keys.js", "src/cabCommands.js"), ("touch", "gamepad")),

@@ -323,6 +323,7 @@ what it says of itself, and the section of the developer guides that tells more.
 ## tools/bench/
 
 - `batch.html` (page): Bench Batch · docs/testing.md › Writing browser checks
+- `buildings_over_rails.py` (-P -E): How near the drawn buildings come to the rails under them: the lowest face over every track (#199).
 - `city_area.py` (-P -E): The city's lidar area by distance from its tram tracks (#276: to scale terrain_mesh.py's line 17 to Prague).
 - `city_day.js` (page): Dev checks (not part of the game): a day of the timetable as the city's page reads it (src/timetables.js dayTimetable):
 - `city_lanes.py` (-P -E): The city's lane graph, measured before it is built (#1140 step 1, docs/decisions/2026-12-10-city-traffic.md): what
