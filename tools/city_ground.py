@@ -310,6 +310,7 @@ def block_line(rep):
 
 GROUND_DIR = os.path.join(ROOT, "reports", "city-ground")
 BLOCK, BLOCK_MARGIN = 5, 200.0   # (5 x 5: the maintainer's, 2026-12-04, #1010; the margin is tools/tile_keys.py REACH)
+PATTERN_MARGIN = 10.0   # m round a block: the next tiles' triangles this near are cut by the track pattern too (tools/track_pattern.py)
 # (a 3 x 3 block at Anděl, 2026-12-03: 340 s and 5.8 GB at the most beside other jobs, before a build read the
 # survey by box (1 GB less); sparse blocks take a third of it)
 BLOCK_S = (40.0, 30.0)   # a block's process: s before and round a block's build, and a tile of it
@@ -379,6 +380,7 @@ def build_block(key, tiles, margin=BLOCK_MARGIN, block=BLOCK, mesh=None, threads
     import ground_mesh as gm
     import ground_place as gpl
     import place_files
+    import track_pattern
     from geo import tile_index
     CITY = place_files.CITY
     out = out or GROUND_DIR
@@ -405,7 +407,14 @@ def build_block(key, tiles, margin=BLOCK_MARGIN, block=BLOCK, mesh=None, threads
         place_files.HELD.pop(CITY, None)
     st.done("the build's end")
     steps.done("the build")
-    V, F, cls = built["V"], built["F"], built["cls"]
+    V, F, cls, draw, area = (built[k] for k in ("V", "F", "cls", "draw", "area"))
+    # (the track pattern's borders cut into the tiles' triangles and those of the next tiles that share a side with them, #1407)
+    pat, kind = track_pattern.Pattern.read(block_box(tiles, PATTERN_MARGIN)), None
+    if pat:
+        V, F, cls, draw, area, kind = track_pattern.cut(V, F, cls, draw, area, pat, log)
+        steps.done("the track pattern")
+    else:
+        log("  no data/city.trackframe.json: the tiles get no track pattern (tools/track_frame.py)")
     cen = V[F].mean(1) / gpl.Q
     te, tn = tile_index(cen[:, 0], cen[:, 1])
     code, data, done = code_id(), data_id(), []
@@ -419,11 +428,14 @@ def build_block(key, tiles, margin=BLOCK_MARGIN, block=BLOCK, mesh=None, threads
             continue
         used, fl = np.unique(F[m], return_inverse=True)
         fl = fl.reshape(-1, 3)
-        blob, lay = gm.encode_tiles(V[used], fl, cls[m], built["draw"][m], built["area"][m])
+        blob, lay = gm.encode_tiles(V[used], fl, cls[m], draw[m], area[m])
         if [t["name"] for t in lay["tiles"]] != [name]:
             raise SystemExit(f"city {name}: its triangles encode as the tiles {[t['name'] for t in lay['tiles']]}")
+        layout = lay["tiles"][0]["layout"]
+        if pat:
+            blob, layout = track_pattern.add(blob, layout, V[used], fl, cls[m], kind[m], pat.frame)
         box = tile_box(e, n)
-        rec = {"tile": name, "e": e, "n": n, "bytes": len(blob), "layout": lay["tiles"][0]["layout"],
+        rec = {"tile": name, "e": e, "n": n, "bytes": len(blob), "layout": layout,
                "digest": mesh_digest(V[used], fl, cls[m]), "built": gpl.measures(V[used], fl, cls[m], box),
                "border": border_of(V[used], box),
                "run": {"block": block, "margin": margin, "key": list(key), "tiles": len(tiles), "code": code, "data": data}}
@@ -904,13 +916,14 @@ def publish(tiles, out=None, root=ROOT):
     import ground_mesh as gm
     import sources
     import tile_file
+    import track_pattern
     from atomic import replacing
     from geo import ORIGIN, tile_box
     out = out or GROUND_DIR
     with open(os.path.join(root, "data", "city.graph.json"), encoding="utf-8") as f:
         graph = json.load(f)["build"]
     os.makedirs(os.path.join(root, "data", "tiles"), exist_ok=True)
-    rows, missing, size, names, classes = [], [], 0, {}, dict.fromkeys(gm.CLASS_IDS, 0)
+    rows, missing, size, names, classes, patterned = [], [], 0, {}, dict.fromkeys(gm.CLASS_IDS, 0), 0
     for name in sorted(tiles):
         rec = built_tile(name, out)
         if rec is None:
@@ -924,6 +937,7 @@ def publish(tiles, out=None, root=ROOT):
                 fh.write(blob)
         size += len(blob)
         lay = rec["layout"]
+        patterned += (lay.get("track") or {}).get("format") == track_pattern.FORMAT
         for c, k in lay["classes"].items():
             classes[c] = classes.get(c, 0) + int(k)
         rows.append({"name": name, "e": rec["e"], "n": rec["n"], "box": [round(v, 3) for v in tile_box(rec["e"], rec["n"])],
@@ -941,6 +955,11 @@ def publish(tiles, out=None, root=ROOT):
     index.setdefault("layers", {})["ground"] = {"classes": classes} | {layer: {c: sorted(v) for c, v in by.items()}
                                                                        for layer, by in names.items()}
     # (each tile's entry: its box and one key per layer it has a file of; the other layers' entries kept as they were)
+    # (every tile with the track pattern: the page then works out none of it itself, src/trackSurface.js, #1407)
+    if rows and patterned == len(rows):
+        index["layers"]["ground"]["track"] = track_pattern.FORMAT
+    elif rows:
+        print(f"the track pattern (#1407): {patterned} of {len(rows)} tiles have it, so the page still makes the tracks' frame", flush=True)
     entries = {t["name"]: t for t in index.get("tiles") or []}
     for name in entries.keys() - {r["name"] for r in rows}:
         entries[name].pop("ground", None)

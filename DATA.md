@@ -121,7 +121,11 @@ the tile (a tile of the ground alone has no second file). A file is a small JSON
 aligned (`tools/tile_file.py`). The objects file's header lists its layers as `sections` (`[layer, offset, bytes]`,
 the offsets from the payload's start), and its payload is the layers' own files one after another, each as its step
 wrote it and read alone by its entry of the table; a new layer is one more section, and a third file a tile needs a
-decision. The index `data/tiles.json` holds every tile's box, the bytes and digest of its two files (`ground`,
+decision. The ground's payload is the mesh (`tools/ground_mesh.py` `encode`), and after it the **track pattern**
+(#1407): which rows of stones, joints or sleepers each triangle shows and where its corners lie on their track, (d, s)
+in mm. Its format is written once, in `tools/track_pattern.py`; the ground's layout says `track` where a tile has it (a
+tile without tracks says `kinds: 0`), a reader that does not know it reads the mesh as before, and the index's
+`layers.ground.track` says that every tile has it. The index `data/tiles.json` holds every tile's box, the bytes and digest of its two files (`ground`,
 `objects`) and each layer's own bytes, digest and count. A rebuild of every line writes the
 ground's (`city_ground.py --city --build --changed --publish`), then the layers on that ground (`tile_objects.py`:
 the buildings, their walls on the survey's outline (`tile_walls.py`, from `raw/dtm/`), trees and retaining walls, each

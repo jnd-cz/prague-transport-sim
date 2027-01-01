@@ -618,6 +618,7 @@ CHAIN = {  # name: (what it reads, what it writes, a file of its own)
     "ipr_track_scheme": (["data/city.graph.json", "data/city.platforms.json", "raw/in.txt"], "data/city.scheme.json", True),
     "edge_styles": (["data/city.dtm.json", "data/city.platforms.json", "data/city.scheme.json"], "data/city.styles.json", True),
     "edge_beds": (["data/city.styles.json", "data/city.dtm.json"], "data/city.beds.json", True),
+    "track_frame": (["data/city.styles.json", "data/city.beds.json", "data/city.dtm.json"], "data/city.trackframe.json", True),
     "edge_cant": (["data/city.platforms.json", "data/city.routes.json"], "data/city.cant.json", True),
     "edge_structures": (["data/city.structures.json"], "data/city.decks.json", True),
     "edge_cross_level": (["data/city.styles.json", "data/city.decks.json", "data/city.dtm.json"], "data/city.crosslevel.json", True),

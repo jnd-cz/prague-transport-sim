@@ -241,11 +241,13 @@ export function attachGround(group, tiles, hole = null, near = []) {
   tiles.make = (ms, [bx, by]) => {
     const out = [];
     let cut = 0;
-    if (tiles.trackSurface) ms = tiles.trackSurface.fill(ms, [bx, by]);
+    // (?bed=, #1407: the beds' vertices with their place on their track, laid out by the worker where the tile's file has the pattern,
+    // src/trackPattern.js, else worked out here, src/trackSurface.js)
+    const old = tiles.trackSurface && !ms.patterned;
+    if (old) ms = tiles.trackSurface.fill(ms, [bx, by]);
     for (let m of ms) {
-      // (?bed=: the beds' vertices with their place on their track, src/trackSurface.js, #1407)
       const surface = GROUND_GROUPS[m.group] === 'bed' ? tiles.trackSurface : null;
-      if (surface) m = surface.dress(m, [bx, by]);
+      if (surface) { if (old) m = surface.dress(m, [bx, by]); else surface.laid(m); }
       let idx = m.idx;
       if (hole && near.length && GROUND_GROUPS[m.group] === 'terrain') { // (main cut its terrain only)
         const P = m.pos;
