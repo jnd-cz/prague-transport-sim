@@ -163,10 +163,14 @@ def sizes(root, rows, base):
 
 def summed(rows, most, base, size):
     kinds, files = {}, []
+    # (a file asked for again without a body is one the browser has; a worker's own script never tells its body's bytes)
+    told, seen = {r["url"] for r in rows if r["wire"]}, set()
     for r in rows:
         ours = r["url"].startswith(base + "/")
         name = rel(r["url"], base) if ours else r["url"]
-        n = (size.get(name, 0) if r["wire"] else 0) if ours else r["wire"]
+        fresh = r["wire"] or r["url"] not in told | seen
+        seen.add(r["url"])
+        n = r["wire"] if not ours else size.get(name, 0) if fresh else 0
         k = kinds.setdefault(r["kind"], [0, 0])
         k[0] += 1
         k[1] += n

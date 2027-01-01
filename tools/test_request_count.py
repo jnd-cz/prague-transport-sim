@@ -42,15 +42,17 @@ class Pure(unittest.TestCase):
     def test_the_table(self):
         rows = [{"url": BASE + "/src/a.js", "kind": "src", "came": True, "wire": 3000}, {"url": BASE + "/src/b.js", "kind": "src", "came": False, "wire": 0},
                 {"url": BASE + "/src/a.js", "kind": "src", "came": True, "wire": 0},  # (asked for again: the browser has it)
+                {"url": BASE + "/src/w.js", "kind": "src", "came": True, "wire": 0},  # (a worker's script, twice)
+                {"url": BASE + "/src/w.js", "kind": "src", "came": True, "wire": 0},
                 {"url": "https://x.org/f", "kind": "other hosts: x.org", "came": True, "wire": 2000}]
-        now = {"menu": rc.summed(rows, 2, BASE, {"src/a.js": 1000})}
-        self.assertEqual((now["menu"]["requests"], now["menu"]["bytes"], now["menu"]["failed"]), (4, 3000, ["src/b.js"]))
-        self.assertEqual(rc.beside_tiles(now["menu"]), 4)
+        now = {"menu": rc.summed(rows, 2, BASE, {"src/a.js": 1000, "src/w.js": 400})}
+        self.assertEqual((now["menu"]["requests"], now["menu"]["bytes"], now["menu"]["failed"]), (6, 3400, ["src/b.js"]))
+        self.assertEqual(rc.beside_tiles(now["menu"]), 6)
         self.assertEqual(rc.beside_tiles({"requests": 9, "kinds": {rc.TILES: [4, 1], "src": [5, 1]}}), 5)
         before = {"menu": {**now["menu"], "requests": 9, "kinds": {"src": [8, 7000], "gone": [1, 500]}}}
         lines = rc.table(now, before)
-        self.assertIn("| **all** | 9 → 4 | 3 |", lines)
-        self.assertIn("| src | 8 → 3 | 7 → 1 |", lines)
+        self.assertIn("| **all** | 9 → 6 | 3 |", lines)
+        self.assertIn("| src | 8 → 5 | 7 → 1 |", lines)
         self.assertIn("| gone | 1 → 0 | 0 |", lines)
 
 
