@@ -11,6 +11,7 @@
 - [Baselines](#baselines)
 - [Lints](#lints)
 - [Traffic scenes](#traffic-scenes)
+- [A ride in other browsers](#a-ride-in-other-browsers)
 - [Compare a view or rebuilt data](#compare-a-view-or-rebuilt-data)
 - [The limits against real rides](#the-limits-against-real-rides)
 - [Traction and driving checks](#traction-and-driving-checks)
@@ -353,6 +354,23 @@ Keep its game window in front until it closes: the report records the graphics b
 frame times and mirror geometry/update counts, alternating mirror off/on. Unfocused frame rates are
 rejected. `tools/test_mirror.py` checks cadence and renderer state; `tools/test_mirror_game.py` captures
 the real mirror at 1280×720, 3840×2160 and 390×844 in `reports/shots/mirror79/`.
+
+## A ride in other browsers
+
+`tools/ride_repeat.py` (#1676) records a ride in Chromium as `tools/test_city_replay.py` drives it, plays its tape in
+Chromium, Firefox and WebKit and compares the sums of the state after every step, in eight parts. Where a browser parts it
+names the first step, what differs there with both values, when something is first a metre apart and how far apart the rides end.
+`--maths` says which maths function's result differs and where it is called, `--near` plays the ride with those results
+rounded to 32 bits: browsers that then agree part by the functions' last digits alone. It is a measurement, run when
+the step's maths or a browser changes, not a check of each branch.
+
+```bash
+python -I tools/heavy.py --expect 5m "ride repeat" -- python -P -E tools/ride_repeat.py --maths --near
+```
+
+On a phone or another PC in the same network the recording is played by the page itself: `python tools/serve.py 8742 --lan`
+here, `http://ADDRESS:8742/tools/bench/ride_repeat.html` there, and the text it ends with is copied back. Keep the page in
+front and the screen on. The recording is of this checkout's code and data, so serve the checkout that made it.
 
 ## Compare a view or rebuilt data
 
