@@ -9,7 +9,7 @@ Read first: [Coordinates and heights](#coordinates-and-heights) and [Environment
 Sections (`tools/test_readme.py` holds this list to the headings):
 
 - [Coordinates and heights](#coordinates-and-heights)
-- [Sources and their quirks](#sources-and-their-quirks): [OSM](#osm), [PID timetable (GTFS)](#pid-timetable-gtfs), [DI track geometry](#di-track-geometry), [Track heights: the archive, DI and the lidar](#track-heights-the-archive-di-and-the-lidar), [Terrain and the street survey (IPR, ČÚZK, ZPS)](#terrain-and-the-street-survey-ipr-čúzk-zps), [What the orthophoto tells of the overhead line's supports](#what-the-orthophoto-tells-of-the-overhead-lines-supports), [What the orthophoto tells of the track's surface](#what-the-orthophoto-tells-of-the-tracks-surface), [Placed objects: the feature layer (#14)](#placed-objects-the-feature-layer-14), [Street design: ČSN 73 6110 (2006, amendment Z1 2010)](#street-design-čsn-73-6110-2006-amendment-z1-2010), [Tram stops: ČSN 73 6425-1 (2007)](#tram-stops-čsn-73-6425-1-2007), [Buildings and structures (Geoportál, Mosty 3D)](#buildings-and-structures-geoportál-mosty-3d)
+- [Sources and their quirks](#sources-and-their-quirks): [OSM](#osm), [PID timetable (GTFS)](#pid-timetable-gtfs), [DI track geometry](#di-track-geometry), [Track heights: the archive, DI and the lidar](#track-heights-the-archive-di-and-the-lidar), [Terrain and the street survey (IPR, ČÚZK, ZPS)](#terrain-and-the-street-survey-ipr-čúzk-zps), [What the orthophoto tells of its day](#what-the-orthophoto-tells-of-its-day), [What the orthophoto tells of the overhead line's supports](#what-the-orthophoto-tells-of-the-overhead-lines-supports), [What the orthophoto tells of the track's surface](#what-the-orthophoto-tells-of-the-tracks-surface), [Placed objects: the feature layer (#14)](#placed-objects-the-feature-layer-14), [Street design: ČSN 73 6110 (2006, amendment Z1 2010)](#street-design-čsn-73-6110-2006-amendment-z1-2010), [Tram stops: ČSN 73 6425-1 (2007)](#tram-stops-čsn-73-6425-1-2007), [Buildings and structures (Geoportál, Mosty 3D)](#buildings-and-structures-geoportál-mosty-3d)
 - [The T3 and the network it runs on](#the-t3-and-the-network-it-runs-on)
 - [Heuristics that stand in for missing data](#heuristics-that-stand-in-for-missing-data)
 - [Checks and what they measure](#checks-and-what-they-measure)
@@ -2582,6 +2582,26 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   The survey also has 65 km of `Terénní_hrana` (the tops and feet of slopes) on line 17, not read by the ground, and
   8.4 km of `Hranice_schodiště`, which tells the stairs' own boundary from another feature's
   (`ground_mesh.StairsHeights`, #447).
+
+### What the orthophoto tells of its day
+
+- **The sheets carry no date, and the services' own descriptions are stale** (#735, 2027-01-01): the image services' catalogues have no
+  date field, the leaf-off one's description still names four days of March 2025, the summer one's 8 June 2024. No clock or
+  calendar in Prague that can be read from above was found either.
+- **The shadows date a flight to about two days either way** (`tools/flight_dates.py`, 2027-01-01; the sun fitted to the shade of tall
+  buildings at 12 places, 9 or 10 of them readable; the sun's declination, give or take 0.8 degrees):
+
+  | flight | stated | declination read, stated | days that fit |
+  |---|---|---|---|
+  | `leafoff` | 7 and 8 April 2026 | 7.4, 6.9 to 7.3 | 7 to 10 April |
+  | `summer` | 12 and 13 August 2026 (the catalogue) | 14.9, 14.9 to 14.6 | 10 to 14 August |
+  | `leafoff2024` | 7 and 8 April 2024 | 7.2, 7.1 to 7.5 | 6 to 9 April |
+
+  8 June 2024 is 8 degrees off for `summer` and March 2025 is 11 off for `leafoff`: both descriptions are wrong. The clock times come with
+  it: about 13:00 to 14:15 on both April flights, 13:30 to 14:40 in August.
+- **What they do not tell**: the year (April 2024 and April 2026 look the same), which of the two days a year with one sun (the trees do), one
+  day from the next, and in June hardly the month. `BULGE`, how far the surface model's buildings reach out over their walls (1.15 m), was
+  set on these three flights together, so their agreement is a check of it only as far as one length suits three suns.
 
 ### What the orthophoto tells of the overhead line's supports
 

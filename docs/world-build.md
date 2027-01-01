@@ -496,6 +496,11 @@ the style's colour, each section's ends dotted and the metres by what laid them 
 do, `python -P -E -X utf8 tools/trip_ends.py 9,17` (each line's first and last stops with their platforms and depot
 markers) and `--stop NAME` (its trips by hour, with their service days and dates).
 
+**Whether a photo is of the day its provider states** (#735): `python -P -E tools/flight_dates.py --flight summer --claim
+2026-08-12` fits the sun to the shadows of tall buildings in the cached tiles and prints the days that fit and the clock
+time at each place. It tells a season from another and a stale description from a true one, not the year
+([what it found](knowledge.md#what-the-orthophoto-tells-of-its-day)).
+
 ## Tile layers
 
 The ground and object files cover the same 500 m grid. See `tools/tile_objects.py` and `src/tileObjects.js` for the written and loaded sections. Inspect `window.tileObjects.fetched` when debugging streaming. `&bare` omits objects for comparison.
