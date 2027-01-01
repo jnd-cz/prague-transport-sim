@@ -215,7 +215,12 @@ Setts that read as asphalt stay setts (the maintainer, 2026-12-24, #1114): where
 ruling as the reason (`"by": "ruling"`), and no such piece counts toward its class's sample.
 What goes against an answer of the maintainer and what the two read
 differently stay cards, which say so, whatever the sample of their class holds: a card in the sets stays until it is settled or answered. A third blind reading (`--third`) checks a fifth of what was settled.
+**The cards still waiting are read again in waves** (#1545, from 2026-12-30; `once_more`): every track of each by itself, by two more readers on the flights
+of April 2024, April and August 2026. A card goes only where both say the same of two thirds of every track and are sure of it, each stretch
+to be laid by itself; each track is laid as it was read, on that track alone. Never against an answer of the maintainer or against what two earlier readers said alike
+of that very track. What they read as asphalt waits for the maintainer. A card that stays says what was tried and why it was not enough.
 Read and write in this order: `--third`, `--older`, `--beside`, `--own` (each with `--pictures`, then `--keep`), `--facts`, then `tools/style_pieces.py --cards`.
+The facts and the sets are written on the data the cards were cut from: on data rebuilt with new facts the pieces are cut anew, and their parts would be asked as new cards.
 
 `?line=city&review=reports/review/track-pieces-unseen.json&todo` (#1545) holds what neither flight shows (crowns, shade, roofs),
 line by line in the order a tram passes it, then the city's others each beside the last. The first answer writes nothing.

@@ -55,6 +55,7 @@ RIDES = (("17", "U583Z1P", "U237Z7P"), ("22", "U483Z2P", "U531Z2P"))   # (tools/
 SIDE = 6.0       # m: track this near a strip's axis, and along it, is seen in that strip
 ALIGN = 0.9      # cosine: ... and runs along it
 STEP = 2.0       # m between the samples of the cover
+PAST_END = 0.3   # m past the end of a strip whose length `Seen.ends` knows that it still speaks for
 SHORT = 8.0      # m: a shorter run of track no strip shows gets none of its own (it lies in a switch another strip shows)
 ROW = 80.0       # m a row of a sheet shows
 WIDE = 8.0       # m either side of the axis
@@ -110,6 +111,7 @@ class Seen:
 
     def __init__(self, side=SIDE, align=ALIGN):
         self.side, self.align, self.cells = side, align, {}
+        self.ends = {}     # {strip: its length} of those that meet others end to end on one track: each speaks for its own metres alone
 
     def add(self, k, s, x, y, hx, hy):
         self.cells.setdefault((math.floor(x / self.side), math.floor(y / self.side)), []).append((x, y, hx, hy, k, s))
@@ -123,6 +125,8 @@ class Seen:
                 for px, py, qx, qy, k, s in self.cells.get((u, v), ()):
                     dx, dy = x - px, y - py
                     along, off = dx * qx + dy * qy, dx * qy - dy * qx
+                    if k in self.ends and not -PAST_END <= s + along <= self.ends[k] + PAST_END:
+                        continue
                     if abs(off) <= (reach or self.side) and abs(along) <= STEP and abs(hx * qx + hy * qy) >= self.align:
                         if best is None or abs(off) < abs(best[2]):
                             best = (k, s + along, off)
