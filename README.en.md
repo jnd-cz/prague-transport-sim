@@ -13,7 +13,7 @@ bridges, lidar terrain, and the PID GTFS timetable.
 python tools/serve.py 8742
 ```
 
-Open http://localhost:8742. There's no build step: plain ES modules, with Three.js loaded from a CDN.
+Open http://localhost:8742. There's no build step: plain ES modules, with Three.js in `lib/`.
 
 A fresh clone first needs the game data: [Set up](DEVELOPING.md#set-up).
 

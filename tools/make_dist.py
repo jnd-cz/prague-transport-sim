@@ -5,15 +5,19 @@ import fnmatch
 import os
 import posixpath
 import re
+import sys
 import zipfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
+import three_files  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DST = os.path.join(ROOT, "dist", "tatra-t3-prague.zip")
 # (reports/review: the findings lists for review mode, ?review=reports/review/track-sources-17.json; reviews.html:
 # the directory of them, #288; overview.html: the project's overview, #826, test site only; the changelogs: the menu's
-# What's new, #931; asset-viewer.html: a contributor's model beside ours, #726)
+# What's new, #931; asset-viewer.html: a contributor's model beside ours, #726; lib: three.js, #1682)
 INCLUDE = ["index.html", "app.webmanifest", "reviews.html", "overview.html", "asset-viewer.html", "README.md", "README.en.md", "CHANGELOG.md",
-           "CHANGELOG.en.md", "src", "assets", "data", "reports/review"]
+           "CHANGELOG.en.md", "src", "lib", "assets", "data", "reports/review"]
 # (built files only later build steps read, not the page: the street surfaces for the ground's partition and weld, #512.
 # The ground file ships: the page draws it, #509; left home, the deployed page drew the old layers)
 BUILD_ONLY = ["data/line*.streets.*"]
@@ -40,8 +44,8 @@ IMPORTED = re.compile(r"""(?:\bfrom\s*|\bimport\s*\(?\s*)['"](\./[^'"]+\.js)['"]
 
 
 def viewer_files(root=ROOT):
-    """What the asset viewer's page can ask this site for, relative to the root: the page, its picture, its rules and every module
-    its own one imports, at once or later. No data, no model."""
+    """What the asset viewer's page can ask this site for, relative to the root: the page, its picture, its rules, every module
+    its own one imports, at once or later, and three.js with its licence. No data, no model."""
     todo, got = [VIEWER_FIRST], set()
     while todo:
         rel = todo.pop()
@@ -54,7 +58,8 @@ def viewer_files(root=ROOT):
                     if rel == "src/passengerSigns.js" and module == "./tramMatrix.js":
                         continue
                     todo.append(posixpath.normpath(posixpath.join(posixpath.dirname(rel), module)))
-    return [VIEWER_PAGE, *VIEWER_ALSO, *sorted(got)]
+    where = three_files.folder(root)
+    return [VIEWER_PAGE, *VIEWER_ALSO, *(f"{where}/{f}" for f in (*three_files.FILES, "LICENSE")), *sorted(got)]
 
 
 def main():

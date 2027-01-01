@@ -153,7 +153,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `lint.js` (page): Dev tool: lints for the loaded line. Each check counts one kind of problem over the · docs/testing.md › Writing browser checks
 - `loop_rests.py` (-P -E): Where the city's timetable trams rest at the termini between their trips (#1161): data/city.rest… · docs/review.md › Loops and lanes
 - `loop_tracks_review.py` (-P -E): The resting tracks of terminus loops for review (#1161; before it #715, #940): on which… · docs/review.md › Loops and lanes
-- `make_dist.py` (-I): Pack the playable static site into dist/tatra-t3-prague.zip (no build tools, caches or tests). · docs/deployment.md › docs/deployment
+- `make_dist.py` (-P -E): Pack the playable static site into dist/tatra-t3-prague.zip (no build tools, caches or tests). · docs/deployment.md › docs/deployment
 - `make_icons.py` (-P -E): The site's icons (#485): python -P -E tools/make_icons.py [--out DIR] · docs/deployment.md › The site's icons
 - `menu_ui.py` (-I): The game menu's controls from a page test or a tool (#896): the menu is in tabs, and Playwright acts only on a
 - `mirror_bench.py` (-P -E, browser): Measure the real mirror on a focused browser page (#79). · docs/testing.md › Traffic scenes
@@ -188,6 +188,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `registration.py` (-P -E): Layer registration check (#8): how far each built layer sits from the survey, as an offset per layer.
 - `release_probe.py` (-P -E, browser): Read-only checks of public release metadata, clean data restore and bilingual m… · docs/deployment.md › The closed alpha
 - `repo_health.py` (-P -E): The repository's health, for the weekly housekeeping pass (#290, docs/housekeeping.md): size… · DEVELOPING.md › Maintain the guides
+- `request_count.py` (-P -E, browser): How many files a first visit asks for and their bytes as the host sends them (#1682): to the menu, and straight to a ri…
 - `review.php` (host): Review verdicts on the web host (#136): tools/deploy.py uploads this as /review.php, behind the site's · docs/review.md › Answers
 - `review_rule.py` (-I): Review sets by rule and sample (#729): a set sorts its findings into classes, each with the… · docs/review.md › Review findings files
 - `review_sets.py` (-I): The review directory's index (#288): every review set in reports/review/, the issue that wait… · docs/review.md › The review directory
@@ -250,6 +251,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `switch_numbers_review.py` (-P -E): Which fork a row of the site's switch register is, for the maintainer's review (#1252), answered into data/truth.json
 - `sysinfo.py` (-I): How many things to run at once: by cores and by free memory (the parallel tools cap themselves b… · docs/world-build.md › The single steps
 - `text_fonts.py` (-P -E, browser): Where the game draws text, the fonts it asks for and the fonts a system's brows… · docs/testing.md › Writing browser checks
+- `three_files.py` (-P -E, browser): three.js as the game serves it itself (lib/three-VERSION/, #1682): the minified files… · docs/testing.md › Headless checks
 - `ti_review.py` (-P -E): What the public TI map service's supports really are, by sample (#277; the maintainer, 2026-12-05: "Newly found
 - `ti_scan.py` (-P -E): The public TI map service's supports kept while it is served (#277; the maintainer, 2026-12-04: the TI files are no
 - `ti_supports.py` (-P -E): What the current DTM's public technical infrastructure says stands at the archive's poles (#277): DPP's overhead

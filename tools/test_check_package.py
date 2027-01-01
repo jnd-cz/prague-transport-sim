@@ -230,7 +230,7 @@ def main():
             check("no sideways scroll on a phone", page.evaluate("() => document.getElementById('side').scrollWidth <= innerWidth"))
 
             away = viewer.strays(asked, origin, ROOT, ("version.json", *(f"given/{i}" for i in range(len(given)))))
-            check("no request has room for anything of a folder: this server's own files, the folder's by their numbers, three.js's", not away, away)
+            check("no request has room for anything of a folder: this server's own files, the folder's by their numbers", not away, away)
             check("the page keeps its policy", page.evaluate("() => window.__csp") == [], page.evaluate("() => window.__csp"))
             check("no error on the page", errors == [], errors)
         browser.close()

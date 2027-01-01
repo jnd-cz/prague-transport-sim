@@ -307,13 +307,11 @@ def ask(r):
 
 def strays(asked, origin, own, more=()):
     """The requests [(method, address, body)] with room for something of the visitor's: all but a GET without a body for a
-    file under `own`, for `more` or for a three.js file the importmap names, each by its plain address, and what stays in the
-    page (blob:, data:)."""
-    three = json.loads(re.search(r'<script type="importmap">(.*?)</script>', (ROOT / "asset-viewer.html").read_text(encoding="utf-8"), re.S)[1])["integrity"]
+    file under `own` or for `more`, each by its plain address, and what stays in the page (blob:, data:)."""
 
     def known(url):
         rel = url[len(origin) + 1:] if url.startswith(origin + "/") else ""
-        return url in three or rel in more or re.fullmatch(r"[\w./-]+", rel) and ".." not in rel and (own / rel).is_file()
+        return rel in more or re.fullmatch(r"[\w./-]+", rel) and ".." not in rel and (own / rel).is_file()
     return [(m, u, b) for m, u, b in asked if not u.startswith(("blob:", "data:")) and (m != "GET" or b or not known(u))]
 
 
@@ -699,7 +697,7 @@ def main():
         page.click("#ourPack")
         page.wait_for_function("() => window.assetViewer.facts().model?.many?.models.length > 50")
         away = strays(asked, origin, ROOT, ("version.json",))
-        check(f"every request has room for nothing of a file: {len(asked)}, the site's own files and three.js's", not away, away)
+        check(f"every request has room for nothing of a file: {len(asked)}, the site's own files", not away, away)
         check("the word is in none of them", carrying(asked) == [], carrying(asked))
         tried = [("GET", f"{origin}/src/gfx.js?x={MARK}", None), ("POST", f"{origin}/submit.php", MARK), ("GET", f"{origin}/{MARK}", None), ("GET", "https://cdn.jsdelivr.net/npm/three@0.188.0/x.js", None),
                  ("GET", f"{origin}/src/gfx.js", b64(MARK.encode())), ("GET", f"{origin}/src/../{MARK}", None)]
@@ -740,8 +738,8 @@ def main():
             check(f"alone: {len(every)} models of ours, the T3 and a folder", len(every) > 20 and "It can be sent." in page.inner_text("#pack"), page.inner_text("#pack"))
             page.wait_for_timeout(1000)
             away = strays(asked, origin, Path(tmp), ("viewer/",))
-            check(f"alone: every request is for one of its {len(laid)} files or three.js's, none missing", not away and not missing and carrying(asked) == [], (away, missing))
-            unused = sorted(set(laid) - {u[len(origin) + 1:] for _, u, _ in asked} - {"viewer/index.html", "viewer/assets/icons/icon-32.png"})
+            check(f"alone: every request is for one of its {len(laid)} files, none missing", not away and not missing and carrying(asked) == [], (away, missing))
+            unused = sorted(set(laid) - {u[len(origin) + 1:] for _, u, _ in asked} - {"viewer/index.html", "viewer/assets/icons/icon-32.png"} - {v for v in laid if v.endswith("/LICENSE")})
             check("alone: and it has no file it does not ask for", unused == [], unused)
             check("alone: no error, its policy kept", errors == [] and page.evaluate("() => window.__csp") == [], errors)
             # (the game's pack comes from the game beside it, and is asked for by its button or a link alone)

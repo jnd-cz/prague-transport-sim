@@ -200,10 +200,10 @@ fails it). `tools/test_page_waits.py` holds every tool's waits to it (#1014). `p
 after about 5 s, with its reason and the requests that failed, and a wait that reaches its limit names the requests still
 open (`tools/page_start.py`, which `gpu.launch` calls, #1590). A new inline script in a page fails `test_csp`; the importmap is allowed by its hash, which changes with it.
 
-Another three.js version (#1006): change it in `index.html`'s importmap and policy and in the pages of `tools/` that
-name it (`git grep "three@0"`), with the importmap's `integrity` addresses. `test_csp` then names each file the game
-loads without a hash, with the sha384 of what jsDelivr served, and the importmap's new sha256 is the policy's; compare
-the files with npm's package before trusting them. The shaders the game changes (`onBeforeCompile`) name pieces of
+Another three.js version (#1006, #1682): `python -P -E tools/three_files.py --fetch VERSION` puts its minified files into
+`lib/three-VERSION/`, once a page finds them the same as the package's own, and prints the importmaps. Put them in the
+pages (`PAGES` in the tool), delete the old folder, and give the two policies the importmap's new sha256; `test_csp` and the
+tool without `--fetch` hold all of it. The shaders the game changes (`onBeforeCompile`) name pieces of
 three.js's own: `tools/test_standard_light.py` holds `src/standardLight.js`, the pictures hold the rest.
 That file keeps r160's light only until the colours are tuned for three.js's own (#734). If they are by then, delete it
 and its test and do not mend it. A bench page that judges a standard material imports the file first: it holds for the

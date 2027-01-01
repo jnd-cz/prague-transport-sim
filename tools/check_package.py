@@ -13,7 +13,7 @@ it the folder.
 
 Nothing of the folder is run or opened: its files are read as bytes, given to the page one by one under numbers of this
 tool's own server, never under their names, and the page takes them as data. A link in the folder is not followed. The
-page may ask only this server and three.js's. Exit code: 0 it can be taken, 1 something has to be put right, 2 no folder.
+page may ask only this server. Exit code: 0 it can be taken, 1 something has to be put right, 2 no folder.
 """
 import argparse
 import contextlib
@@ -33,7 +33,6 @@ import serve  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 RULES = json.loads((ROOT / "src" / "packageRules.json").read_text(encoding="utf-8"))
-THREE = "https://cdn.jsdelivr.net/npm/three@"
 LIMIT = 600  # s for the whole check: a page's promise has none of its own
 CHECK = """async ([name, files]) => { const v = window.assetViewer, given = [];
   for (const [i, path, bytes] of files) given.push({ path, file: bytes === null ? new File([], 'x') : await (await fetch(`/given/${i}`)).blob() });
@@ -105,7 +104,7 @@ def check(folder, name=None):
             page.set_default_timeout(LIMIT * 1000)
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
-            page.route("**/*", lambda r: r.continue_() if r.request.url.startswith((origin + "/", THREE)) and r.request.method == "GET" else r.abort())
+            page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(origin + "/") and r.request.method == "GET" else r.abort())
             page.goto(origin + "/asset-viewer.html")
             page.wait_for_function("() => window.assetViewer")
             out = page.evaluate(CHECK, [name or folder.resolve().name, [[i, path, f.stat().st_size or None] for i, (path, f) in enumerate(given)]])

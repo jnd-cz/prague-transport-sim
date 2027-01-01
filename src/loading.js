@@ -235,7 +235,7 @@ export class Loader {
     this.render(true);
     this.el.classList.add('hidden');
     // how long the start took (window.loadTimes, for performance checks)
-    // (scripts: from opening the page until our code ran, Three.js from the CDN included)
+    // (scripts: from opening the page until our code ran, three.js included)
     window.loadTimes = { scripts: Math.round(this.t0), download: Math.round(this.steps[0]?.downloadMs ?? 0) };
     for (const s of this.steps) window.loadTimes[s.key] = Math.round(s.ms ?? 0);
     window.loadTimes.total = Math.round(performance.now() - this.t0);

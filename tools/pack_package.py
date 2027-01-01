@@ -13,7 +13,7 @@ every file of the folder goes in; where it lists some, those do, each with what 
 The archive is then checked by the game's own check, as an install does it (src/packages.js readZip and dryCheck, in a page
 without a city): its fields, licence and author, the files' types, sizes and hashes, images and sounds decoded, a model
 loaded and measured, slots, events and types against the vehicle it is for. What the check refuses is not packed, and what
-stood at the archive's place stays. Nothing leaves this machine: the page may ask only this server and three.js's.
+stood at the archive's place stays. Nothing leaves this machine: the page may ask only this server.
 
 The same folder gives the same bytes. Exit code: 0 packed, 1 refused, 2 no package to pack.
 """
@@ -35,7 +35,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RULES = json.loads((ROOT / "src" / "packageRules.json").read_text(encoding="utf-8"))
 SYSTEM = re.compile(r"(^|/)(\.[^/]*|__MACOSX|Thumbs\.db|desktop\.ini)(/|$)", re.I)
-THREE = "https://cdn.jsdelivr.net/npm/three@"
 PAGE, PACK = "/__pack.html", "/__pack.zip"
 LIMIT = 600  # s for the whole check: a page's promise has none of its own
 CHECK = """async ([own, address]) => {
@@ -170,8 +169,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 @contextlib.contextmanager
 def bare_page():
-    """(a page with the game's modules at hand and no city, serve(bytes) -> their address). It reaches this server and
-    three.js's alone."""
+    """(a page with the game's modules at hand and no city, serve(bytes) -> their address). It reaches this server
+    alone."""
     from playwright.sync_api import sync_playwright
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import gpu
@@ -187,7 +186,7 @@ def bare_page():
         browser = gpu.launch(p, quiet=True)[0]
         page = browser.new_page()
         page.set_default_timeout(120_000)
-        page.route(lambda url: not url.startswith((origin + "/", THREE, "blob:", "data:")), lambda route: route.abort())
+        page.route(lambda url: not url.startswith((origin + "/", "blob:", "data:")), lambda route: route.abort())
         page.goto(origin + PAGE)
         try:
             yield page, serve

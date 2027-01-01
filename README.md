@@ -13,7 +13,7 @@ PID GTFS.
 python tools/serve.py 8742
 ```
 
-Otevřete http://localhost:8742. Nic se nesestavuje: jsou to prosté moduly ES, knihovna Three.js se načítá z CDN.
+Otevřete http://localhost:8742. Nic se nesestavuje: jsou to prosté moduly ES, knihovna Three.js je v `lib/`.
 
 Čerstvý klon nejdřív potřebuje herní data: [Set up](DEVELOPING.md#set-up).
 
