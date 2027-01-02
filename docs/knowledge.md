@@ -3434,6 +3434,13 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
     - it gets half the grip;
     - the equipment sees it standing, so the shoes come in.
     Stepping off one step at a time, it slid 5–8 s from 25 km/h. Released at once, it grips again within a second.
+  - **Rather a wheel flat than a slide past the stop** (maintainer, 2026-11-05, PR #270, confirmed 2027-01-01): "ideally we
+    shouldn't get to situation where we slide through the stop, although if it happens flat wheel is the price to pay". So the
+    driver plans the approach within the grip, and in a slide that would cost the stop keeps the brake on.
+    - The autopilot does the first half. In a slide over 2.5 m/s it lets the brake off until the wheels turn, also where that
+      costs the stop; an emergency stop is the exception (`src/tr37.js` `autoDrive`, `slideRun`). PR #270 kept the brake on where
+      letting go would cost the stop; #426 did not take that over.
+    - Read in the code, not measured. The change and its seeded comparison are on #733.
   - **At 57 km/h down Modřanská rokle in snow the rail gives 0.25 m/s²** after the descent's pull. A signal 272 m ahead then took the
     tram over three limits. Down a descent it now keeps to what stops within 200 m.
   - **Any step spins on a leaf patch (0.06).**

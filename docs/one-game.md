@@ -49,7 +49,7 @@ python -I tools/one_game.py --write    # writes the tables of this file again
 | #1312 weather and options, #1314 track signs | closed | done, less D4 |
 | [#1313](https://github.com/jnd-cz/prague-transport-sim/issues/1313) trams posed, the switch iron | open | indicators at a kerb stop, the T3M's side display |
 | [#71](https://github.com/jnd-cz/prague-transport-sim/issues/71) collector | open | ours is done; the timetable's trams keep theirs at one height |
-| [#1058](https://github.com/jnd-cz/prague-transport-sim/issues/1058) stop signs | open | see the issue |
+| #1058 stop signs | closed | done |
 | [#1315](https://github.com/jnd-cz/prague-transport-sim/issues/1315) loading screens | open | D3 fits it |
 | [#1060](https://github.com/jnd-cz/prague-transport-sim/issues/1060) voltage | open | all of it: 600 V always, other trams load nothing (`Feeding`, `src/electric.js:30-77`, waits for it) |
 
