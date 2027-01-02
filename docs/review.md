@@ -252,6 +252,12 @@ marks under them stay visible (white lanes hid them on the first readings), `--b
 city's page draws its strips where the file is there. `tools/rebuild.py` runs the carriageway and lane steps
 after the street surface and road graph (#1188).
 
+**Lanes are judged on ribbons** (`tools/lane_ribbons.py`, #1681): `--stop NAME`, `--at=X,Y` or `--street NAME` draws the
+built lanes in their width over the orthophoto with the survey's kerb as a line, red where one lies off the road or over
+another, with the metres of each below; `--build NAME=DIR`, repeated, puts one checkout's lanes beside another's and
+`--numbers` counts many places without pictures. `tools/lane_trace.py` is the trial of lanes between the kerb and the traced
+paint: [what it showed](research/lane-ribbons-2027-01.md).
+
 **The lanes' edges go by the photo's painted lines** where `raw/lane-marks/marks.json.gz` is there (`tools/lane_marks.py`,
 #556): `--priority tram|main|all` reads the streets with a track, those and the main ones, or every surveyed one;
 `--tiles` only counts the tiles it needs (main: 3,120 of 100 m, 2.1 GB, 1.5 h at one request at a time) and
