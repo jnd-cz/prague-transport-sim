@@ -4,11 +4,13 @@
     python -P -E tools/lamp_reading.py --plan                    # the lamps, numbered, the most visible first: plan.json
     python -P -E tools/lamp_reading.py --sample                  # the calibration's: the photographed streets and 100 random lamps
     python -P -E tools/lamp_reading.py --order                   # the sheets and batches of the set, and the second reader's tenth
+    python -P -E tools/lamp_reading.py --bands                   # what tier 2 still lacks in new batches, the nearest band of the track first
     python -P -E tools/lamp_reading.py --tiles --flight apr [--batches 1-20] [--ask]   # the photo's tiles they lack (--ask fetches them)
     python -P -E tools/lamp_reading.py --sheets [--batches 1-20] # draw them (goes on where it stopped)
     python -P -E tools/lamp_reading.py --check FILE              # a reader's file held to the rules
     python -P -E tools/lamp_reading.py --agree A B               # two readers' records of the same lamps
     python -P -E tools/lamp_reading.py --judge                   # the readers against the controls and the photographed streets
+    python -P -E tools/lamp_reading.py --final FILE              # the third blind reader's words on the lamps gone for one of two -> final.json
     python -P -E tools/lamp_reading.py --gather                  # every reading by lamp, and the readers' files: raw/lamp-reading/
     python -P -E tools/lamp_reading.py --unpack                  # the readers' files back from raw/lamp-reading/readers.json.gz
 
@@ -24,9 +26,13 @@ form and height where 2026 is dark (the maintainer's advice, 2026-12-24). A pane
 up from its foot, the arm's and the luminaire's shadows lie aside of it as far as they do in the air, and the shadow's length gives the
 height (`height`: length x tan of the sun's height, which azimuth and date give). So a reader writes down points, not guesses of metres.
 
+**The bands** (`banded`): tier 2's order went over the city from south to north, so a reading that stops leaves the north out. Its lamps no reader has had
+are put into new batches by their distance from the track (BANDS), so that wherever the reading stops the most visible are done.
+
 **Controls**: one place in CONTROL is no lamp but bare ground near one. A reader is told that some places have none, not which.
 """
 import argparse
+import contextlib
 import glob
 import hashlib
 import json
@@ -42,6 +48,7 @@ import shapely
 from scipy.spatial import cKDTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
+import lamp_levels  # noqa: E402
 import support_reading as SR  # noqa: E402
 from atomic import replacing  # noqa: E402
 
@@ -66,8 +73,11 @@ SHEETS = 12        # sheets a batch
 FEW = 6            # ... of the calibration
 CONTROL = 16       # one control for this many lamps
 ONCE_MORE = "V"    # the reader of the places read once more (again()): its word goes before the first's
+SHADE = 9011       # from this batch on V reads again what was `none` in deep shade under the older instructions: the row's `was` keeps the word before
 SECOND = 5001      # the second reader's batches begin here
 SEED = 1542
+BANDS = (40.0, 80.0, REACH)   # m from a track: tier 2's bands (it begins past STREET)
+AGAIN = 48         # places of tier 2 two readers have before the rest of it, a control in eight: do they agree as tier 1's did?
 YELLOW, WHITE = (255, 225, 0), (235, 235, 235)
 
 STREETS = {"Na Poříčí": "arm", "Mariánské hradby": "arm", "Štefánikův most": "two", "Hlávkův most": "more", "most Legií": "lantern",
@@ -85,12 +95,17 @@ NOW = ("apr", "aug")      # the flights that say what stands today
 WAY = {"apr": 10.0, "aug": 25.0, "apr24": 15.0, "jun25": -60.0}   # degrees: where a flight's shadows fall till its sun file says it better
 LIT = {"apr": 0.12, "apr24": 0.12, "aug": 0.3, "jun25": 0.3}      # share of a panel in shade from which it is drawn with the shade taken out
 NORTH = -7.8       # degrees: the true bearing of the city frame's north, which the sun goes by (S-JTSK's grid in Prague; 0.3 either way over the city)
-LOW, HIGH = 1.7, 16.0   # m: a height out of these is a misread shadow
-ARM = 4.5          # m: ... and so is an arm longer than this
+LOW, HIGH = 0.6, 16.0   # m: a height out of these is a misread shadow (a bollard lamp by a path is about 1 m high)
+ARM = 5.5          # m: ... and so is an arm longer than this (the longest seen plainly is 4.8, over a crossing)
 MOVED = 1.0        # m: a foot farther than this from the archive's point is `off`
 ASKEW = 15.0       # degrees a read shadow may lie off the panel's up
+CURVED = 25.0      # ... of a column that itself curves over the road, which the note says
+DARK = 0.45        # share of shade from which a panel shows little of a column: `none` there says in the note why a lamp would show
 CHECKED = (1,)     # the tiers a blind check has found fit for a build; lamps of the others are marked `unchecked`
 PAIR = 2.0         # m: two standing lamps this near, one of them read off its point, may be one
+ROW = ("n", "id", "at", "tier", "track", "stands", "readers", "unchecked", "was", "third", "level")     # what a lamp's row keeps when no reader's lamp counts
+UNLISTED = "on no list"   # final.json's `aside_list`: neither the archive nor the finds have the lamp beside
+AGREED = 1.5       # m between the feet two readers give one lamp (tools/lamp_search.py NEAR)
 KNOWN = 1.0        # m: a read foot this near the archive's point of another lamp is that lamp's
 
 
@@ -287,6 +302,43 @@ def ordered(plan, sample, log=print):
     return {"batches": out, "parts": notes}
 
 
+def band(p):
+    return next((i for i, m in enumerate(BANDS) if p["track"] <= m), len(BANDS) - 1)
+
+
+def banded(plan, order, begun, tier=2, log=print):
+    """The order with the tier's batches no reader has begun (`begun`: the names of those that have files) made anew: AGAIN places for two readers first, as many of
+    each band, then the bands one after another, then the second reader's tenth (the same lamps as before) in the same way."""
+    ps, rng = {p["n"]: p for p in plan["lamps"]}, random.Random(SEED + 3)
+    left = {b: s for b, s in order["batches"].items() if b not in begun and all(ps[n]["tier"] == tier for v in s.values() for n in v)}
+    lists = {second: [n for b, s in left.items() if (int(b) >= SECOND) == second for v in s.values() for n in v] for second in (False, True)}
+    cal, each = [], (AGAIN - AGAIN // 8) // len(BANDS)
+    for i in range(len(BANDS)):
+        of = [n for n in lists[False] if band(ps[n]) == i and ps[n]["kind"] != "control"]
+        cal += rng.sample(of, min(each, len(of)))
+    bare = [n for n in lists[False] if ps[n]["kind"] == "control"]
+    cal += rng.sample(bare, min(AGAIN // 8, len(bare)))
+    rng.shuffle(cal)
+    out = {b: s for b, s in order["batches"].items() if b not in left}
+    parts, sheet = dict(order["parts"]), max(int(s) for v in order["batches"].values() for s in v) + 1
+    todo = [(f"tier {tier} again, two readers", cal, False)]
+    for second in (False, True):
+        for i, m in enumerate(BANDS):
+            ns = sorted((n for n in lists[second] if n not in set(cal) and band(ps[n]) == i), key=lambda n: walk(ps[n]["at"]))
+            todo.append((f"{'second reader, ' if second else ''}tier {tier} up to {m:.0f} m", ns, second))
+    for what, ns, second in todo:
+        if not ns:
+            continue
+        batch = max(int(b) for b in order["batches"] | out if (SECOND <= int(b) < 9000) == second and int(b) < 9000) + 1   # (from 9001 on: places read once more)
+        got = list(sheets_of(ns, sheet).items())
+        sheet += len(got)
+        for i in range(0, len(got), SHEETS):
+            out[f"{batch + i // SHEETS:04d}"] = {f"{s:05d}": v for s, v in got[i:i + SHEETS]}
+        parts[what] = [batch, batch + (len(got) - 1) // SHEETS]
+        log(f"{what}: {len(ns)} places, {len(got)} sheets, batches {parts[what][0]} to {parts[what][1]}")
+    return {"batches": out, "parts": parts}
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # the sheets
 
@@ -438,7 +490,24 @@ def panel_height():
     return int(round((UP + DOWN) * SCALE)) + FOOT + 14 + HEAD + 6
 
 
-def tiles(plan, order, only=None, flight="apr", ask=False, log=print, photo=None, out=OUT):
+@contextlib.contextmanager
+def turn(path=None):
+    """One request of the photo's service at a time among the sessions of a machine: the lock file of the tiles' cache, held for a request and its pause."""
+    import lane_marks
+    path = path or os.path.join(lane_marks.cache_dir(), "fetch.lock")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "a+") as f:
+        try:
+            import fcntl
+            fcntl.flock(f, fcntl.LOCK_EX)
+        except ImportError:      # (Windows)
+            import msvcrt
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1)
+        yield
+
+
+def tiles(plan, order, only=None, flight="apr", ask=False, log=print, photo=None, out=OUT, lock=None):
     """The tiles of a flight (of FLIGHTS) the sheets need and the cache lacks; with `ask` fetched one by one, stopping at the first not given."""
     import lane_marks
     photo, ps, need = photo or lane_marks.Photo(FLIGHTS[flight], log=log), {p["n"]: p for p in plan["lamps"]}, {}
@@ -457,7 +526,8 @@ def tiles(plan, order, only=None, flight="apr", ask=False, log=print, photo=None
     size = 0
     for i, q in enumerate(lack if ask else ()):
         try:
-            given = photo.download(*q)
+            with turn(lock):
+                given = photo.download(*q)
         except lane_marks.Refused as err:
             log(f"refused: {err}")
             given = False
@@ -488,6 +558,12 @@ def measured(shadow, azimuth, day):
             "arms": [[q[0] - b[0], q[1] - b[1]] for q in shadow.get("lamps", ())]}
 
 
+def dark(legend):
+    """Whether every flight of 2026 a place has lies in deep shade."""
+    now = [legend[k]["shaded"] for k in NOW if "shaded" in legend.get(k, ())]
+    return bool(now) and min(now) >= DARK
+
+
 def problems(r, legend=None):
     """What is wrong with a lamp's record."""
     out, st = [], r.get("stands")
@@ -501,6 +577,8 @@ def problems(r, legend=None):
             out.append("a place with no lamp, or none that can be told, has no form, family or shadow")
         if st == "?" and not r.get("note"):
             out.append("say in the note what hides it")
+        if st == "none" and not r.get("note") and dark(legend):
+            out.append("deep shade on both flights of 2026: say in the note what shows there that a lamp would, or `?`")
     else:
         if r.get("form") not in FORMS:
             out.append(f"form is one of {tuple(FORMS)}")
@@ -521,7 +599,7 @@ def problems(r, legend=None):
         got = measured(s, legend[k]["way"], SR.FLOWN_BY[FLIGHTS[k]])
         if got is None:
             continue
-        if abs(got["turned"]) > ASKEW:
+        if abs(got["turned"]) > (CURVED if "curve" in (r.get("note") or "") else ASKEW):
             out.append(f"shadow {k}: a shadow falls about straight up the panel; foot and bend lie {got['turned']:.0f} degrees off it: one column's?")
         if not LOW <= got["high"] <= HIGH:
             out.append(f"shadow {k}: {got['high']:.1f} m high: look again")
@@ -680,10 +758,42 @@ def paired(rows):
     return n
 
 
+def agreed_gone(row):
+    """Whether a lamp is gone for every reader it had, two at least, or for the third where these two differ: what a removal list may take."""
+    return row["stands"] == "none" and (row.get("third") == "gone" or len(row["readers"]) > 1 and set(row["readers"]) == {"none"})
+
+
+def ruled(told, rs):
+    """The record a lamp counts with after the third reader's word on it (final.json), `rs`: [(reader, record)]."""
+    if told["state"] == "stands":      # (as the reader has it who saw it)
+        return next(r for _, r in rs if word(r) in ("there", "off"))
+    return {"stands": "none" if told["state"] == "gone" else "?",
+            "note": f"the third reader: {told.get('why') or 'not read, no tiles'}; the first: {rs[0][1].get('note', '')}"}
+
+
+def beside(told, others):
+    """The lamp a third reader saw 2 to 6 m from a gone one and no list has: {"at", "readers"}, with form and family where another reader's foot is there too.
+    `others`: [(foot, record or None)] of the lamps the other readers saw round this one."""
+    if told.get("aside_list") != UNLISTED:
+        return None
+    near = sorted((d, i) for i, (q, _) in enumerate(others) if (d := math.dist(q, told["aside"])) <= AGREED)
+    r = others[near[0][1]][1] if near else None
+    return {"at": told["aside"], "readers": 1 + bool(near), **({k: r[k] for k in ("form", "family")} if r else {})}
+
+
+def left(points, lamps, rows):
+    """The archive's `points` without those of the lamps that are gone for every reader: a new lamp beside one of these is no lamp of the archive.
+    `lamps`: once()'s, or a plan's, which name the points a lamp has beside its own."""
+    gone = {r["id"] for r in rows if agreed_gone(r)}
+    out = {i for p in lamps if p["id"] in gone for i in (p["id"], *p.get("also", ()))}
+    return [p for p in points if p[3] not in out]
+
+
 def by_lamp(plan, legends, out=OUT, log=print, ground=None):
     """{"lamps": [row], "extra": [[x, y, readers]]}: every lamp's readings together, and lamps seen that the archive has not."""
     names = sorted({os.path.basename(p).split("-")[0] for p in glob.glob(os.path.join(out, "read", "*-*.json"))}, key=lambda k: (k != ONCE_MORE, k))
     readers, shadows = {k: reader(k, out) for k in names}, {}
+    shade, before = reader(ONCE_MORE, out, range(SHADE, 10000)), reader(ONCE_MORE, out, range(1, SHADE))
     for k, f in FLIGHTS.items():
         path = os.path.join(out, SR.SUN_FILE[f])
         shadows[k] = SR.Shadows(SR.load(path)["poles"]) if os.path.exists(path) else None
@@ -694,14 +804,19 @@ def by_lamp(plan, legends, out=OUT, log=print, ground=None):
         ground = IprDtm()
     path = os.path.join(out, "checked.json")
     settled = SR.load(path) if os.path.exists(path) else {}   # ({n: {"stands", "why"}}: what the blind check says of a record goes before every reader)
-    rows, more, n = [], [], Counter()
+    path = os.path.join(out, "final.json")
+    final = {r["n"]: r for r in SR.load(path)} if os.path.exists(path) else {}   # (the third reader's word on the lamps gone for one of two, #1656)
+    path = os.path.join(out, lamp_levels.FILE)
+    level = SR.load(path) if os.path.exists(path) else {}     # ({n: [kind, source]}: another level lies there, tools/lamp_levels.py)
+    rows, more, n, around = [], [], Counter(), defaultdict(list)
     for p in plan["lamps"]:
         rs = [(k, r[p["n"]]) for k, r in readers.items() if p["n"] in r]
         for k, r in rs:
-            for f, x, y in r.get("others", ()):
-                q = place(panel(p["at"], legends[p["n"]][f]["way"]), x, y)
-                if known.query(q)[0] > 2.5:
-                    more.append((*q, k, p["n"]))
+            feet = [place(panel(p["at"], legends[p["n"]][f]["way"]), x, y) for f, x, y in r.get("others", ())]
+            more += [(*q, k, p["n"]) for q in feet]
+            around[p["n"]] += [(q, None) for q in feet]
+            if isinstance(r["stands"], list):
+                around[p["n"]].append((place(panel(p["at"], legends[p["n"]]["apr"]["way"]), *r["stands"][1:]), r))
         if p["kind"] == "control" or not rs:
             n["controls" if p["kind"] == "control" else "not read"] += 1
             continue
@@ -710,15 +825,24 @@ def by_lamp(plan, legends, out=OUT, log=print, ground=None):
         if told or uncertain(first):
             first = {"n": p["n"], "stands": told["stands"] if told else "?", "note": f"{told['why'] if told else 'seen on an older flight only, low'}; the reader: {first.get('note', '')}"}
             n["... settled by the check" if told else "... an older flight's, low"] += 1
+        elif p["n"] in final and len(rs) > 1:
+            first = ruled(final[p["n"]], rs)
+            n[f"... the third reader's: {final[p['n']]['state']}"] += 1
         row = {k: p[k] for k in ("n", "id", "at", "tier", "track")}
         row["stands"] = first["stands"]
         row["readers"] = [word(r) for _, r in rs]
+        if p["n"] in final and not told:
+            row["third"] = final[p["n"]]["state"]
+            if b := beside(final[p["n"]], around[p["n"]]):
+                row["beside"] = {**b, "at": [round(float(v), 2) for v in b["at"]]}
         if p["tier"] not in CHECKED:
             row["unchecked"] = True
+        if p["n"] in shade:
+            row["was"] = word(before.get(p["n"]) or next(r for k, r in rs if k != ONCE_MORE))
         n[word(first)] += 1
         if word(first) not in ("none", "?"):
             row.update({k: first[k] for k in ("form", "family", "sure", "by")})
-            if len(rs) > 1 and word(rs[1][1]) not in ("none", "?"):
+            if len(rs) > 1 and rs[1][1] is not first and word(rs[1][1]) not in ("none", "?"):
                 row["second"] = {k: rs[1][1][k] for k in ("form", "family")}
             leg, got = legends[p["n"]], figure(first, legends[p["n"]])
             f = next((k for k in FLIGHTS if k in got), None)
@@ -735,21 +859,31 @@ def by_lamp(plan, legends, out=OUT, log=print, ground=None):
                 if d <= KNOWN and points[i][3] not in (p["id"], *p["also"]):
                     row["is"] = points[i][3]      # (the archive has that lamp too: this one is gone, or was moved there)
                     n["off, another lamp's foot"] += 1
+        if str(p["n"]) in level and (first["stands"] in ("none", "?") or "is" in row):     # (the photo shows the top level only)
+            row["level"] = level[str(p["n"])]
+            if first["stands"] != "?":
+                n["... may stand on a level under what the photo shows"] += 1
+                n[word(first)] -= 1
+                n["?"] += 1
+                n["off, another lamp's foot"] -= "is" in row
+                first = {"stands": "?", "note": f"not readable from above, {lamp_levels.KINDS[row['level'][0]]}; the reader: {first.get('note', '')}"}
+                row = {k: row[k] for k in ROW if k in row} | {"stands": "?"}
         if first.get("note"):
             row["note"] = first["note"]
             if word(first) not in ("none", "?") and WIRED.search(first["note"].lower()):
                 row["wired"] = True
         rows.append(row)
     n["pairs within 2 m"] = paired(rows)
-    extra = []
+    extra, stay = [], left(points, plan["lamps"], rows)
+    known = cKDTree(np.array([p[:2] for p in stay])) if stay else None
     for x, y, k, m in more:
-        if not any(math.dist((x, y), q[:2]) <= 2.0 for q in extra):
+        if (known is None or known.query((x, y))[0] > 2.5) and not any(math.dist((x, y), q[:2]) <= 2.0 for q in extra):
             extra.append([round(x, 2), round(y, 2), k, m])
     log(f"{len(rows)} lamps read ({dict(n)}), {len(extra)} seen that the archive has not")
     return {"lamps": rows, "extra": extra}
 
 
-PACKED = ("plan.json", "sample.json", "order.json", "checked.json", *SR.SUN_FILE.values())
+PACKED = ("plan.json", "sample.json", "order.json", "checked.json", "final.json", lamp_levels.FILE, *SR.SUN_FILE.values())
 
 
 def gather(plan, out=OUT, raw=RAW, log=print):
@@ -785,7 +919,7 @@ def unpack(out=OUT, raw=RAW, log=print):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    for name, words in (("plan", "the lamps, numbered"), ("sample", "the calibration's"), ("order", "sheets and batches"), ("tiles", "the photo's tiles they lack"),
+    for name, words in (("plan", "the lamps, numbered"), ("sample", "the calibration's"), ("order", "sheets and batches"), ("bands", "tier 2's unread lamps in new batches by distance"), ("tiles", "the photo's tiles they lack"),
                         ("sheets", "draw them"), ("judge", "the readers against the controls and the photographed streets"),
                         ("gather", "the readings by lamp"), ("unpack", "the readers' files back")):
         ap.add_argument(f"--{name}", action="store_true", help=words)
@@ -793,6 +927,7 @@ def main(argv=None):
     ap.add_argument("--flight", choices=tuple(FLIGHTS), default="apr")
     ap.add_argument("--batches", help="these batches: 1-20")
     ap.add_argument("--check", metavar="FILE")
+    ap.add_argument("--final", metavar="FILE", help="take the third reader's words on the lamps gone for one of two (#1656)")
     ap.add_argument("--agree", nargs=2, metavar=("A", "B"))
     ap.add_argument("--out", default=OUT)
     a = ap.parse_args(argv)
@@ -807,6 +942,10 @@ def main(argv=None):
         SR.save(os.path.join(a.out, "sample.json"), sampled(plan, {k: lane_marks.Photo(f, fetch=False) for k, f in FLIGHTS.items()}))
     if a.order:
         SR.save(os.path.join(a.out, "order.json"), ordered(plan, SR.load(os.path.join(a.out, "sample.json"))))
+    if a.bands:
+        path = os.path.join(a.out, "order.json")
+        begun = {os.path.basename(p)[:-5].split("-", 1)[1] for p in glob.glob(os.path.join(a.out, "read", "*-*.json"))}
+        SR.save(path, banded(plan, SR.load(path), begun))
     if a.tiles or a.sheets or a.check:
         order = SR.load(os.path.join(a.out, "order.json"))
         if a.tiles and tiles(plan, order, only, a.flight, a.ask):
@@ -819,6 +958,8 @@ def main(argv=None):
         agree(*(reader(x, a.out, only) for x in a.agree), legends_of(a.out))
     if a.judge:
         judge(plan, SR.load(os.path.join(a.out, "sample.json")), legends_of(a.out), a.out)
+    if a.final:
+        SR.save(os.path.join(a.out, "final.json"), [r for r in SR.load(a.final)["records"] if "n" in r])
     if a.gather:
         gather(plan, a.out)
     return 0
