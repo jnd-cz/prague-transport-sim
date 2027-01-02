@@ -98,9 +98,10 @@ out, since no column stands in a roadway. Its order and figures are in its own t
 ## Christmas lights on the masts
 
 Figures of light rope on a frame of flat grey tube, clamped to the lamp's mast or column at two places about a metre apart,
-in the plane of the lamp's arm and on its side, over the roadway. Hung by 10 November, dark; lit on 29 November, the first
-Sunday of Advent, and on every evening photo after it. The rope gives a warm yellow-white; the star has small cold white
-lamps between its two outlines and along its tails.
+in the plane of the lamp's arm and on its side, over the roadway; the two of Kobylisy on both sides of the mast. Hung by
+10 November, dark; lit on 29 November, the first Sunday of Advent, and on every evening photo after it. By the figure the
+rope gives a warm yellow, a warm white, a cold white or blue (`LIGHTS` in `src/xmasModels.js`); several have small cold white
+lamps between two outlines.
 
 | Figure | Where a photo shows it | Photos |
 |---|---|---|
@@ -109,11 +110,27 @@ lamps between its two outlines and along its tails.
 | flying angel over four rays | Hartigova by Vozovna Žižkov | 29 November, 6 December |
 | girl angel | Hartigova by Vozovna Žižkov | 6 December |
 | bell | Hartigova, east of Chmelnice | 3 December (dark) |
+| ribbon with a snowflake | Hartigova: two masts by Vozovna Žižkov, one by Chmelnice | 1 and 6 December |
+| reindeer, snowman, tree, gift, St Nicholas, church | Seifertova, six masts in a row west of Viktoria Žižkov | 29 November, 12, 23 and 24 December |
+| sheaf of four stars, warm white | Bělohorská, both rows from Drinopol to the junction by the Královka loop, 35 lamps | 24 December (dark), sent on 2 January (lit) |
+| fountain of eight stars, warm white | Senovážné náměstí, six columns; Jindřišská by the tower, four | 6 and 24 December, sent on 2 January |
+| band with two stars | Havlíčkova, five masts | sent on 2 January |
+| arc of five stars, cold white | Palmovka and Novákových, two lamps | 24 November, 4 December |
+| three stars | Masarykovo nábřeží, one lamp | 23 December (dark: its light is taken to be cold white) |
+| kite of scrolls, white and blue; two butterflies, blue | Kobylisy, Pod Sídlištěm | 3 December |
+| carp with a crown | Seifertova, where St Nicholas hangs now: drawn, not hung | 8 December 2025 |
+| wave with three snowflakes | Hartigova, where a ribbon hangs now: drawn, not hung | 22 November 2025 |
 
-- The comet, the two angels and the bell look like children's drawings bent in rope: someone's own work. `src/xmasModels.js`
-  draws figures of the same kind and size anew and follows none of their lines.
-- Not known: how many more hang along Hartigova (the photos show four masts), what other streets have, the day they go dark.
-  The masts of the girl and the bell come from the photo's own position, which strays some 15 m.
+- The comet, the two angels, the bell and Seifertova's seven look like children's drawings bent in rope: someone's own work.
+  `src/xmasModels.js` draws figures of the same kind and size anew and follows none of their lines.
+- A mast's figure changes between winters (two are known to have). It has the newest winter's.
+- The photos show the lamps of Jindřišská by the tower as tall columns with a level arm and those by Palmovka as swan-necks,
+  where the rules by place give a low post; the arm of Havlíčkova's southern lamp reaches over the tram street, not the nearest
+  carriageway. Those seven facts carry the lamp's type or heading (`lamp`, `heading`).
+- Not known: how many more hang along Hartigova (the photos show seven masts) and Bělohorská west of Drinopol, what other
+  streets have, the day they go dark. The masts of the girl, the bell, the ribbon by Chmelnice and the arc of Novákových come
+  from the photo's own position, which strays some 15 m.
+- Seen and not drawn: a small star on a lamp of Strossmayerovo náměstí (24 November) and a snowflake on a wire over Lazarská.
 - Which lamp has which is `christmasLights` in `data/truth.json`. The game shows them from the first Sunday of Advent to
   6 January, by day as after dark (`src/season.js`, the maintainer on 30 December 2026, #1640).
 
@@ -163,3 +180,19 @@ Metres and degrees. `tools/test_street_lamps.py` compares each value with `DIM` 
 | `angel` | `[4.5, 6.7, 2.3]` | M | Hartigova, 29 November and 6 December |
 | `girl` | `[4.6, 7.0, 1.5]` | M | Hartigova, 6 December |
 | `bell` | `[3.05, 5.35, 1.75]` | E | Hartigova, 3 December: a close-up only, its height by the mast's step |
+| `tree` | `[3.65, 6.25, 1.55]` | M | Seifertova, 23 and 24 December: between the mast's foot and its top, as the next five |
+| `gift` | `[4.7, 7.1, 1.5]` | M | the same |
+| `reindeer` | `[4.35, 6.7, 2.1]` | M | the same |
+| `snowman` | `[3.9, 6.45, 2.0]` | M | the same |
+| `nicholas` | `[4.2, 6.6, 1.35]` | M | the same |
+| `church` | `[4.5, 7.1, 1.7]` | M | the same |
+| `carp` | `[4.2, 6.55, 1.3]` | M | Seifertova, 8 December 2025 |
+| `ribbon` | `[3.0, 5.95, 1.1]` | M | Hartigova, 6 December |
+| `wave` | `[3.0, 5.95, 1.1]` | E | Hartigova, 22 November 2025: as large as the ribbon |
+| `sheaf` | `[3.6, 6.8, 1.15]` | M | Bělohorská, sent on 2 January |
+| `fountain` | `[3.95, 5.85, 1.35]` | M | Senovážné náměstí, 24 December |
+| `arc` | `[4.3, 7.15, 1.1]` | M | Palmovka, 24 November |
+| `trio` | `[3.55, 5.3, 0.85]` | M | Masarykovo nábřeží, 23 December |
+| `band` | `[3.5, 5.8, 1.05]` | M | Havlíčkova, sent on 2 January |
+| `kite` | `[3.1, 5.8, 1.0]` | M | Kobylisy, 3 December; as far out on the mast's other side |
+| `butterfly` | `[4.5, 7.2, 1.05]` | M | the same |

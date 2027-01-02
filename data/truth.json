@@ -54128,7 +54128,7 @@
   ]
  },
  "christmasLights": {
-  "note": "The Christmas figures of light rope on the lamp masts in Advent (tools/lamp_types.py figures, src/xmasModels.js), where a photo shows one (#1089): `street` with `lamp`, every lamp of that type along it, or `at` [x, y] (city frame, m), the one lamp there. More of them hang along Hartigova than the photos show.",
+  "note": "The Christmas figures of light rope on the lamp masts in Advent (tools/lamp_types.py figures, src/xmasModels.js), where a photo shows one (#1089): `street` with `lamp`, every lamp of that type along it (`within` [x0, y0, x1, y1], the part of it the photos speak for, `reach`, at most so many m from its line, 16 unless given; of two records under 10 m apart one), or `at` [x, y] (city frame, m), the one lamp there, with `lamp`, its type, and `heading`, the compass way its arm points, where the photo shows others than the rules give. A mast has the figure of the newest winter seen there.",
   "figures": [
    {
     "id": "xmas-na-porici",
@@ -54172,6 +54172,297 @@
     ],
     "figure": "bell",
     "source": "the maintainer's photo of 2026-12-03, unlit; the mast by the photo's own position, which strays some 15 m"
+   },
+   {
+    "id": "xmas-seifertova-reindeer",
+    "at": [
+     1621.28,
+     -494.4
+    ],
+    "figure": "reindeer",
+    "source": "the maintainer's photos of 2026-11-29, 2026-12-12, 2026-12-23 and 2026-12-24, lit"
+   },
+   {
+    "id": "xmas-seifertova-snowman",
+    "at": [
+     1600.12,
+     -468.77
+    ],
+    "figure": "snowman",
+    "source": "the maintainer's photos of 2026-11-29, 2026-12-12, 2026-12-23 and 2026-12-24, lit"
+   },
+   {
+    "id": "xmas-seifertova-tree",
+    "at": [
+     1673.91,
+     -511.17
+    ],
+    "figure": "tree",
+    "source": "the maintainer's photos of 2026-11-29, 2026-12-12, 2026-12-23 and 2026-12-24, lit"
+   },
+   {
+    "id": "xmas-seifertova-gift",
+    "at": [
+     1704.09,
+     -501.85
+    ],
+    "figure": "gift",
+    "source": "the maintainer's photos of 2026-11-29, 2026-12-12, 2026-12-23 and 2026-12-24, lit"
+   },
+   {
+    "id": "xmas-seifertova-nicholas",
+    "at": [
+     1714.66,
+     -524.47
+    ],
+    "figure": "nicholas",
+    "source": "the maintainer's photos of 2026-11-29, 2026-12-12, 2026-12-23 and 2026-12-24, lit; the carp with a crown hung here on 2025-12-08"
+   },
+   {
+    "id": "xmas-seifertova-church",
+    "at": [
+     1732.43,
+     -510.96
+    ],
+    "figure": "church",
+    "source": "the maintainer's photos of 2026-11-29, 2026-12-12, 2026-12-23 and 2026-12-24, lit"
+   },
+   {
+    "id": "xmas-hartigova-ribbon-1",
+    "at": [
+     3831.19,
+     -49.28
+    ],
+    "figure": "ribbon",
+    "source": "the maintainer's photo of 2026-12-06; a wave with three snowflakes hung here on 2025-11-22"
+   },
+   {
+    "id": "xmas-hartigova-ribbon-2",
+    "at": [
+     3691.28,
+     -68.73
+    ],
+    "figure": "ribbon",
+    "source": "the maintainer's photo of 2026-12-06"
+   },
+   {
+    "id": "xmas-hartigova-ribbon-3",
+    "at": [
+     4536.93,
+     -36.57
+    ],
+    "figure": "ribbon",
+    "source": "the maintainer's photo of 2026-12-01; the mast by the photo's own position, which strays some 15 m"
+   },
+   {
+    "id": "xmas-belohorska",
+    "street": "Bělohorská",
+    "lamp": "crook",
+    "within": [
+     -3633,
+     80,
+     -3040,
+     200
+    ],
+    "reach": 8,
+    "figure": "sheaf",
+    "source": "the maintainer's photos of 2026-12-24 (unlit) and those sent on 2027-01-02 (lit): on every lamp of both rows from Drinopol to the junction by the Královka loop, none east of it; what hangs farther west is not seen"
+   },
+   {
+    "id": "xmas-senovazne-1",
+    "at": [
+     847.1,
+     -270.75
+    ],
+    "figure": "fountain",
+    "source": "the maintainer's photos of 2026-12-06 and 2026-12-24 and those sent on 2027-01-02"
+   },
+   {
+    "id": "xmas-senovazne-2",
+    "at": [
+     823.02,
+     -275.59
+    ],
+    "figure": "fountain",
+    "source": "the maintainer's photos of 2026-12-06 and 2026-12-24 and those sent on 2027-01-02"
+   },
+   {
+    "id": "xmas-senovazne-3",
+    "at": [
+     797.71,
+     -280.69
+    ],
+    "figure": "fountain",
+    "source": "the maintainer's photos of 2026-12-06 and 2026-12-24 and those sent on 2027-01-02"
+   },
+   {
+    "id": "xmas-senovazne-4",
+    "at": [
+     772.67,
+     -285.99
+    ],
+    "figure": "fountain",
+    "source": "the maintainer's photos of 2026-12-06 and 2026-12-24 and those sent on 2027-01-02"
+   },
+   {
+    "id": "xmas-senovazne-5",
+    "at": [
+     662.5,
+     -293.68
+    ],
+    "figure": "fountain",
+    "source": "the maintainer's photos of 2026-12-06 and 2026-12-24 and those sent on 2027-01-02"
+   },
+   {
+    "id": "xmas-senovazne-6",
+    "at": [
+     645.47,
+     -301.05
+    ],
+    "figure": "fountain",
+    "source": "the maintainer's photos of 2026-12-06 and 2026-12-24 and those sent on 2027-01-02"
+   },
+   {
+    "id": "xmas-jindrisska-1",
+    "at": [
+     624.42,
+     -313.85
+    ],
+    "lamp": "level",
+    "figure": "fountain",
+    "source": "the maintainer's photos of 2026-12-06 and 2026-12-24 and those sent on 2027-01-02: a tall column with a level arm"
+   },
+   {
+    "id": "xmas-jindrisska-2",
+    "at": [
+     602.84,
+     -327.12
+    ],
+    "lamp": "level",
+    "figure": "fountain",
+    "source": "the maintainer's photos of 2026-12-06 and 2026-12-24 and those sent on 2027-01-02: a tall column with a level arm"
+   },
+   {
+    "id": "xmas-jindrisska-3",
+    "at": [
+     632.47,
+     -327.6
+    ],
+    "lamp": "level",
+    "figure": "fountain",
+    "source": "the maintainer's photos of 2026-12-06 and 2026-12-24 and those sent on 2027-01-02: a tall column with a level arm"
+   },
+   {
+    "id": "xmas-jindrisska-4",
+    "at": [
+     611.32,
+     -340.47
+    ],
+    "lamp": "level",
+    "figure": "fountain",
+    "source": "the maintainer's photos of 2026-12-06 and 2026-12-24 and those sent on 2027-01-02: a tall column with a level arm"
+   },
+   {
+    "id": "xmas-havlickova-1",
+    "at": [
+     815.9,
+     -0.08
+    ],
+    "heading": 275,
+    "figure": "band",
+    "source": "the maintainer's photos sent on 2027-01-02, lit: the arm reaches over the tram street, west"
+   },
+   {
+    "id": "xmas-havlickova-2",
+    "at": [
+     804.62,
+     60.8
+    ],
+    "figure": "band",
+    "source": "the maintainer's photos sent on 2027-01-02, lit"
+   },
+   {
+    "id": "xmas-havlickova-3",
+    "at": [
+     808.16,
+     106.03
+    ],
+    "figure": "band",
+    "source": "the maintainer's photos sent on 2027-01-02, lit"
+   },
+   {
+    "id": "xmas-havlickova-4",
+    "at": [
+     818.97,
+     42.82
+    ],
+    "figure": "band",
+    "source": "the maintainer's photos sent on 2027-01-02, lit"
+   },
+   {
+    "id": "xmas-havlickova-5",
+    "at": [
+     822.71,
+     84.53
+    ],
+    "figure": "band",
+    "source": "the maintainer's photos sent on 2027-01-02, lit"
+   },
+   {
+    "id": "xmas-palmovka-1",
+    "at": [
+     3943.67,
+     1236.73
+    ],
+    "lamp": "crook",
+    "figure": "arc",
+    "source": "the maintainer's photos of 2026-11-24 and 2026-12-04: a swan-neck lamp"
+   },
+   {
+    "id": "xmas-palmovka-2",
+    "at": [
+     3938.47,
+     1129.65
+    ],
+    "lamp": "crook",
+    "figure": "arc",
+    "source": "the maintainer's photo of 2026-12-04: a swan-neck lamp; the mast by the photo's own position, which strays some 15 m"
+   },
+   {
+    "id": "xmas-masarykovo",
+    "at": [
+     -676.63,
+     -669.17
+    ],
+    "figure": "trio",
+    "source": "the maintainer's photos of 2026-12-23, unlit: taken to shine cold white"
+   },
+   {
+    "id": "xmas-kobylisy-kite",
+    "at": [
+     2760.66,
+     3724.55
+    ],
+    "figure": "kite",
+    "source": "the maintainer's photo of 2026-12-03, lit"
+   },
+   {
+    "id": "xmas-kobylisy-butterfly-1",
+    "at": [
+     2718.02,
+     3732.52
+    ],
+    "figure": "butterfly",
+    "source": "the maintainer's photo of 2026-12-03, lit"
+   },
+   {
+    "id": "xmas-kobylisy-butterfly-2",
+    "at": [
+     2687.81,
+     3737.47
+    ],
+    "figure": "butterfly",
+    "source": "the maintainer's photo of 2026-12-03, lit"
    }
   ]
  },

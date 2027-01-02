@@ -71,9 +71,23 @@ class Types(unittest.TestCase):
         log = lt.assign(f, ROADS, NAMES, street, xmas)
         self.assertEqual(f["groups"][0]["xmas"], ["star", None, "star", "comet", None])   # (none on a second record)
         self.assertEqual((log["xmas"], log["xmas star"]), (3, 2))
+        # one of two records a little apart, the part of the street and the reach of the fact
+        row = {"id": "x", "street": "Lucerny", "lamp": "crook", "figure": "sheaf", "within": [FAR + 300, -20, FAR + 380, 20], "reach": 8}
+        f = layer([(FAR + 310, 6), (FAR + 313, 5), (FAR + 340, 7), (FAR + 360, 9), (FAR + 390, 6)])
+        lt.assign(f, ROADS, NAMES, [], [row])
+        self.assertEqual(f["groups"][0]["xmas"], [None, "sheaf", "sheaf", None, None])
         for wrong in ({"at": [FAR + 60, 7], "figure": "bell"}, {"at": [FAR + 10, 7], "figure": "sob"}):
             with self.assertRaises(ValueError):
                 lt.assign(layer([(FAR + 10, 6)]), ROADS, NAMES, [], [{"id": "z", **wrong}])
+
+    def test_a_figures_photo_names_its_lamps_type_and_way(self):
+        f = layer([(FAR + 10, 40), (FAR + 20, 40), (FAR + 10, 6)])
+        lt.assign(f, ROADS, NAMES, [], [{"id": "a", "at": [FAR + 10, 40], "lamp": "level", "heading": 275, "figure": "fountain"}])
+        g = f["groups"][0]
+        self.assertEqual((g["lamp"], g["lampBy"]), (["level", "park", "crook"], ["fact", "park", "street"]))
+        self.assertEqual((g["heading"][0], g["heading"][2], g["xmas"]), (275, 180, ["fountain", None, None]))
+        with self.assertRaises(ValueError):      # (no figure on a low post)
+            lt.assign(layer([(FAR + 10, 40)]), ROADS, NAMES, [], [{"id": "b", "at": [FAR + 10, 40], "figure": "fountain"}])
 
     def test_the_same_input_gives_the_same_columns(self):
         at = [(FAR + 3 * i % 97, 5 + i % 7) for i in range(60)]

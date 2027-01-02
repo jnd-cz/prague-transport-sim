@@ -20,7 +20,11 @@ export const TITLES = {
   quad: 'four luminaires on an overhead mast (Hlávkův most)', 'lantern-head': 'the lantern on an overhead mast (most Legií)',
   span: 'luminaires on a wire across the street (Vodičkova, Jindřišská)',
 };
-export const FIGURE_TITLES = { star: 'star with two tails (Na Poříčí)', comet: 'comet (Hartigova)', angel: 'flying angel (Hartigova)', girl: 'girl angel (Hartigova)', bell: 'bell (Hartigova)' };
+export const FIGURE_TITLES = { star: 'star with two tails (Na Poříčí)', comet: 'comet (Hartigova)', angel: 'flying angel (Hartigova)', girl: 'girl angel (Hartigova)', bell: 'bell (Hartigova)',
+  tree: 'tree (Seifertova)', gift: 'gift (Seifertova)', reindeer: 'reindeer (Seifertova)', snowman: 'snowman (Seifertova)', nicholas: 'St Nicholas (Seifertova)', church: 'church (Seifertova)',
+  carp: 'carp with a crown (Seifertova, winter 2025)', ribbon: 'ribbon with a snowflake (Hartigova)', wave: 'wave with three snowflakes (Hartigova, autumn 2025)', sheaf: 'sheaf of stars (Bělohorská)',
+  fountain: 'fountain of stars (Senovážné náměstí, Jindřišská)', arc: 'arc of five stars (Palmovka)', trio: 'three stars (Masarykovo nábřeží)', band: 'band with two stars (Havlíčkova)',
+  kite: 'kite of scrolls (Kobylisy)', butterfly: 'butterfly (Kobylisy)' };
 const TYPE = { head: 'crook', 'lantern-head': 'lantern' }, X = -5.6; // (a lamp left of the tracks, its arm over the street)
 
 // the lamps of a sheet: one every 25 m along the street, as records a tile would carry; a wire between houses 24 m apart has two

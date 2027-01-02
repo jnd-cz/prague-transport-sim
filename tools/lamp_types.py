@@ -27,7 +27,8 @@ middle within TURN m, in whole degrees; null where there is none. Lamps on build
 the archive has over a roadway (`wall`).
 `xmas`: the Christmas figure on the lamp's mast or column in Advent, one of FIGURES, where a photo shows it (data/truth.json
 `christmasLights`: a street whose every lamp has one, or a single lamp by its place), else null; src/xmasModels.js draws them.
-What each figure rests on: docs/research/street-lamps.md.
+Where the photo shows that one lamp to be of another type or to turn another way than the rules say, its fact's `lamp` and
+`heading` hold. What each figure rests on: docs/research/street-lamps.md.
 """
 import json
 import math
@@ -46,7 +47,9 @@ TYPES = ("crook", "crook:green", "level", "lantern", "park", *ON_MAST, "span")
 WALL = "light_on_building"
 SUPPORTS = ("catenary_pole", "wall_rosette")
 UNDRAWN = ("none", "light")   # no lamp is drawn: none there, or one nobody has seen whose light is kept (tools/lamp_wires.py UNSEEN)
-FIGURES = ("star", "comet", "angel", "girl", "bell")   # (src/xmasModels.js)
+FIGURES = ("star", "comet", "angel", "girl", "bell", "tree", "gift", "reindeer", "snowman", "nicholas", "church", "carp", "ribbon", "wave",
+           "sheaf", "fountain", "arc", "trio", "band", "kite", "butterfly")   # (src/xmasModels.js)
+APART = 10.0     # m between a street's figures: of two records closer than that, the nearer to its line has one
 HERE = 3.0       # m from a fact's place to its lamp
 ROAD = 12.0      # m from a carriageway's middle: 39,434 of the 59,898 lamps
 TURN = 40.0      # m: a lamp farther from any road turns nowhere
@@ -86,27 +89,35 @@ def nearest(points, at):
 
 
 def fact_types(facts, names, xy):
-    """{index into xy: type} of the lamps along the facts' streets (data/city.names.json's lines, within ALONG m)."""
+    """{index into xy: type} of the lamps along the facts' streets (data/city.names.json's lines, within ALONG m or the fact's
+    own `reach`), or of the one lamp at a fact's place."""
     out = {}
     for f in facts:
         if f["lamp"] not in TYPES:
             raise ValueError(f"streetLamps {f['id']}: {f['lamp']!r} is not one of {TYPES}")
         if f.get("bridgeOnly"):
             continue  # the selected deck alone, after cutting the tiles
+        if "at" in f:
+            d, i = nearest(np.asarray(xy, float).reshape(-1, 2), np.asarray([f["at"]], float))
+            if d[0] > HERE:
+                raise ValueError(f"streetLamps {f['id']}: no lamp within {HERE} m of {f['at']}")
+            out[int(i[0])] = f["lamp"]
+            continue
         P, _ = line_points([(s["p"], 0) for s in names if s["n"] == f["street"]])
         if not len(P):
             raise ValueError(f"streetLamps {f['id']}: no street {f['street']!r} in data/city.names.json")
         d, _ = nearest(P, xy)
         ends = f.get("within")   # ([x0, y0, x1, y1]: the part of the street the photo speaks for)
-        for i in np.nonzero(d <= ALONG)[0]:
+        for i in np.nonzero(d <= f.get("reach", ALONG))[0]:
             if not ends or (ends[0] <= xy[i][0] <= ends[2] and ends[1] <= xy[i][1] <= ends[3]):
                 out[int(i)] = f["lamp"]
     return out
 
 
 def figures(facts, names, xy, lamps):
-    """{index into xy: figure} of the lamps that carry a Christmas figure: the drawn lamps of a fact's type along its street, or
-    the drawn lamp nearest a fact's place. A place without a lamp within HERE m is an error: the archive's point has moved."""
+    """{index into xy: fact} of the lamps that carry a Christmas figure: the drawn lamps of a fact's type along its street, or
+    the drawn lamp nearest a fact's place. A place without a lamp within HERE m is an error: the archive's point has moved; so
+    is a low post, which is no taller than a figure."""
     out = {}
     for f in facts:
         if f["figure"] not in FIGURES:
@@ -116,10 +127,18 @@ def figures(facts, names, xy, lamps):
             i = int(np.argmin(d)) if d else -1
             if i < 0 or d[i] > HERE:
                 raise ValueError(f"christmasLights {f['id']}: no lamp within {HERE} m of {f['at']}")
-            out[i] = f["figure"]
+            hung = [i]
         else:
-            along = fact_types([{"id": f["id"], "street": f["street"], "lamp": f["lamp"]}], names, xy)
-            out.update({i: f["figure"] for i in along if lamps[i] == f["lamp"]})
+            along = [i for i in fact_types([f], names, xy) if lamps[i] == f["lamp"]]
+            P, _ = line_points([(s["p"], 0) for s in names if s["n"] == f["street"]])
+            d, _ = nearest(P, xy)
+            hung = []
+            for i in sorted(along, key=lambda i: (d[i], i)):
+                if all(math.dist(xy[i], xy[j]) >= APART for j in hung):
+                    hung.append(i)
+        if any(lamps[i] == "park" for i in hung):
+            raise ValueError(f"christmasLights {f['id']}: its lamp is a low post")
+        out.update({i: f for i in hung})
     return out
 
 
@@ -151,8 +170,10 @@ def over_roads(groups, features, masts, known, gone, surfaces, town, reading):
 
 def assign(features, roads, names, facts, xmas=(), streets=None):
     """Writes `lamp`, `lampBy`, `mast`, `heading`, `xmas` and `wire` into the lamps' groups of a feature layer; the counts by (type, rule).
+    A Christmas figure's own fact names its one lamp's type and heading where the photo shows others.
     `streets`: (surfaces, town, reading) of tools/lamp_wires.py, without which no lamp hangs and none is left out of a roadway."""
     groups = [g for g in features["groups"] if g["kind"] in KINDS and len(g["id"])]
+    facts = [*facts, *(f for f in xmas if "at" in f and "lamp" in f)]
     log = Counter()
     if not groups:
         return log
@@ -191,8 +212,9 @@ def assign(features, roads, names, facts, xmas=(), streets=None):
     hung = figures(xmas, names, xy, [r[0] for r in rows])
     at = 0
     for g in groups:
-        g["xmas"] = [hung.get(at + i) for i in range(len(g["id"]))]
-        part = rows[at:at + len(g["id"])]
+        mine = [hung.get(at + i, {}) for i in range(len(g["id"]))]
+        g["xmas"] = [f.get("figure") for f in mine]
+        part = [(*r[:3], f.get("heading", r[3]), r[4]) for r, f in zip(rows[at:], mine)]
         at += len(part)
         g["lamp"], g["lampBy"], g["mast"], g["heading"] = ([r[k] for r in part] for k in range(4))
         g["headingFrom"] = "carriageway"
@@ -212,7 +234,7 @@ def assign(features, roads, names, facts, xmas=(), streets=None):
         log["wired"] += len(wire) - 4 if wire else 0
     for f in hung.values():
         log["xmas"] += 1
-        log["xmas " + f] += 1
+        log["xmas " + f["figure"]] += 1
     return log
 
 
