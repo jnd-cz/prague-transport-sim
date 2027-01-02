@@ -499,10 +499,11 @@ def junctions(chs):
             if j <= i:
                 continue
             x = c.line.intersection(chs[j].line)
-            for g in getattr(x, 'geoms', [x]):
-                if g.geom_type != 'Point':
-                    continue  # (an overlap: one track twice, not a crossing)
-                ti, tj = c.line.project(g), chs[j].line.project(g)
+            # (in their order along the track: GEOS lists them in another on Windows and on Linux, and of two within PIN_MERGE of each
+            # other the first is the pin. One 11 cm inside or outside a turnout's zone moved edge 252 by 20 mm, #1618)
+            points = [g for g in getattr(x, 'geoms', [x]) if g.geom_type == 'Point']  # (an overlap: one track twice, not a crossing)
+            for ti, g in sorted(((c.line.project(g), g) for g in points), key=lambda p: p[0]):
+                tj = chs[j].line.project(g)
                 if min(ti, c.length - ti, tj, chs[j].length - tj) > JOIN:
                     crossings.append({'members': [(i, ti), (j, tj)], 'xy': (g.x, g.y)})
     # tracks that touch within their length and do not cross (two curves back to back in a scissors, drawn a millimetre

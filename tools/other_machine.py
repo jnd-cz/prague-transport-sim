@@ -5,21 +5,35 @@
     python -P -E tools/other_machine.py "dtm.py --line 23 raw/dtm/…/ZPS_OPL.gpkg" city_heads.py --seeds 1,2
     python -P -E tools/other_machine.py city_heads.py --what tree        # one of the differences alone
     python -P -E tools/other_machine.py --versions                       # this machine's libraries, processor and BLAS, and what they answer
+    python -P -E tools/other_machine.py --build [CHECKOUT]               # a build's data/ against the published: what is the machine's
+    python -P -E tools/other_machine.py --build --against main --list    # against main's data, every file by name (or a folder)
 
 The same commit built on Windows and on Linux differed in 1,604 of 1,824 files. What differs between two machines with the
-same code and sources, each made here on purpose (`--what`, by default all four; a seed chooses which way each goes):
+same code and sources, each made here on purpose (`--what`, by default all seven; a seed chooses which way each goes):
 
 - `proj`: the last bit of PROJ's results. Its geocentric step works at 6.4e6 m, where a double's last bit is 9.3e-10 m.
 - `libm`: the last bit of sin, cos, tan, atan2, exp, log and numpy's hypot: each system's maths library rounds its own way.
 - `tree`: the order of equal keys in a spatial index (shapely's STRtree, scipy's cKDTree), packed by the compiler's sort.
 - `sort`: the order of equal keys in np.argsort with no kind named: numpy sorts by the processor's vector instructions.
+- `geos`: the last bit of a point's place along a line (shapely's project): GEOS takes its lengths from the system's maths library.
+- `parts`: the order of the parts of what two shapes share, join or leave (intersection, union, difference): the points where two
+  tracks cross come in another order from GEOS on Windows and on Linux. It moved the rail heights by 20 mm.
+- `blas`: the order in which OpenBLAS adds up a product or a solve: its kernel for a processor without AVX (on x86). Two
+  processors with AVX2 run one kernel, so this PC and the laptop differ by OpenBLAS's build alone.
 
 The runs go side by side, each on the checkout's data by hard links in a folder of its own (reports/other-machine/) and with a
 data cache of its own, so nothing kept hides a difference and the checkout's data stays. Exit 1 where a file the step wrote differs.
 Each file's hash as this machine wrote it is printed first: the same command on another machine, on the same data, must print the same.
-Not reached here: what C calls itself, a Python number's `**` (pow) and the sines and roots inside GEOS. Write a square as a
+Not reached here: what C calls itself, a Python number's `**` (pow) and GEOS's other sines and roots. Write a square as a
 product (tools/track_profile.py _sq) and a length as tools/ties.py hypot; `--versions` tells whether two machines' pow agree.
-A step passes alone when it reads what another machine would have read alike: check the steps before it too."""
+A step passes alone when it reads what another machine would have read alike: check the steps before it too.
+
+`--build` sorts a build's files against the published ones (data/MANIFEST.json, from the machine's cache) into three: the same;
+the machine's alone, every difference of a kind no change of the sources or tools makes by itself (KINDS: the line ends, an
+archive's headers, digits beyond a micrometre, records or triangles in another order, a stated rounding at the half, the build
+ids and sizes that follow from another file); and content, with what differs in it. It reads only. Exit 1 where content differs.
+What it calls content can still be a machine's: a rule that took another way at a threshold moves metres. Such a cause has to
+be fixed in its tool, and the simulated machine above finds it."""
 import argparse
 import collections
 import concurrent.futures
@@ -28,6 +42,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -35,8 +50,9 @@ import sys
 import sysconfig
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
 OUT = os.path.join(ROOT, "reports", "other-machine")
-WHAT = ("proj", "libm", "tree", "sort")
+WHAT = ("proj", "libm", "tree", "sort", "geos", "parts", "blas")
 ENV = "TRAM_OTHER_MACHINE"     # (what differs in a child of run(), read by its sitecustomize)
 METRE, DEGREE = 2.0 ** -30, 2.0 ** -46    # the last bit of a double at 6.4e6 (m), and at 50 or 14 degrees (its double)
 LINKED = ("ortho-tiles", "city-terrain")  # the cache's folders a run takes as they are: fetched photos, the city's mesh
@@ -217,11 +233,58 @@ def _sort(seed):
     np.argsort = argsort
 
 
+def _geos(seed):
+    """A place along a line off by the last bit, a whole number too: it is a sum of roots. The line's two ends stay."""
+    import numpy as np
+    import shapely
+    import shapely.linear
+    plain = shapely.line_locate_point
+
+    def locate(line, other, normalized=False, **k):
+        r = plain(line, other, normalized=normalized, **k)
+        s = _way(r, seed + 40)
+        end = (np.equal(r, 0) | np.equal(r, 1.0 if normalized else shapely.length(line)) | ~np.isfinite(r))
+        v = np.where(end | (s == 0), r, np.nextafter(r, np.where(s > 0, np.inf, -np.inf)))
+        return v if np.ndim(r) else np.float64(v)
+    shapely.line_locate_point = shapely.linear.line_locate_point = locate
+
+
+def _parts(seed):
+    """The parts of a set operation's result in another order; points, lines and areas stay apart, as GEOS gives them."""
+    import numpy as np
+    import shapely
+    from shapely.geometry.base import BaseGeometry
+
+    def mix(g):
+        if g is None or g.geom_type not in ("MultiPoint", "MultiLineString", "MultiPolygon", "GeometryCollection") or len(g.geoms) < 2:
+            return g
+        parts = list(g.geoms)
+        by = np.random.default_rng(seed + len(parts)).permutation(len(parts))
+        return type(g)([parts[i] for i in sorted(range(len(parts)), key=lambda i: (-shapely.get_dimensions(parts[i]), by[i]))])
+
+    def mixed(f):
+        def g(*a, **k):
+            r = f(*a, **k)
+            if r is None or isinstance(r, BaseGeometry):
+                return mix(r)
+            out = np.empty(r.shape, object)
+            for i in np.ndindex(r.shape):
+                out[i] = mix(r[i])
+            return out
+        return g
+    for n in ("intersection", "union", "difference", "symmetric_difference"):    # (a shape's own method goes past shapely's function)
+        setattr(BaseGeometry, n, mixed(getattr(BaseGeometry, n)))
+        setattr(shapely, n, mixed(getattr(shapely, n)))
+    for n in ("union_all", "unary_union", "intersection_all"):
+        setattr(shapely, n, mixed(getattr(shapely, n)))
+
+
 def become(what):
     """This process on the other machine: `what` "proj,tree:2" (what differs, the seed). Before any tool is imported."""
     names, _, seed = what.partition(":")
     for n in names.split(","):
-        {"proj": _proj, "libm": _libm, "tree": _tree, "sort": _sort}[n](int(seed or 1))
+        if n != "blas":    # (OpenBLAS reads its kernel's name as it loads: run())
+            {"proj": _proj, "libm": _libm, "tree": _tree, "sort": _sort, "geos": _geos, "parts": _parts}[n](int(seed or 1))
 
 
 # ---------------------------------------------------------------- the runs
@@ -287,6 +350,8 @@ def run(exe, folder, steps, what, cache, root=ROOT):
         if os.path.isdir(a := os.path.join(os.environ["TRAMDATA_CACHE"], n)):
             link(a, os.path.join(cache, n))
     env = {"OPENBLAS_NUM_THREADS": "1", **os.environ, "TRAMDATA_CACHE": cache, "PYTHONIOENCODING": "utf-8", ENV: what}
+    if "blas" in what.partition(":")[0].split(","):
+        env["OPENBLAS_CORETYPE"] = "Nehalem"
     was = files(os.path.join(folder, "data"))
     for st in steps:
         tool, *args = shlex.split(st)
@@ -342,6 +407,277 @@ def differs(p, q):
     walk(json.loads(a), json.loads(b), st)
     return (f"{st['numbers']} numbers (the most by {st['most']:.3g}) and {st['other']} others: " + "; ".join(v[:110] for v in st["at"][:4])
             if st["at"] else "the same values, written another way")
+
+
+# ---------------------------------------------------------------- a build against the published data
+# what two machines make otherwise from the same sources and code, each with the words the report says it in
+KINDS = {"ends": "line ends", "archive": "the archive's headers", "digits": "last digits", "order": "the order", "half": "rounded at the half",
+         "ids": "build ids and sizes that follow from other files", "time": "how long the build took"}
+ID = re.compile(r"[0-9a-f]{8,64}(\.[0-9a-f]+)?")      # (a CRC-32, a digest, a key with the place's own)
+FOLLOW = {"bytes", "offset", "digest"}               # (a packed file's table: it follows what is packed)
+DIGITS = 1e-6                                        # m: what PROJ's last bit moves is 1e-8 m at most
+# A stored whole number that stands on a rounded place, where two machines may fall on either side of the half by one
+# (docs/knowledge.md, #1618): OSM's nodes in mm (about 0.7 of 1.2 million a build) and the edges' lengths from them.
+HALF = {"city.footways.json": re.compile(r"/(nodes/xy|edges/(length|xy))(/\d+)+"), "city.roads.json": re.compile(r"/(nodes/xy|edges/(length|xy))(/\d+)+")}
+
+
+def tell(a, b, st, name="", at=""):
+    """walk() by kind: the differences of two JSON values into st, by KINDS and `content`, with the first places of content."""
+    if type(a) is type(b) and a == b:
+        return
+    num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)  # noqa: E731
+    if isinstance(a, dict) and isinstance(b, dict):
+        for k in sorted(a.keys() ^ b.keys()):
+            if ID.fullmatch(k):
+                st["ids"] += 1
+            else:
+                _content(st, f"{at}/{k} on one side")
+        for k in sorted(a.keys() & b.keys()):
+            if k in FOLLOW and a[k] != b[k] and not isinstance(a[k], (dict, list)):
+                st["ids"] += 1
+            elif k == "seconds" and a[k] != b[k]:
+                st["time"] += 1
+            else:
+                tell(a[k], b[k], st, name, f"{at}/{k}")
+    elif isinstance(a, list) and isinstance(b, list):
+        if len(a) == len(b) and a and isinstance(a[0], (dict, list)):
+            one, two = ([json.dumps(v, sort_keys=True) for v in w] for w in (a, b))
+            if sorted(one) == sorted(two):
+                st["order"] += sum(x != y for x, y in zip(one, two))
+                return
+        if len(a) != len(b):
+            _content(st, f"{at} {len(a)} / {len(b)} entries")
+        for i, (x, y) in enumerate(zip(a, b)):
+            if x != y:
+                tell(x, y, st, name, f"{at}/{i}")
+    elif num(a) and num(b):
+        if a == b:    # (1 and 1.0)
+            return
+        if abs(a - b) < DIGITS:
+            st["digits"] += 1
+        elif isinstance(a, int) and isinstance(b, int) and abs(a - b) == 1 and name in HALF and HALF[name].fullmatch(at):
+            st["half"] += 1
+        else:
+            st["numbers"] += 1
+            st["most"] = max(st["most"], abs(a - b))
+            _content(st, f"{at} {a} / {b}")
+    elif isinstance(a, str) and isinstance(b, str) and ID.fullmatch(a) and ID.fullmatch(b):
+        st["ids"] += 1
+    else:
+        _content(st, f"{at} {str(a)[:40]!r} / {str(b)[:40]!r}")
+
+
+def _content(st, what):
+    st["content"] += 1
+    if len(st["at"]) < 4:
+        st["at"].append(what[:110])
+
+
+def _ground(a, b, st):
+    """Two tiles' ground, each (bytes, layout): the same triangles in another order, or how many differ and how far the
+    vertices at one place lie apart."""
+    import numpy as np
+    import network
+    sides = []
+    for p, layout in (a, b):
+        V, tris, area = network.decode_tile(p, layout)
+        V, rows = np.rint(V * 1000).astype(np.int64), []
+        for i, (c, f) in enumerate(sorted(tris.items())):
+            T = V[f].reshape(-1, 3, 3)
+            turn = np.argsort(T[:, :, 0] * 10 ** 9 + T[:, :, 1], axis=1, kind="stable")    # (a triangle is the same from any corner)
+            names, under = np.unique(np.append(area[c].astype(str), "") if c in area else [""], return_inverse=True)
+            ids = np.array([int(hashlib.sha256(n.encode()).hexdigest()[:12], 16) for n in names])[under][:len(T)] if c in area else np.zeros(len(T), np.int64)
+            rows.append(np.column_stack([np.full(len(T), i), ids, np.take_along_axis(T, turn[:, :, None], 1).reshape(-1, 9)]))
+        rows = np.ascontiguousarray(np.vstack(rows))
+        sides.append((collections.Counter(rows.view(f"V{rows.shape[1] * 8}").ravel().tolist()), {(x, y): z for x, y, z in V.tolist()}))
+    (ta, za), (tb, zb) = sides
+    if ta == tb:
+        st["order"] += 1
+        return
+    up = [abs(z - zb[k]) for k, z in za.items() if k in zb and zb[k] != z]
+    st["most"] = max(st["most"], max(up, default=0) / 1000)
+    _content(st, f"{sum((ta - tb).values())} / {sum((tb - ta).values())} triangles, {len(up)} vertices higher or lower, by {max(up, default=0)} mm at most")
+
+
+def _packed(a, b, st, name):
+    """Two packed files of one kind (tile_file.pack), each layer in them on its own: its header by tell(), its payload as bytes."""
+    import tile_file
+    (ha, pa), (hb, pb) = tile_file.unpack(a), tile_file.unpack(b)
+    if ha.get("layer") == "ground":
+        tell({k: v for k, v in ha.items() if k != "layout"}, {k: v for k, v in hb.items() if k != "layout"}, st, name)
+        if pa != pb or ha["layout"] != hb["layout"]:
+            _ground((pa, ha["layout"]), (pb, hb["layout"]), st)
+        return
+    if "sections" in ha and "sections" in hb:
+        tell(*({k: v for k, v in h.items() if k != "sections"} for h in (ha, hb)), st, name)
+        la, lb = tile_file.sections(a), tile_file.sections(b)
+        for k in sorted(la.keys() | lb.keys()):
+            if k not in la or k not in lb:
+                _content(st, f"{k} on one side")
+            elif la[k] != lb[k]:
+                was = st["content"]
+                _packed(la[k], lb[k], st, name)
+                if st["content"] > was:
+                    st["layers"].append(k)
+        return
+    tell(ha, hb, st, name, "/" + str(ha.get("layer", "")))
+    if pa != pb:
+        _content(st, f"{ha.get('layer')}: {len(pa):,} / {len(pb):,} bytes")
+
+
+def _line_ground(a, b, st, one, two):
+    """Two lines' ground files by their layouts (lineN.ground.json), tile by tile."""
+    ta, tb = ({v["name"]: (bytes_[v["offset"]:v["offset"] + v["bytes"]], v["layout"]) for v in layout["tiles"]} for bytes_, layout in ((a, one), (b, two)))
+    for n in sorted(ta.keys() ^ tb.keys()):
+        _content(st, f"{n} on one side")
+    for n in sorted(ta.keys() & tb.keys()):
+        if ta[n] != tb[n]:
+            was = len(st["at"])
+            _ground(ta[n], tb[n], st)
+            st["at"][was:] = [f"{n}: {v}" for v in st["at"][was:]]
+
+
+def _streets(a, b, st, one, two):
+    """Two street surfaces by their indexes (*.streets.json): the cells that are higher, lower or in another mask."""
+    import zlib
+    import numpy as np
+    cells = apart = 0
+    sq = [{(s["i"], s["j"]): s for s in v["squares"]} for v in (one, two)]
+    for k in sorted(sq[0].keys() ^ sq[1].keys()):
+        _content(st, f"square {k} on one side")
+    for k in sorted(sq[0].keys() & sq[1].keys()):
+        parts = [buf[s[k]["offset"]:s[k]["offset"] + s[k]["bytes"]] for buf, s in ((a, sq[0]), (b, sq[1]))]
+        if parts[0] == parts[1]:
+            continue
+        z = []
+        for part, s, v in zip(parts, sq, (one, two)):
+            n = v["side"] ** 2
+            nb, raw = (n + 7) // 8, zlib.decompress(part)
+            mask = np.unpackbits(np.frombuffer(raw, np.uint8, 2 * nb)).reshape(2, -1)[:, :n].astype(bool)
+            h = np.full((2, n), np.nan)
+            h[mask] = np.cumsum(np.frombuffer(raw, np.int16, int(mask.sum()), 2 * nb).astype(np.int64)) * s[k]["scale"] + s[k]["base"]
+            z.append(h)
+        d = np.abs(z[0] - z[1])
+        mask = np.isnan(z[0]) != np.isnan(z[1])
+        cells, apart = cells + int((d > 1e-4).sum()), apart + int(mask.sum())
+        st["most"] = max(st["most"], float(np.nanmax(np.append(d, 0))))
+    if cells or apart:
+        _content(st, f"{cells:,} cells higher or lower, {apart:,} on one side alone")
+        st["content"] = cells + apart
+    else:
+        st["ids"] += 1    # (the heights by another base or scale)
+
+
+def sort_out(p, q, name, sides=None):
+    """File q (a build's) against p (the published), into a Counter by KINDS and `content` ({} for the same bytes), with `at`
+    (the first places of content), `most` (the largest step of a number in it) and `layers` (a tile's with content). `sides`:
+    the two files that say how this one is packed."""
+    st = collections.Counter()
+    with open(p, "rb") as f, open(q, "rb") as g:
+        a, b = f.read(), g.read()
+    if a == b:
+        return st
+    st["most"], st["at"], st["layers"] = 0.0, [], []
+    if name.endswith(".json"):
+        if a.replace(b"\r\n", b"\n") == b.replace(b"\r\n", b"\n"):
+            st["ends"] += 1
+            return st
+        st["ends"] += (b"\r\n" in a) != (b"\r\n" in b)
+        tell(json.loads(a), json.loads(b), st, name)
+        if not any(st[k] for k in (*KINDS, "content")):
+            _content(st, "the same values, written another way")
+    elif name.endswith(".zip"):
+        import zipfile
+        with zipfile.ZipFile(p) as x, zipfile.ZipFile(q) as y:
+            one, two = ([(i.filename, i.CRC, i.file_size, i.date_time) for i in z.infolist()] for z in (x, y))
+        if one == two:
+            st["archive"] += 1
+        else:
+            _content(st, f"members {sorted({v[0] for v in set(one) ^ set(two)})[:6]}")
+    elif name.startswith("tiles/"):
+        _packed(a, b, st, name)
+    elif sides:
+        two = []
+        for s in sides:
+            with open(s, encoding="utf-8") as f:
+                two.append(json.load(f))
+        (_line_ground if name.endswith("ground.bin") else _streets)(a, b, st, *two)
+    else:
+        _content(st, f"{len(a):,} / {len(b):,} bytes, not read further")
+    return st
+
+
+PACKED = re.compile(r"(line\d+\.ground|(line\d+|city)\.streets)\.bin")    # (read by the .json beside it)
+
+
+def _sorted_out(job):
+    return job[2], sort_out(*job)
+
+
+def build(folder, against=None, everything=False, jobs=4):
+    """Print a build's data/ (a checkout's) against the published; the number of files with other content."""
+    import data_reference as dr
+    import snapshot
+    plain = os.path.join(against, "data") if against and os.path.isdir(os.path.join(against, "data")) else against if against and os.path.isdir(against) else None
+    data = os.path.join(folder, "data")
+    mine = set(snapshot.data_names(data))
+    if plain:
+        theirs, where = set(snapshot.data_names(plain)), lambda n: os.path.join(plain, n)
+    else:
+        man = dr.manifest(folder, against)
+        theirs = set(man["files"])
+
+        def where(n):
+            return str(dr.published(folder, n, man))
+    todo, res, lost = [], {}, []
+    for n in sorted(mine & theirs):
+        q = os.path.join(data, n)
+        if not plain and os.path.getsize(q) == man["files"][n]["size"] and dr.digest(q) == man["files"][n]["sha256"]:
+            res[n] = collections.Counter()
+            continue
+        try:
+            todo.append((where(n), q, n))
+        except FileNotFoundError:
+            lost.append(n)
+    todo = [(*j, (where(j[2][:-3] + "json"), j[1][:-3] + "json")) if PACKED.fullmatch(j[2]) else j for j in todo]
+    with concurrent.futures.ProcessPoolExecutor(jobs) as ex:
+        res.update(ex.map(_sorted_out, sorted(todo, key=lambda j: -os.path.getsize(j[1]))))    # (the largest first)
+    groups = collections.defaultdict(list)
+    for n, st in res.items():
+        groups["tiles/*" + n[n.index("."):] if n.startswith("tiles/") else n].append((n, st))
+    say, count = lambda st: ", ".join(f"{w} {st[k]:,}" if k not in ("ends", "archive") else w for k, w in KINDS.items() if st[k]), collections.Counter()  # noqa: E731
+    out = {"content": [], "machine": []}
+    for g, rows in sorted(groups.items()):
+        kinds = [("content" if st["content"] else "machine" if st else "same") for _, st in rows]
+        count.update(kinds)
+        if len(rows) == 1 or everything:
+            for (n, st), k in zip(rows, kinds):
+                if k != "same":
+                    also = say(st)
+                    out[k].append(f"  {n}: " + (also if k == "machine" else f"{st['content']:,} differences of content (the largest step of a number {st['most']:.3g})"
+                                                + (f"; besides, {also}" if also else "") + "\n      " + "; ".join(st["at"])))
+            continue
+        for k in ("machine", "content"):
+            part = [st for (_, st), v in zip(rows, kinds) if v == k]
+            if not part:
+                continue
+            both = collections.Counter()
+            for st in part:
+                both.update({x: bool(st[x]) for x in KINDS})
+                both.update("in " + x for x in set(st["layers"]))
+            what = ", ".join(f"{w} in {both[x]:,}" for x, w in KINDS.items() if both[x])
+            layers = ", ".join(f"{x[3:]} {v:,}" for x, v in both.most_common() if x.startswith("in "))
+            out[k].append(f"  {g}: {len(part):,} of {len(rows):,} files" + (f"; layers {layers}" if layers else "") + (f"; {what}" if what else "")
+                          + (f"; the largest step {max(st['most'] for st in part):.3g}" if k == "content" and max(st["most"] for st in part) else ""))
+    for n in sorted(mine ^ theirs):
+        out["content"].append(f"  {n}: {'only in this build' if n in mine else 'only in the published data'}")
+    print(f"{os.path.abspath(folder)} against {against or 'data/MANIFEST.json'}: {len(res):,} files compared")
+    print(f"the same: {count['same']:,}")
+    print(f"the machine's alone: {count['machine']:,}", *out["machine"], sep="\n")
+    print(f"content differs: {count['content'] + len(mine ^ theirs):,}", *out["content"], sep="\n")
+    if lost:
+        print(f"not compared, the published file is not in the cache: {len(lost):,} ({', '.join(lost[:4])})")
+    return count["content"] + len(mine ^ theirs) + len(lost)
 
 
 def versions():
@@ -405,7 +741,14 @@ def main(argv=None):
     ap.add_argument("--share", default="5,1", help="GB,cores each run takes in the heavy queue (%(default)s)")
     ap.add_argument("--expect", default=None, help="its time for the queue, e.g. 5m")
     ap.add_argument("--versions", action="store_true", help="this machine's libraries, processor and BLAS, and a hash of what each answers")
+    ap.add_argument("--build", nargs="?", const=ROOT, metavar="CHECKOUT", help="a checkout's data/ against the published (default: this one)")
+    ap.add_argument("--against", help="with --build: a git revision whose manifest to take, or a checkout or data folder (default: the checkout's own manifest)")
+    ap.add_argument("--list", action="store_true", help="with --build: every tile's file by name")
     a = ap.parse_args(argv)
+    if a.build:
+        if hasattr(sys.stdout, "reconfigure"):
+            sys.stdout.reconfigure(encoding="utf-8")
+        return 1 if build(a.build, a.against, a.list) else 0
     if a.versions:
         for k, v in {**versions(), **answers()}.items():
             print(f"{k:16} {v}")
@@ -443,5 +786,4 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, os.path.join(ROOT, "tools"))
     sys.exit(main())

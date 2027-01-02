@@ -104,6 +104,21 @@ class Assembly(unittest.TestCase):
         self.assertLess(abs(a.z_at(100)[0] - b.z_at(100)[0]), .01)
         self.assertEqual(summary['crossings_apart'], [])
 
+    def test_two_tracks_crossing_twice_meet_in_the_same_order_whatever_geos_says(self):
+        from shapely.geometry import MultiPoint
+        from shapely.geometry.base import BaseGeometry
+        cut = BaseGeometry.intersection
+
+        def backwards(self, other, *k):
+            x = cut(self, other, *k)
+            return MultiPoint(list(x.geoms)[::-1]) if x.geom_type == 'MultiPoint' else x
+        chs = [chain([(0, 0), (200, 0)], lambda s: 100.0), chain([(0, -5), (60, 5), (120, -5), (200, 5)], lambda s: 100.0)]
+        found = lh.junctions(chs)[2]
+        with mock.patch.object(BaseGeometry, 'intersection', backwards):
+            self.assertEqual(lh.junctions(chs)[2], found)
+        at = [g['members'][0][1] for g in found]
+        self.assertEqual((len(at), at), (3, sorted(at)))
+
     def test_track_over_another_is_not_pinned(self):
         a = chain([(0, 0), (200, 0)], lambda s: 100.0)
         b = chain([(100, -100), (100, 100)], lambda s: 106.0)

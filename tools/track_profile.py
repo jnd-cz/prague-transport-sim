@@ -249,26 +249,85 @@ def banded_profile(s, z, rmin, tol, weight=None, smooth=SMOOTH):
     return {'z':f,'fits':fits,'excess':excess.tolist(),'min_radius':min(implied_radii(s,f),default=math.inf)}
 
 
-def whittaker(s, z, wavelength, order=3, robust=.2):
-    """Heights smoothed by a penalty on their `order`-th difference: a wave of `wavelength` m is halved, shorter ones go,
-    longer ones stay. With order 3 a straight grade and a constant vertical curve are left as they are: grades and
-    curves are what a track is built of (#358). A point further than `robust` m from the curve stops pulling it (Tukey)."""
-    n = len(z)
-    z = np.asarray(z, dtype=float)
-    if n <= order + 1:
-        return z.copy()
-    pos, D = np.asarray(s, dtype=float), np.eye(n)
-    for k in range(order):
+def _thirds(s, z):
+    """The third divided differences of an uneven s: each row's four coefficients, [4][n-3], and the differences of z."""
+    pos = np.asarray(s, dtype=float)
+    C, d = [np.ones(len(pos))], np.asarray(z, dtype=float)
+    for k in range(3):
         h = (pos[k + 1:] - pos[:-k - 1]) / (k + 1)
-        D = (D[1:] - D[:-1]) / h[:, None]
-    P = (wavelength / (2 * math.pi)) ** (2 * order) * D.T @ D
-    w, f, i = np.ones(n), z, np.arange(n)
+        zero = np.zeros(len(h))
+        C = [((C[j - 1][1:] if j else zero) - (C[j][:-1] if j < len(C) else zero)) / h for j in range(len(C) + 1)]
+        d = (d[1:] - d[:-1]) / h
+    return C, d
+
+
+def _smoothest(w, C, d):
+    """The x with the least sum (w x)^2 + sum (C x + d)^2, C's row i on x[i..i+3], by Givens rotations row by row.
+
+    Plain numbers with + - * / and sqrt alone, which every machine rounds alike. The dense solve of (w^2 + C^T C) x = -C^T d
+    before it answered by the order in which the processor's BLAS adds up, 7.5e-10 m apart between two kernels (#1618), and
+    took every core for it. This is O(n), and within 1e-12 m of an exact solve where points lie a tenth of a millimetre
+    apart, where the dense one was 20 mm off (the tracks' own points lie 2.6 m apart and more: it had no such error there)."""
+    sqrt, n = math.sqrt, len(w)
+    w, d, (C0, C1, C2, C3) = w.tolist(), d.tolist(), (c.tolist() for c in C)
+    R = []    # (row i of the triangle: x[i..i+3]'s coefficients and the right side)
+    a0 = a1 = a2 = aq = b0 = b1 = bq = c0 = cq = 0.0    # (the rows i, i+1, i+2 so far, each from its own diagonal on)
+    for i in range(n):
+        # the point's own pull, w x[i] = 0, into the three rows
+        v0, v1, v2, vq = w[i], 0.0, 0.0, 0.0
+        r = sqrt(a0 * a0 + v0 * v0)
+        c, g = a0 / r, v0 / r
+        a0, a1, v1, a2, v2, aq, vq = r, c * a1, -g * a1, c * a2, -g * a2, c * aq, -g * aq
+        r = sqrt(b0 * b0 + v1 * v1)
+        if r:
+            c, g = b0 / r, v1 / r
+            b0, b1, v2, bq, vq = r, c * b1 + g * v2, c * v2 - g * b1, c * bq + g * vq, c * vq - g * bq
+        r = sqrt(c0 * c0 + v2 * v2)
+        if r:
+            c, g = c0 / r, v2 / r
+            c0, cq = r, c * cq + g * vq
+        if i >= n - 3:
+            R.append((a0, a1, a2, 0.0, aq))
+            a0, a1, a2, aq, b0, b1, bq, c0, cq = b0, b1, 0.0, bq, c0, 0.0, cq, 0.0, 0.0
+            continue
+        # the curve's row, C x = -d; what is left of it is the row i+3
+        v0, v1, v2, v3, vq = C0[i], C1[i], C2[i], C3[i], -d[i]
+        r = sqrt(a0 * a0 + v0 * v0)
+        c, g = a0 / r, v0 / r
+        R.append((r, c * a1 + g * v1, c * a2 + g * v2, g * v3, c * aq + g * vq))
+        v1, v2, v3, vq = c * v1 - g * a1, c * v2 - g * a2, c * v3, c * vq - g * aq
+        r = sqrt(b0 * b0 + v1 * v1)
+        c, g = (b0 / r, v1 / r) if r else (1.0, 0.0)
+        a0, a1, v2, a2, v3, aq, vq = r, c * b1 + g * v2, c * v2 - g * b1, g * v3, c * v3, c * bq + g * vq, c * vq - g * bq
+        r = sqrt(c0 * c0 + v2 * v2)
+        c, g = (c0 / r, v2 / r) if r else (1.0, 0.0)
+        b0, b1, v3, bq, vq = r, g * v3, c * v3, c * cq + g * vq, c * vq - g * cq
+        c0, cq = v3, vq
+    x, x1, x2, x3 = [0.0] * n, 0.0, 0.0, 0.0
+    for i in range(n - 1, -1, -1):
+        r0, r1, r2, r3, q = R[i]
+        x[i] = x0 = (q - r1 * x1 - r2 * x2 - r3 * x3) / r0
+        x1, x2, x3 = x0, x1, x2
+    return np.array(x)
+
+
+def whittaker(s, z, wavelength, robust=.2):
+    """Heights smoothed by a penalty on their third difference: a wave of `wavelength` m is halved, shorter ones go,
+    longer ones stay. A straight grade and a constant vertical curve are left as they are: grades and
+    curves are what a track is built of (#358). A point further than `robust` m from the curve stops pulling it (Tukey).
+    The same bits on every machine (_smoothest)."""
+    z = np.asarray(z, dtype=float)
+    if len(z) <= 4:
+        return z.copy()
+    C, d = _thirds(s, z)
+    k = wavelength / (2 * math.pi)
+    k = k * k * k
+    C, d = [k * c for c in C], k * d
+    w, f = np.ones(len(z)), z
     for _ in range(5):
-        A = P.copy()
-        A[i, i] += w
-        f = np.linalg.solve(A, w * z)
-        r = z - f
-        nw = np.where(np.abs(r) < robust, (1 - (r / robust) ** 2) ** 2, 1e-3)
+        r = -_smoothest(np.sqrt(w), C, d)    # (solved for the step from z, not for heights of 200 m and more)
+        f = z - r
+        nw = np.where(np.abs(r) < robust, _sq(1 - _sq(r / robust)), 1e-3)
         if np.max(np.abs(nw - w)) < .02:
             break
         w = nw
@@ -341,7 +400,8 @@ def chains(paths):
             continue
         ends.setdefault(key(xy[0]),[]).append((pid,0,heading(xy,True),xy[0]))
         ends.setdefault(key(xy[-1]),[]).append((pid,1,heading(xy,False),xy[-1]))
-    turn = lambda a, b: abs(abs((a[2]-b[2]+math.pi)%(2*math.pi)-math.pi)-math.pi)
+    # (to a nanoradian: where a switch's two paths leave together both turn alike, and atan2's last bit said which goes on, #1618)
+    turn = lambda a, b: round(abs(abs((a[2]-b[2]+math.pi)%(2*math.pi)-math.pi)-math.pi),9)
     link = {}
     def pair(group):
         pairs = sorted((turn(a,b),i,j) for i,a in enumerate(group) for j,b in enumerate(group) if i < j and a[0] != b[0])

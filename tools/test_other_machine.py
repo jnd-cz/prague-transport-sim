@@ -62,6 +62,33 @@ class Machine(unittest.TestCase):
             self.assertGreater(sum(v > 0 for v in off), 100)
             self.assertLess(max(off), 3e-16)
 
+    def test_a_place_along_a_line_is_off_by_the_last_bit_and_its_ends_stay(self):
+        code = """
+            L = shapely.LineString([(0, 0), (30, 0), (30, 40)])
+            at = [L.project(shapely.Point(x, 0.5)) for x in range(-1, 30)]
+            print(json.dumps([at, shapely.line_locate_point(L, shapely.points([(30, y) for y in range(41)])).tolist(), L.project(shapely.Point(30, 50))]))
+        """
+        own, other = on("", code), on("geos:1", code)
+        self.assertEqual((other[0][0], other[2]), (0.0, 70.0))
+        for a, b in zip(own[:2], other[:2]):
+            self.assertGreater(sum(x != y for x, y in zip(a, b)), 10)    # (whole numbers too: each is a sum of roots)
+            self.assertLess(max(abs(x - y) for x, y in zip(a, b)), 2e-14)
+
+    def test_the_parts_of_what_two_shapes_share_come_in_another_order(self):
+        code = """
+            from shapely.ops import unary_union
+            a = shapely.LineString([(x, x % 2) for x in range(12)])
+            b = shapely.LineString([(0, 0.4), (11, 0.4)])
+            one = a.intersection(b)
+            both = [one, shapely.intersection(a, b), shapely.intersection([a], [b])[0], unary_union([shapely.Point(3 * k, 0).buffer(1) for k in range(9)])]
+            print(json.dumps([[list(g.representative_point().coords[0]) for g in m.geoms] for m in both] + [[one.equals(shapely.MultiPoint(list(one.geoms)[::-1]))]]))
+        """
+        own, other = on("", code), on("parts:1", code)
+        self.assertEqual(own.pop(), other.pop())
+        for a, b in zip(own, other):
+            self.assertNotEqual(a, b)
+            self.assertEqual(sorted(a), sorted(b))
+
     def test_an_index_sent_to_a_worker_answers_as_before(self):
         r = on("tree:1", """
             import pickle
@@ -113,6 +140,119 @@ class Machine(unittest.TestCase):
             self.assertEqual(om.differs(p, p), "")
             self.assertIn("1 numbers (the most by 0.5) and 1 others", om.differs(p, q))
             self.assertEqual(om.differs(p, os.path.join(d, "none")), "written on one side alone")
+
+
+class Build(unittest.TestCase):
+    """--build: what of a build is the machine's alone, and what is content."""
+
+    def sort_out(self, name, a, b, sides=None):
+        with tempfile.TemporaryDirectory() as d:
+            paths = []
+            for side, v in (("a", a), ("b", b)):
+                os.makedirs(os.path.join(d, side, "tiles"))
+                paths.append(os.path.join(d, side, name))
+                with open(paths[-1], "wb") as f:
+                    f.write(v if isinstance(v, bytes) else json.dumps(v).encode())
+            return om.sort_out(*paths, name)
+
+    def test_each_of_the_machines_kinds_is_named_and_nothing_else_passes_for_one(self):
+        cases = [
+            ("ends", "lines.json", b'{\n"a": 1}', b'{\r\n"a": 1}'),
+            ("digits", "city.routes.json", {"frame": {"cx": [93.64751774610491]}}, {"frame": {"cx": [93.64751774597478]}}),
+            ("order", "city.lanes.json", {"over": [[1, 2], [3, 4]]}, {"over": [[3, 4], [1, 2]]}),
+            ("half", "city.footways.json", {"edges": {"length": [7888, 5]}}, {"edges": {"length": [7889, 5]}}),
+            ("ids", "city.roads.json", {"build": "2c6cfd01"}, {"build": "f0aca452"}),
+            ("ids", "city.streets.json", {"squares": [{"i": 1, "bytes": 5, "offset": 0}]}, {"squares": [{"i": 1, "bytes": 7, "offset": 3}]}),
+            ("time", "city.lanes.json", {"counts": {"seconds": 5.1}}, {"counts": {"seconds": 8.4}})]
+        for kind, name, a, b in cases:
+            st = self.sort_out(name, a, b)
+            self.assertEqual({k for k in (*om.KINDS, "content") if st[k]}, {kind}, (name, a))
+        content = [
+            ("city.heights.json", {"z": [[301621]]}, {"z": [[301622]]}),                     # (1 mm of a rail is not excused)
+            ("city.footways.json", {"edges": {"length": [7888]}}, {"edges": {"length": [7890]}}),
+            ("city.footways.json", {"counts": {"length": 7888}}, {"counts": {"length": 7889}}),
+            ("city.lanes.json", {"over": [[1, 2], [3, 4]]}, {"over": [[3, 4], [1, 5]]}),
+            ("city.routes.json", {"cx": [93.647518]}, {"cx": [93.647520]}),
+            ("city.heads.json", {"poleId": "dtmp:969446"}, {"poleId": "dtmp:349538"}),
+            ("city.roads.json", {"a": 1}, {"a": 1, "b": 2}),
+            ("city.roads.json", {"a": [1]}, {"a": [True]}),
+            ("far.bin", b"abc", b"abd")]
+        for name, a, b in content:
+            self.assertTrue(self.sort_out(name, a, b)["content"], (name, a))
+        self.assertFalse(self.sort_out("lines.json", b"{}", b"{}"))
+
+    def test_an_archive_by_its_members(self):
+        import io
+        import zipfile
+
+        def pack(system, text):
+            out = io.BytesIO()
+            with zipfile.ZipFile(out, "w") as z:
+                i = zipfile.ZipInfo("stops.txt", (2026, 12, 1, 0, 0, 0))
+                i.create_system = system
+                z.writestr(i, text)
+            return out.getvalue()
+        st = self.sort_out("tram.gtfs.zip", pack(0, "a"), pack(3, "a"))
+        self.assertEqual((st["archive"], st["content"]), (1, 0))
+        self.assertTrue(self.sort_out("tram.gtfs.zip", pack(0, "a"), pack(0, "b"))["content"])
+
+    def test_a_tiles_ground_by_its_triangles_and_its_objects_by_their_layers(self):
+        import numpy as np
+        import shapely
+        import ground_mesh as gm
+        import tile_file as tf
+        V = np.array([[0, 0, 200000], [10000, 0, 200000], [10000, 10000, 200100], [0, 10000, 200000], [5000, 5000, 200050]])
+        F = np.array([[4, 0, 1], [4, 1, 2], [4, 2, 3], [4, 3, 0]])
+        cls = np.full(4, gm.CLASS_IDS["survey"])
+        area = np.array(["road", "road", "sidewalk", "sidewalk"], dtype=object)
+
+        def tile(V, F, area):
+            blob, layout = gm.encode(V, F, cls, shapely.box(0, 0, 500, 500), None, area)
+            return blob, layout
+
+        def ground(a, b):
+            st = om.collections.Counter(most=0.0)
+            st["at"] = []
+            om._ground(a, b, st)
+            return st
+        own = tile(V, F, area)
+        # (the file sorts its triangles now; a file from before kept those with one lowest corner as they came)
+        b, layout = tile(V, F[[1, 0, 3, 2]], area[[1, 0, 3, 2]])
+        self.assertEqual(b, own[0])
+        self.assertEqual(ground(own, own)["order"], 1)
+        up = V.copy()
+        up[4, 2] += 20
+        st = ground(own, tile(up, F, area))
+        self.assertEqual((st["content"], st["most"]), (1, 0.02))
+        self.assertIn("1 vertices higher or lower, by 20 mm", st["at"][0])
+        self.assertEqual(ground(own, tile(V, F, area[[0, 0, 0, 3]]))["content"], 1)     # (another class under the same triangle)
+
+        layer = lambda name, build, body: tf.pack({"layer": name, "graph": "00000000", "lanes": build}, body)  # noqa: E731
+        whole = lambda build, body: tf.objects_file("e0_n0", "00000000", [("zebras", layer("zebras", build, b"1234")), ("network", layer("network", build, body))])  # noqa: E731
+        name = "tiles/e0_n0.objects.bin"
+        st = self.sort_out(name, whole("2c6cfd01", b"abcd"), whole("f0aca452", b"abcd"))
+        self.assertEqual((st["ids"], st["content"]), (2, 0))
+        st = self.sort_out(name, whole("2c6cfd01", b"abcd"), whole("2c6cfd01", b"abce"))
+        self.assertEqual((st["content"], st["layers"]), (1, ["network"]))
+
+    def test_the_report_counts_the_files_and_ends_with_the_number_of_content(self):
+        import contextlib
+        import io
+        with tempfile.TemporaryDirectory() as d:
+            for side, files in (("old", {"lines.json": "[1]\n", "city.heights.json": "[1]", "city.gone.json": "1", "city.same.json": "[2]"}),
+                                ("new", {"lines.json": "[1]\r\n", "city.heights.json": "[2]", "city.same.json": "[2]"})):
+                os.makedirs(os.path.join(d, side, "data"))
+                for n, v in files.items():
+                    with open(os.path.join(d, side, "data", n), "w", encoding="utf-8", newline="") as f:
+                        f.write(v)
+            out = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")    # (snapshot.py sets its encoding as it loads)
+            with contextlib.redirect_stdout(out):
+                bad = om.build(os.path.join(d, "new"), os.path.join(d, "old"), jobs=1)
+            out.seek(0)
+            said = out.read().splitlines()
+            self.assertEqual(bad, 2)
+            for line in ("the same: 1", "the machine's alone: 1", "  lines.json: line ends", "content differs: 2", "  city.gone.json: only in the published data"):
+                self.assertIn(line, said)
 
 
 class Run(unittest.TestCase):

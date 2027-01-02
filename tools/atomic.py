@@ -9,6 +9,8 @@ Two reasons. A reader at the same time (tools/rebuild.py's parallel steps, the d
 half a file. And a file in data/ or raw/ may be a hard link into the machine's store cache
 (tools/snapshot.py, TRAMDATA_CACHE), protected against writing its data: opening it for writing fails,
 while the rename replaces only this checkout's link and leaves the cached copy alone.
+
+Text gets the line end \\n on every system: Windows' own (\\r\\n) made the same build other bytes there (#1618).
 """
 import os
 from contextlib import contextmanager
@@ -17,6 +19,8 @@ from contextlib import contextmanager
 @contextmanager
 def replacing(path, mode="w", **kw):
     tmp = f"{path}.{os.getpid()}.part"
+    if "b" not in mode:
+        kw.setdefault("newline", "\n")
     try:
         with open(tmp, mode, **kw) as fh:
             yield fh
