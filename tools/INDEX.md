@@ -169,6 +169,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `outside_view.py` (-P -E, browser): What tree crowns cover in the outside view (the V key's) along a ride (#1665; tools/bench/outside_view.js).
 - `overhead_webs.py` (-P -E): The wire webs over junctions, read on orthophotos, as the city's supports carry them (#1234, the maintainer,
 - `overview.py` (-P -E): The project's overview for the test site (#826): what waits for the maintainer, the heavy que… · docs/review.md › The project overview
+- `pack_code.py` (-I): The game's code in a few files for the host (#1682; docs/deployment.md, Packed code). The code itsel… · docs/deployment.md › Packed code
 - `pack_package.py` (-P -E, browser): A package's folder packed into the .zip a player installs (#726; docs/vehicles.md, Packages).
 - `pack_street_furniture.py` (-P -E, browser): Audit and export the remaining street furniture from prague-street-assets-lab.
 - `package_templates.py` (-P -E): The template packages an author starts from (#726; docs/vehicles.md, Packages): a vehicle, a livery, a sound pack, a fleet.

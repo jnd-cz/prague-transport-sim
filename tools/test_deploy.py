@@ -7,6 +7,7 @@ import io
 import itertools
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import socket
@@ -208,6 +209,11 @@ class DeployTest(unittest.TestCase):
                 return compressed(tuple(rels)).copy()
             return pack(rels)
 
+        # (the code's packs: two small files here and the checkout's page. The real ones: CodePacks below)
+        def small(root):
+            with open(os.path.join(root, "index.html"), "rb") as fh:
+                return {"index.html": fh.read(), f"src/pack-start.{'a' * 10}.js": b"start", f"src/pack-game.{'a' * 10}.js": b"game"}
+        cls.enterClassContext(mock.patch.object(deploy.pack_code, "build", small))
         cls.enterClassContext(mock.patch.object(deploy, "git", read_git))
         cls.enterClassContext(mock.patch.object(deploy, "pack", packed))
 
@@ -1166,6 +1172,24 @@ class DeployTest(unittest.TestCase):
                 with self.subTest(viewer=viewer, first=first, every=every):
                     self.assertEqual(wrong, [], f"{len(wrong)} of {n} restarts end with other files")
 
+    def test_the_served_versions_packs_stay_one_deploy_longer(self):
+        # (#1682: a page open on version a asks for its later pack after b went up; with c it goes)
+        packs = {v: f"src/pack-later.{v * 10}.js" for v in "abcde"}
+        sites = {v: {"index.html": f"page {v}", packs[v] + ".brotli": f"later {v}", "src/main.js": "main", "version.json": json.dumps({"commit": v * 40, "packs": v * 10})} for v in "abcde"}
+        there = lambda host: sorted(r.split(".")[1][0] for r in host if r.startswith("src/pack-"))  # noqa: E731
+        host = {}
+        with mock.patch.object(self.__class__, "VERSIONS", {v: {**f, "reports/review/index.json": '{"sets": []}'} for v, f in sites.items()}):
+            for v, want in (("a", "a"), ("b", "ab"), ("b", "b"), ("a", "ab"), ("c", "ac")):
+                self.send(v, StopHost(host))
+                self.assertEqual("".join(there(host)), want, v)
+                self.assertEqual({r for r in json.loads(host[deploy.MANIFEST]) if r.startswith("src/pack-")}, {r for r in host if r.startswith("src/pack-")})
+            # one that stopped: its packs go with the next and c's stay, or its own once its version.json was up
+            served = set()
+            for at, files in self.stopped(host, "d", False):
+                self.send("e", StopHost(files))
+                served.add("".join(there(files)))
+            self.assertEqual(served, {"ce", "de"})
+
     def test_a_second_stop_and_a_dropped_answer_leave_the_record_whole_too(self):
         # the record itself is replaced by a delete and a rename: it is never the only copy while it is written over
         for viewer in (False, True):
@@ -1361,6 +1385,38 @@ class DataMatches(unittest.TestCase):
                                ([("stale", "line17.json")], False)):
                 with mock.patch.object(snapshot, "data_diff", lambda r, d=diff: d if r == root else None):
                     self.assertIs(deploy.data_matches(root), want, diff)
+
+
+class CodePacks(unittest.TestCase):
+    def test_a_site_starts_the_checkouts_own_packs(self):
+        made = deploy.pack_code.build(deploy.ROOT)
+        fresh = {"src/pack-game.0000000000.js", "src/main.js", "index.html"}
+        with mock.patch.object(deploy, "files", lambda: iter(sorted(fresh - {"src/pack-game.0000000000.js"}))), mock.patch.object(deploy, "TIMETABLE_INPUTS", {}), \
+                mock.patch.object(deploy, "hosted", dict), mock.patch.object(review_sets, "build", return_value={"sets": []}):
+            site = deploy.site(deploy.git("rev-parse", "HEAD"), github=False)
+        self.assertEqual(site["index.html"], made["index.html"])
+        packs = {r for r in site if r.startswith("src/pack-")}
+        self.assertEqual(packs, {r + deploy.PACKED_SUFFIX for r in made if r != "index.html"})
+        for r in packs:
+            self.assertEqual(brotli.decompress(site[r]), made[r.removesuffix(deploy.PACKED_SUFFIX)], r)
+        self.assertEqual(json.loads(site["version.json"])["packs"], deploy.pack_code.hash_of(made))
+        self.assertIn("src/main.js", site)  # (the plain modules go beside them)
+        # the page and its packs go up in this order: no page before what it starts
+        up, _ = deploy.plan({r: "1" for r in site}, {})
+        self.assertLess(max(up.index(r) for r in packs), up.index("index.html"))
+
+    def test_a_pack_left_on_disk_never_goes_up(self):
+        import make_dist
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "src"))
+            for f in ("main.js", "pack-game.0123456789.js", "pack-game.0123456789.js.map", "packages.js"):
+                open(os.path.join(root, "src", f), "w").close()
+            self.assertEqual(sorted(make_dist.files(root)), ["src/main.js", "src/packages.js"])
+
+    def test_the_host_may_keep_a_pack_for_good_and_nothing_else(self):
+        rule = re.search(r'<FilesMatch "([^"]+)">\n  <IfModule mod_headers.c>\n    Header set Cache-Control "public, max-age=31536000, immutable"', deploy.HTACCESS)
+        for name, kept in (("pack-game.0123456789.js.brotli", True), ("pack-groundWorker.0123456789.js.map.brotli", True), ("packages.js", False), ("main.js", False), ("pack-game.js", False), ("index.html", False)):
+            self.assertEqual(bool(re.search(rule[1], name)), kept, name)
 
 
 class SiteFiles(unittest.TestCase):

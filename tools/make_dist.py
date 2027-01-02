@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Pack the playable static site into dist/tatra-t3-prague.zip (no build tools, caches or tests).
-The same files are what tools/deploy.py uploads."""
+The same files are what tools/deploy.py uploads: the page starts its code from packs made here each time (tools/pack_code.py,
+#1682), with the plain modules beside them for the other pages and for a reader."""
 import fnmatch
 import os
 import posixpath
@@ -9,6 +10,7 @@ import sys
 import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
+import pack_code  # noqa: E402
 import three_files  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -24,7 +26,8 @@ BUILD_ONLY = ["data/line*.streets.*"]
 
 
 def files(root=ROOT):
-    """The site's files, as paths relative to the root with forward slashes."""
+    """The site's files, as paths relative to the root with forward slashes. The packs are not among them: they are made, never
+    read from disk (pack_code.build; its index.html stands in place of the checkout's)."""
     for item in INCLUDE:
         path = os.path.join(root, item)
         if os.path.isfile(path):
@@ -33,7 +36,7 @@ def files(root=ROOT):
         for base, _, names in os.walk(path):
             for f in sorted(names):
                 rel = os.path.relpath(os.path.join(base, f), root).replace(os.sep, "/")
-                if not any(fnmatch.fnmatch(rel, g) for g in BUILD_ONLY):
+                if not any(fnmatch.fnmatch(rel, g) for g in BUILD_ONLY) and not pack_code.NAME.match(rel):
                     yield rel
 
 
@@ -64,10 +67,14 @@ def viewer_files(root=ROOT):
 
 def main():
     os.makedirs(os.path.dirname(DST), exist_ok=True)
-    n = 0
+    n, made = 0, pack_code.build(ROOT)
     with zipfile.ZipFile(DST, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for rel in files():
-            z.write(os.path.join(ROOT, rel), rel)
+            if rel not in made:
+                z.write(os.path.join(ROOT, rel), rel)
+                n += 1
+        for rel, body in made.items():
+            z.writestr(rel, body)
             n += 1
     print(f"{DST}: {n} files, {os.path.getsize(DST) / 1e6:.1f} MB")
 

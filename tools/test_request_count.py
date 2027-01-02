@@ -35,7 +35,7 @@ class Pure(unittest.TestCase):
         self.assertEqual(rc.host_bytes("src/main.js", data), len(gzip.compress(data, 6)))
         self.assertEqual(rc.host_bytes("data/a.json", data), len(brotli.compress(data, quality=11)))
         self.assertEqual(rc.host_bytes("assets/x/a.ogg", data), len(data))
-        for path in ("data/a.json", "data/LICENCES.md", "assets/t/a.glb", "assets/t/a.ogg", "assets/vehicles.json", "src/a.js", "src/a.json", "lib/three-1/a.js", "lib/three-1/LICENSE", "index.html"):
+        for path in ("data/a.json", "data/LICENCES.md", "assets/t/a.glb", "assets/t/a.ogg", "assets/vehicles.json", "src/a.js", "src/a.json", "lib/three-1/a.js", "lib/three-1/LICENSE", "index.html", "src/pack-game.0123456789.js"):
             plain = len(gzip.compress(data, 6)) if path.endswith(rc.TEXT) else len(data)
             self.assertEqual(rc.host_bytes(path, data) != plain, deploy.packed(path), path)
 

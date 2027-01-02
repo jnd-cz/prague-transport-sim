@@ -11,7 +11,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from test_lost_files import ENDED, HERE, LINE, MENU, Base  # noqa: E402
+from test_lost_files import ALONE, ENDED, HERE, LINE, MENU, PACKED, Base  # noqa: E402
 
 QUICK = "window.patience = { quiet: 2, pauses: [0.2, 0.4], again: [1, 2], code: 3, work: 4, boot: 3 };"
 # the first worker takes its first five messages and is silent from then on, as one the system ended
@@ -20,6 +20,7 @@ SILENT = QUICK + """{ const K = window.Worker; let n = 0;
 
 
 class BridgeCode(Base):
+    @unittest.skipIf(PACKED, ALONE)
     def test_refused_or_silent_bridge_modules_leave_the_deck_and_the_other_samples(self):
         for how in ("refused", "held"):
             with self.subTest(how=how):
@@ -106,14 +107,14 @@ class Code(Base):
                         route.fallback()
                     elif how == "refused":
                         route.abort("connectionrefused")
-                page = self.page({"**/groundWorker.js": once}, init=QUICK)
+                page = self.page({"**/*groundWorker*.js": once}, init=QUICK)
                 self.start(page)
                 self.assertTrue(page.evaluate(MENU), page.inner_text("#loadStep"))
                 self.assertIn("src/groundWorker.js", [f for f, _ in self.lost(page)])
                 self.assertEqual(page.evaluate("() => window.groundTiles.failed.size"), 0)
 
     def test_workers_that_never_come_stop_the_start_with_a_word(self):
-        page = self.page({"**/groundWorker.js": lambda r: r.abort("connectionrefused")}, init=QUICK)
+        page = self.page({"**/*groundWorker*.js": lambda r: r.abort("connectionrefused")}, init=QUICK)
         self.start(page)
         self.assertFalse(page.evaluate(MENU))
         self.assertIn("the ground's worker: ", page.inner_text("#loadStep"))
@@ -124,6 +125,7 @@ class Code(Base):
         self.assertTrue(page.evaluate(MENU), page.inner_text("#loadStep"))
         self.assertIn(["src/groundWorker.js", "no answer for 4 s"], self.lost(page))
 
+    @unittest.skipIf(PACKED, ALONE)
     def test_the_game_s_own_script_held_back_is_said_and_still_starts_it(self):
         held = []
         page = self.page({"**/src/game.js": lambda r: held.append(r)}, init=QUICK)
@@ -153,6 +155,7 @@ TILE = """async (legacy) => {
 
 @unittest.skipUnless(HERE, f"needs data/line{LINE}.json (python -I tools/snapshot.py data-fetch)")
 class Boards(Base):
+    @unittest.skipIf(PACKED, ALONE)
     def test_refused_models_cost_the_city_neither_menu_nor_tile(self):
         page = self.page({"**/stopModels.js": lambda r: r.abort("connectionrefused")}, init=QUICK)
         page.goto(f"{self.url}/?line=city", wait_until="commit")
@@ -162,6 +165,7 @@ class Boards(Base):
         self.assertEqual(page.evaluate(TILE, False), [True, True, False, 0])
         self.assertEqual(self.errors, [])
 
+    @unittest.skipIf(PACKED, ALONE)
     def test_silent_matrix_does_not_hold_the_line_shift(self):
         page = self.page({"**/matrixSurface.js": lambda r: None}, init=QUICK)
         page.goto(f"{self.url}/?line={LINE}", wait_until="commit")
@@ -172,6 +176,7 @@ class Boards(Base):
         self.assertEqual(page.evaluate(TILE, False), [True, True, False, 0])
         self.assertEqual(self.errors, [])
 
+    @unittest.skipIf(PACKED, ALONE)
     def test_missing_board_code_and_font_leave_the_line_and_other_objects(self):
         def refuse(route):
             route.abort("connectionrefused")

@@ -41,8 +41,9 @@ stores them in submissions/ (no direct access); --pull moves them into <submissi
 DEST, which reviews them). Accepted packs the project hosts (assets/catalogue.json's urls hosted/<name>) go up from
 <submissions>/hosted/; a deploy refuses when one is missing there.
 
-What goes up: tools/make_dist.py's files, plus version.json (commit, data snapshot, date) and an
-.htaccess (brotli, revalidation). The data heavy packs go up as <name>.brotli (#275), with plain copies
+What goes up: tools/make_dist.py's files, the game's code in a few packs made from the commit at this deploy
+(tools/pack_code.py, #1682; those of the version before stay one deploy longer, for the pages open on it),
+version.json (commit, data snapshot, date) and an .htaccess (brotli, revalidation). The data heavy packs go up as <name>.brotli (#275), with plain copies
 of the two JSON files that timetable_pack.php reads from disk (#1385). The
 .htaccess hands that file to every request for <name>, and the rest stays plain, for the host to compress on the
 fly. The server keeps .deploy-manifest.json (path -> sha256, of what is on the server): only
@@ -97,6 +98,7 @@ import reviews  # noqa: E402
 import review_sets  # noqa: E402
 import submissions  # noqa: E402
 import timetable_archive  # noqa: E402
+import pack_code  # noqa: E402
 from make_dist import ROOT, VIEWER_PAGE, files, viewer_files  # noqa: E402
 
 CONFIG = os.path.join(ROOT, "deploy.local.json")
@@ -126,6 +128,12 @@ RewriteRule ^(.*)$ $1.brotli [L]
   Header set Cache-Control "no-cache"
   Header set Content-Security-Policy "frame-ancestors 'self'"
 </IfModule>
+# the code's packs carry a hash of what is in them (tools/pack_code.py, #1682): a browser that has one need not ask again
+<FilesMatch "^pack-[A-Za-z]+\\.[0-9a-f]{10}\\.js(\\.map)?(\\.brotli)?$">
+  <IfModule mod_headers.c>
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </IfModule>
+</FilesMatch>
 <Files ".deploy-manifest.json">
   Require all denied
 </Files>
@@ -189,7 +197,8 @@ def data_matches(root=ROOT):
 
 
 def packed(rel):
-    return rel.startswith(PACKED_DIRS) and rel.endswith(PACKED_TYPES) or rel.startswith(PACKED_LIB) and rel.endswith(".js")
+    return (rel.startswith(PACKED_DIRS) and rel.endswith(PACKED_TYPES) or rel.startswith(PACKED_LIB) and rel.endswith(".js")
+            or bool(pack_code.NAME.match(rel)))
 
 
 def pack(rels):
@@ -272,6 +281,10 @@ def site(commit, reports=False, github=True, public=False):
             and not (public and r.startswith(REVIEW_TOOLS))]
     out = {rel: os.path.join(ROOT, rel) for rel in rels if not packed(rel)}
     out.update(pack([rel for rel in rels if packed(rel)]))
+    code = pack_code.build(ROOT)  # (the page that starts the packs, in place of the checkout's, and the packs)
+    with concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as ex:
+        bodies = ex.map(lambda rel: brotli.compress(code[rel], quality=11) if packed(rel) else code[rel], code)
+        out.update({rel + (PACKED_SUFFIX if packed(rel) else ""): body for rel, body in zip(code, list(bodies), strict=True)})
     # PHP reads these on disk, outside Apache's rewrite. Derive both copies from the same read.
     for rel, field in TIMETABLE_INPUTS.items():
         compressed = out.get(rel + PACKED_SUFFIX)
@@ -292,6 +305,7 @@ def site(commit, reports=False, github=True, public=False):
                "by": who()}
     if tag(commit):
         version["tag"] = tag(commit)
+    version["packs"] = pack_code.hash_of(code)
     out["version.json"] = json.dumps(version, ensure_ascii=False, indent=1).encode()
     out["feedback.php"] = os.path.join(ROOT, "tools", "feedback.php")
     out["feedback/.htaccess"] = b"Require all denied\n"
@@ -433,6 +447,22 @@ def keep_review_sets(ftp, local, hashes, remote, up, gone):
     half = INDEX.rsplit("/", 1)[-1] + ".part" in there
     up, gone = plan(hashes, {**remote, INDEX: digest(raw) if raw is not None and not half else None})
     return local, hashes, up, gone
+
+
+def is_pack(rel):
+    """Whether a name on the server is one of the code's packs."""
+    return bool(pack_code.NAME.match(rel.removesuffix(PACKED_SUFFIX)))
+
+
+def keep_packs(served, hashes, remote, gone):
+    """The code's packs (#1682) of the version the host serves until this deploy are kept one deploy longer: a page open on it
+    may still ask for its later one. `served`: the host's version.json (unread: all stay). Returns the hashes with them and
+    what is deleted."""
+    v = as_json(served)
+    build = v.get("packs") if isinstance(v, dict) else None
+    # (version.json goes up after every pack: those of the build it names are whole, even where the record is not sure)
+    keep = [r for r in gone if is_pack(r) and (f".{build}." in r if build else remote[r] != UNCERTAIN)]
+    return {**hashes, **{r: remote[r] for r in keep}}, [r for r in gone if r not in keep]
 
 
 def changed_sets():
@@ -870,10 +900,10 @@ def status(url, path=""):
         return f"unreachable ({e})"
 
 
-def public_ok(url, get=status):
-    """A public target's answers without a login: the page, version.json and the asset viewer served, every review tool and
-    the stored notes not ([] when all is as it should be, else what is wrong)."""
-    want = {"": 200, "version.json": 200, VIEWER_PAGE: 200, "feedback/": 403, "submissions/": 403, **{p: 404 for p in ("review.php", "reviews.html", "reports/review/index.json", "overview.html", "overview.json")}}
+def public_ok(url, get=status, also=()):
+    """A public target's answers without a login: the page, version.json, the asset viewer and `also` served, every
+    review tool and the stored notes not ([] when all is as it should be, else what is wrong)."""
+    want = {"": 200, "version.json": 200, VIEWER_PAGE: 200, **dict.fromkeys(also, 200), "feedback/": 403, "submissions/": 403, **{p: 404 for p in ("review.php", "reviews.html", "reports/review/index.json", "overview.html", "overview.json")}}
     bad = []
     for p, w in want.items():
         got = get(url, p)
@@ -1053,6 +1083,8 @@ def main(argv=None, connect=connect, sync=sync_store):
         if not public:
             local, hashes, up, gone = keep_review_sets(ftp, local, hashes, remote, up, gone)
         up = [r for r in up if r != "version.json"]
+        if any(map(is_pack, gone)):
+            hashes, gone = keep_packs(ftp.again("version.json", lambda: fetch(ftp, "version.json")), hashes, remote, gone)
         size = sum(len(local[r]) if isinstance(local[r], bytes) else os.path.getsize(local[r]) for r in up)
         print(f"{cfg['name']} {commit[:7]}{' ' + tag(commit) if tag(commit) else ''}: {len(up)} files to upload ({size / 1e6:.1f} MB), {len(gone)} to delete, "
               f"{len(hashes) - 1 - len(up)} unchanged")
@@ -1079,7 +1111,7 @@ def main(argv=None, connect=connect, sync=sync_store):
             pass
     said = None
     if cfg.get("url") and public:
-        bad = public_ok(cfg["url"])
+        bad = public_ok(cfg["url"], also=sorted(r.removesuffix(PACKED_SUFFIX) for r in local if is_pack(r)))
         said = "the page served, no review tools, notes unreadable" if not bad else "WRONG: " + "; ".join(bad)
         print(f"{cfg['url']}: {said}")
     elif cfg.get("url"):

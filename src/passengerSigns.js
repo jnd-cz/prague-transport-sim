@@ -5,11 +5,11 @@
 
 // The normal city menu and printed plates need no glyph data. Modern panels
 // and T3M canvases share the first request. A later sign can retry a failed load.
-export let tramMatrix;
+export const lettering = { matrix: null }; // (matrix: src/tramMatrix.js tramMatrix, once it is here)
 let loading;
 export function loadSignFont() {
   return loading ??= import('./tramMatrix.js').then((m) => {
-    tramMatrix = m.tramMatrix;
+    lettering.matrix = m.tramMatrix;
   }, (e) => {
     // _display checks on every frame. Share the failure for a while too.
     setTimeout(() => { loading = null; }, 30000);
@@ -41,7 +41,7 @@ export function writeSigns(dst, offset, profile, state, sideOnly = false) {
   for (let k = 0; k < ROLES.length; k++) {
     if (sideOnly && k !== 1) continue;
     const role = ROLES[k], width = profile[role];
-    const mask = tramMatrix({ ...state, family, role, width, height });
+    const mask = lettering.matrix({ ...state, family, role, width, height });
     if (mask.length !== width * height) throw new RangeError('matrix dimensions for ' + role);
     const start = offset + k * BAND * STRIDE;
     dst.fill(0, start, start + BAND * STRIDE);
@@ -51,14 +51,14 @@ export function writeSigns(dst, offset, profile, state, sideOnly = false) {
   // row slides in the shader. Opening the doors never uploads a new mask.
   if ((profile.boarding && !sideOnly) || profile.split) {
     const role = profile.split ? 'upper' : 'boarding';
-    const mask = tramMatrix({ ...state, family, role, width: 96, height });
+    const mask = lettering.matrix({ ...state, family, role, width: 96, height });
     const start = offset + 2 * BAND * STRIDE;
     for (let y = 0; y < height; y++) dst.set(mask.subarray(y * 96, (y + 1) * 96), start + (6 + y) * STRIDE + 52);
   }
   if (profile.stacked && !sideOnly) {
     // Reuse the empty part of the number band. Columns 48..155 include
     // dark margins either side of the shorter illuminated area.
-    const short = tramMatrix({ ...state, family, role: 'stacked', width: 64, height });
+    const short = lettering.matrix({ ...state, family, role: 'stacked', width: 64, height });
     const start = offset + 2 * BAND * STRIDE;
     for (let y = 0; y < height; y++) dst.set(short.subarray(y * 64, (y + 1) * 64), start + (6 + y) * STRIDE + 70);
   }

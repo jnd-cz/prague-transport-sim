@@ -6,6 +6,7 @@ Each rule is played twice: as it is, and in a page whose src/laneChange.js is se
 (WITHOUT), where the scene must come out the other way: a scene that passes without its rule proves nothing."""
 import faulthandler
 import json
+import os
 import re
 import sys
 import unittest
@@ -16,6 +17,8 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 from headless import serve, stop_server  # noqa: E402
+
+os.environ["TRAM_PACKED"] = "0"  # (a module with a rule taken out is put in place of the game's: as modules alone, #1682)
 
 ROOT = Path(__file__).resolve().parent.parent
 # a rule -> the text of src/laneChange.js that is it, and the text without it

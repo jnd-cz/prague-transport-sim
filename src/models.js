@@ -2,7 +2,7 @@
 // Low-poly models built from primitives: cars, pedestrians, signals and signs; the T3 sets (the built-in car
 // in src/t3simple.js, rigged glTF vehicles as the hybrid in src/rigged.js, conflig's classic loaded here).
 import * as THREE from 'three';
-import { loadSignFont, tramMatrix } from './passengerSigns.js';
+import { loadSignFont, lettering } from './passengerSigns.js';
 import { riggedReady, riggedIds, loadRigged, makeRiggedSet, setRiggedLine, poseRigged, forgetRigged } from './rigged.js';
 import { localUrl } from './localFiles.js';
 import { makeSimpleSet, poseSimple, detailSimple, ROUTE_BOX, MIRROR_EYE } from './t3simple.js';
@@ -91,7 +91,7 @@ function canvasTexture(w, h, draw, led = false) {
   cv.width = w; cv.height = h;
   const t = new THREE.CanvasTexture(cv);
   const paint = () => draw(cv.getContext('2d'), w, h);
-  if (!led || tramMatrix) paint();
+  if (!led || lettering.matrix) paint();
   else {
     // The returned canvas is immediately usable. Repaint only this texture,
     // never a replacement belonging to a later destination or vehicle.
@@ -100,7 +100,7 @@ function canvasTexture(w, h, draw, led = false) {
     t.addEventListener('dispose', cancel);
     t.userData.ready = loadSignFont().then(() => {
       t.removeEventListener('dispose', cancel);
-      if (disposed || !tramMatrix) return;
+      if (disposed || !lettering.matrix) return;
       paint();
       t.needsUpdate = true;
     });
@@ -138,7 +138,7 @@ function numberTexture(line, w, h, fg, bg, fill = 0.85) {
 // Preserve its existing card atlas, rounded rim and fade. A changed sign pays
 // for two paths once, after which hardware mipmaps handle projected coverage.
 function greenDots(g, w, h, width, role, line, dest = '', next = '') {
-  const height = 19, data = tramMatrix({ family: 'buse', role, width, height, line, dest, next, phase: 0 });
+  const height = 19, data = lettering.matrix({ family: 'buse', role, width, height, line, dest, next, phase: 0 });
   const dx = w / width, dy = h / height, r = Math.min(dx, dy) * 0.437;
   g.fillStyle = '#14191b'; g.fillRect(0, 0, w, h);
   for (const lit of [false, true]) {

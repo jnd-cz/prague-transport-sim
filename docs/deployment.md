@@ -16,6 +16,7 @@ CC BY-NC 4.0: fine for a non-commercial public test, with its attribution shown 
 
 - [To a web host](#to-a-web-host)
 - [An update under open pages](#an-update-under-open-pages)
+- [Packed code](#packed-code)
 - [The closed alpha](#the-closed-alpha)
 - [The asset viewer alone](#the-asset-viewer-alone)
 - [Feedback](#feedback)
@@ -76,9 +77,39 @@ reads nothing on localhost.
   (`last`, `at`, `why`) and the verdict (`state`: same, changed, updating, unknown, local). Each feedback note carries it
   as `host`, so a note from a stale page says so.
 
-What stays: files are replaced in place, so a page opened during the upload can still get two builds' files, and an
-open page's workers and lazy modules come from the new deploy. Versioned code folders and data named by content are
-the later stage of #1459, with #339.
+What stays: data files are replaced in place, so a page opened during the upload can still get two builds' files. The
+code cannot mix: its packs carry their build in the name (below), and an open page finds the workers and later packs of the
+version it loaded until the deploy after next. Data named by content is the later stage of #1459, with #339.
+
+## Packed code
+
+On the host the game's page starts its code from a few files in place of some 220 modules (#1682,
+[the decision](decisions/2027-01-02-packed-code.md)). `tools/pack_code.py` makes them from the checkout at each deploy, in
+about a second. Nothing of it is in git and development stays on plain modules.
+
+| Pack | What is in it |
+|--|--|
+| `pack-start` | begins the game |
+| `pack-game` | all that the page's own scripts import at once |
+| `pack-later` | what the game imports during a ride or behind a setting |
+| `pack-rare` | the Christmas trams, the greasing car, the historic show, the network review (`RARE`) |
+| one for each worker | the worker and what it imports |
+
+- **Nothing stale ships.** The deploy takes a clean commit, makes the packs in memory and never reads one from disk. All names
+  carry one hash of all the packs, so a page cannot mix two builds and browsers keep them for good (`immutable`).
+- **Nothing goes missing in silence.** A pack that is refused or not answered within `patience.code` is named in the menu, the
+  pause panel and the end screen with a Reload button (`src/later.js` `packIn`). Without the game's own pack the page says that
+  the code did not load (`src/boot.js`).
+- **An error's line:** a note names `pack-game.<build>.js:1234`. In a checkout of that commit
+  `python -I tools/pack_code.py --where pack-game.<build>.js:1234` says which module and line it is. The browser's own tools
+  read the source maps beside the packs.
+- **What the code may write:** the packer refuses what it does not know, with the file and line: a default export, an exported
+  `let` or `var`, `import()` of a computed name, modules that import each other in a ring, a top-level `await` in a module
+  that others import. `tools/test_pack_code.py` runs in CI, so such code is stopped before it is merged.
+- **The packed page here:** `TRAM_PACKED=1 python tools/serve.py 8742`, or any test or drive with `TRAM_PACKED=1`. A module that
+  a test imports by its name is then the pack's own. `tools/test_packed_page.py` holds the packs' own failures and a drive
+  against the plain modules'.
+- The plain modules go up too: the asset viewer and the review pages start from them, and a reader finds the source there.
 
 ## The closed alpha
 
