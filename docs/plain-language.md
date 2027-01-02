@@ -3,8 +3,8 @@
 [Agent rules](../AGENTS.md) · [Developer guide](../DEVELOPING.md) · [Where the rules came from](working-rules.md)
 
 Use this guide for every text that someone else will read: issues, PR descriptions and comments, reports to the
-maintainer, notes between sessions, commit messages, documents, the player guides and the game's own text.
-It does not cover code, identifiers or data keys.
+maintainer, notes between sessions, commit messages, documents, the player guides, the game's own text and
+help, and the website when there is one. It does not cover code, identifiers or data keys.
 
 The project follows ISO 24495-1:2023, the international plain language standard (#1688).
 A text is in plain language when its intended readers can easily find what they need, understand what they find
@@ -103,6 +103,34 @@ A text often has two of these readers. Write for the one who knows least.
 - **Try a new form on its reader.** Ask the maintainer once, after the first use, whether it worked.
 - **Keep a guide true.** The change that makes a document wrong corrects it or removes it.
 
+## The page helps the reader
+
+How a text is laid out does part of its work. Everything on the page is content or helps the reader.
+What does neither is clutter.
+
+- **Say at the top whom a document is for**, where that is not plain, and give a report its date.
+- **Make the headings a set.** Read alone and in order, they say what the document holds. No jokes and no term
+  that is not yet explained. Three levels at the most.
+- **Give the gist first and the detail behind it.** The lines in bold must make sense to a reader who reads
+  nothing else. What only some readers need goes behind a link, in a folded block or at the end.
+- **Use a list for items of one kind**, a few lines each, in two levels at the most. A text made of lists alone
+  reads flat: keep the sentences that carry the reasons.
+- **Number what is done in order**, one action in a step. Past ten steps, divide them under headings.
+- **Use a table to compare things by the same features.** Keep the columns few and the cells short.
+  A wide table does not fit a phone: put the column the reader needs first.
+- **Show a process with branches as a decision list or a diagram**, not as a paragraph of conditions.
+- **Mark what stands outside the flow**, a warning or a note, as a short block with its name. Use few of them.
+  A reader stops seeing the fifth.
+- **Give the same thing the same look.** The same headings in the same order in every PR and report:
+  "Checks", "Questions for the user", "Remaining". Bold for the leading words only.
+- **Leave space.** Short paragraphs, and an empty line between groups.
+- **Never tell by colour alone.** In a picture, in the game and on the website, a colour comes with a label or
+  a shape. Use few colours that have plain names.
+- **Make a picture readable**: large and sharp enough, with contrast. Say in its alternative text what it shows.
+- **Write the game's help and the website for a phone first**: text of 14 pixels or more, lines that are not
+  long, and small files for a slow connection.
+- **End a guide with where to go next**: what else to read and where to ask.
+
 ## What plain language is not
 
 - **Not less exact.** Figures, names and limits stay.
@@ -119,6 +147,7 @@ A text often has two of these readers. Write for the one who knows least.
 - [ ] Every figure has its unit, its source and what it is compared with.
 - [ ] Every name is exact, and every term means one thing.
 - [ ] What is not done, not checked or not sure is said.
+- [ ] It reads on a phone: the result is on the first screen, and no table is too wide.
 
 ## The standard and what this guide rests on
 
@@ -130,8 +159,13 @@ A text often has two of these readers. Write for the one who knows least.
   Federation's pages on the definition and on the standard (iplfederation.org).
   The rules above are the project's own, ordered by the four principles.
 - **What that leaves open**: the guidelines' full wording and the standard's sample checklist were not read.
-  The guide is to be compared with them once the maintainer has a copy.
+  The maintainer decided on 2 January 2027 to use the guide without them for now.
 - **What the project may say**: it follows the standard's principles. Nobody certifies that. A part of the
   standard for an organization's certification is in preparation.
+- **The rules on the page's design** follow the *Document design pattern library*, version 0.6 of 5 June 2025, by
+  R. Waller, K. van der Waarde, K. A. Schriver, C. Slabbert, A. Cheek and R. Linsky for the International Plain
+  Language Federation. It supports the standard and is a draft. Its text is not copied here either.
+  The rules are the project's choice of what fits Markdown, the game and a website.
+  Part 5 of the standard, on document design, was approved for development in December 2025. It is not published.
 - **Other parts**: Part 2 (legal communication, 2025) and Part 3 (science writing, 2026) build on Part 1.
   The project does not use them.
