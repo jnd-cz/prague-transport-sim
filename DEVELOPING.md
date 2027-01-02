@@ -287,7 +287,7 @@ is published. The next batch's session reads in it what it inherits.
 |---|---|
 | The verdict | Published or not, and on whose word, quoted with its date. The commit, the machine and the night of the rebuild, the snapshot of `raw/`, what is clean and what is not |
 | `Part of #N` | The batch's issue |
-| "What the batch holds" | A table of each PR and what it changes in the data, with its figures before and after. Then how many built files differ from the data before |
+| "What the batch holds" | A table of each PR and what it changes in the data, with its figures before and after. Then how many built files differ from the data before, by the machine alone and in content (`python -P -E tools/other_machine.py --build`) |
 | "Known defects in this data" | A table: the defect, where (line and coordinates), against the data before (better, worse, new), what mends it. Then those carried over, in a line each |
 | "Rebuild" | The machine, the command, the start, the duration and the exit code. The table of each line against its limits |
 | "Checks" | The data and commit checked and what they are compared with. Then the table of each check and its result |

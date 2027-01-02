@@ -6,9 +6,73 @@ what lies anywhere in the tree: a tile's ground came out another way when its bo
 the middle tile's ground built with one ring of tiles and with two) a sidewalk's corner on the vertex two wall edges
 share, 0 m from both, read the surface on one side or the other, 230.21 or 230.37 m (own_side), and a corner on the lidar
 0.343 m from two stretches over one wall, laid in opposite directions, took 228.78 or 228.81 m (hold_at_walls).
-Here candidates are ranked by where they lie, and a tie goes to the first by that rank, whatever else the tree holds."""
+Here candidates are ranked by where they lie, and a tie goes to the first by that rank, whatever else the tree holds.
+
+The traversal is the machine's too (#1618): GEOS packs the tree with the compiler's sort, which leaves equal keys in
+another order on Windows than on Linux. Of two survey points at one place a walkers' head took the one on one machine and
+the other on the other. STRtree below answers in the order its geometries were given."""
+import math
+
 import numpy as np
 import shapely
+
+
+class STRtree(shapely.STRtree):
+    """shapely's STRtree with the answers in one order on every machine: a query's hits by the geometry asked for, then by
+    their place in the list the tree was made of, and of several equally near the first in that list. For a rule that takes
+    the first hit, or the least of them by a key two can share. Where what else the tree holds moves that place, take the
+    ranks below."""
+
+    def __reduce__(self):   # (shapely's own comes back from a worker process as the plain tree)
+        return STRtree, (self.geometries,)
+
+    def query(self, geometry, *args, **kwargs):
+        hits = super().query(geometry, *args, **kwargs)
+        return np.sort(hits) if hits.ndim == 1 else hits[:, np.lexsort(hits[::-1])]
+
+    def query_nearest(self, geometry, max_distance=None, return_distance=False, exclusive=False, all_matches=True):
+        hits, d = super().query_nearest(geometry, max_distance=max_distance, return_distance=True, exclusive=exclusive)
+        o = np.argsort(hits, kind="stable") if hits.ndim == 1 else np.lexsort(hits[::-1])
+        if not all_matches:
+            o = o[:1] if hits.ndim == 1 else o[np.r_[True, np.diff(hits[0][o]) != 0][:len(o)]]
+        return (hits[..., o], d[o]) if return_distance else hits[..., o]
+
+    def nearest(self, geometry):
+        if not len(self) or geometry is None:
+            return super().nearest(geometry)
+        if np.ndim(geometry) == 0:
+            hits = self.query_nearest(geometry, all_matches=False)
+            return hits[0] if len(hits) else super().nearest(geometry)
+        hits = self.query_nearest(geometry, all_matches=False)
+        return hits[1] if len(hits[0]) == len(geometry) else super().nearest(geometry)
+
+
+def hypot(x, y):
+    """The length of (x, y), the same on every machine: a product, a sum and a square root are rounded one way by the
+    standard, C's hypot (np.hypot) by each system's maths library as it likes. A length's last bit goes into every unit
+    vector and every place along a line, and from there decided whether a lane's edge midway between two centimetres
+    (2.405 m, edge 32 of the division) was 240 or 241 (#1618). For a sine, a cosine or a power there is no such way: round
+    it where it enters (12 decimals), before anything is compared with it."""
+    return np.sqrt(x * x + y * y)
+
+
+def length(x, y):
+    """hypot() for two plain numbers, as math.hypot takes them: a plain float back, twenty times as fast as numpy's."""
+    return math.sqrt(x * x + y * y)
+
+
+def fourth(x):
+    """x to the fourth as products: a number's `**` is C's pow, whose last bit is each system's. As the weight of a
+    smoothness it goes round a solver's iterations, and one street square came out up to 0.2 mm elsewhere (#1618)."""
+    x = x * x
+    return x * x
+
+
+def whole(v):
+    """v as a whole number, a value midway between two going one way on every machine: 0.285 m is 28.499999999999996 or
+    28.500000000000004 cm by the last bit of what it was computed from, so the bit goes first (6 decimals), then the half
+    (#1618). For the numbers a file holds in cm, mm or degrees."""
+    return int(round(round(float(v), 6)))
 
 
 def rank(*keys):

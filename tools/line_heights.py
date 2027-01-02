@@ -499,10 +499,11 @@ def junctions(chs):
             if j <= i:
                 continue
             x = c.line.intersection(chs[j].line)
-            for g in getattr(x, 'geoms', [x]):
-                if g.geom_type != 'Point':
-                    continue  # (an overlap: one track twice, not a crossing)
-                ti, tj = c.line.project(g), chs[j].line.project(g)
+            # (in their order along the track: GEOS lists them in another on Windows and on Linux, and of two within PIN_MERGE of each
+            # other the first is the pin. One 11 cm inside or outside a turnout's zone moved edge 252 by 20 mm, #1618)
+            points = [g for g in getattr(x, 'geoms', [x]) if g.geom_type == 'Point']  # (an overlap: one track twice, not a crossing)
+            for ti, g in sorted(((c.line.project(g), g) for g in points), key=lambda p: p[0]):
+                tj = chs[j].line.project(g)
                 if min(ti, c.length - ti, tj, chs[j].length - tj) > JOIN:
                     crossings.append({'members': [(i, ti), (j, tj)], 'xy': (g.x, g.y)})
     # tracks that touch within their length and do not cross (two curves back to back in a scissors, drawn a millimetre
@@ -695,9 +696,9 @@ def solve_run(c, run, r):
         for x in hold:
             u, v = (x['s'] - s0) / ease, (s1 - x['s']) / ease
             if a and u < 1:
-                x['zf'] += ((z0 - a[1]) / (s0 - a[0]) - g) * ease * u * (1 - u) ** 2
+                x['zf'] += ((z0 - a[1]) / (s0 - a[0]) - g) * ease * u * (1 - u) * (1 - u)
             if b and v < 1:
-                x['zf'] -= ((b[1] - z1) / (b[0] - s1) - g) * ease * v * (1 - v) ** 2
+                x['zf'] -= ((b[1] - z1) / (b[0] - s1) - g) * ease * v * (1 - v) * (1 - v)
     s, zf = [x['s'] for x in run], [x['zf'] for x in run]
     rmin0 = [r['switch'] if any(a <= si <= b for a, b in c.switch)
              else r['open'] if x['kind'] == 'open' else r['street'] for si, x in zip(s, run)]
@@ -1274,7 +1275,7 @@ class Lookup:
                 z, sj = self.chs[jj].z_at(tt)
                 if z is None:
                     continue
-                w = (1 - dd / MATCH) / (dd + .02) ** 2
+                w = (1 - dd / MATCH) / ((dd + .02) * (dd + .02))   # (a product, not C's pow: track_profile._sq)
                 acc, wsum, src = acc + w * z, wsum + w, src or sj
             zs.append(round(acc / wsum, 3) if wsum else None)
             srcs.append(src if wsum else 'surface')

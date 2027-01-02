@@ -186,6 +186,18 @@ class Placement(unittest.TestCase):
         self.assertEqual(c, {"id": "osm:node/14", "kind": "crossing", "on": [[3, 300.0]]})
         self.assertIn({"way": 420, "kind": "car", "on": [3, 420.0], "half": 4.0}, self.res["roads"])
 
+    def test_a_road_across_a_bend_of_the_track_takes_one_sides_angle_whichever_way_the_last_bit_falls(self):
+        # (#1618: OSM's road and track share the node, and the metre along the track came out a bit before or behind it)
+        g = graph()
+        g["edges"]["xy"][3] = enc([(0, 1000), (300, 1000), (600, 1300)])
+        net, got = cp.Net(g), []
+        project = net.project
+        for bit in (-1e-12, 0.0, 1e-12):
+            net.project = lambda e, x, y, bit=bit: project(e, x, y) + bit
+            got.append(cp.road_records(cp.edge_hits(net, [street(300, 1000, 1010)]), [street(300, 1000, 1010)]))
+        self.assertEqual(got[0], [{"way": 300, "kind": "car", "on": [3, 300.0], "half": 5.66}])   # (4 m over the 45 degrees behind it)
+        self.assertEqual(got[1:], got[:1] * 2)
+
     def test_a_speed_per_direction_where_osm_posts_one(self):
         net = cp.Net(graph())
         way = {"tags": {"railway": "tram", "maxspeed:forward": "30", "maxspeed:backward": "20"},

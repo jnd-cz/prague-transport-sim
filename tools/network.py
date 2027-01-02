@@ -780,12 +780,16 @@ def seg_dist(x, y, ax, ay, bx, by):
 
 
 def crosses(ax, ay, bx, by, cx, cy, dx, dy):
-    """Whether the segments a-b and c-d cross (touching counts)."""
+    """Whether the segments a-b and c-d cross (touching counts: a street that ends on a crossing shares its node with
+    it, and the last bit of the crossing's points said on this side or on that, #1618)."""
+    touch = 1e-6   # m2: a point this near the other segment's line (1e-6 m at 1 m of it) lies on it
     def side(px, py, qx, qy, rx, ry):
         return (qx - px) * (ry - py) - (qy - py) * (rx - px)
     d1, d2 = side(cx, cy, dx, dy, ax, ay), side(cx, cy, dx, dy, bx, by)
     d3, d4 = side(ax, ay, bx, by, cx, cy), side(ax, ay, bx, by, dx, dy)
-    return d1 * d2 <= 0 and d3 * d4 <= 0 and (d1, d2, d3, d4) != (0, 0, 0, 0)
+    if max(abs(d1), abs(d2), abs(d3), abs(d4)) <= touch:   # (one line, or two points)
+        return False
+    return (d1 * d2 <= 0 or min(abs(d1), abs(d2)) <= touch) and (d3 * d4 <= 0 or min(abs(d3), abs(d4)) <= touch)
 
 
 def crossing_kind(t):

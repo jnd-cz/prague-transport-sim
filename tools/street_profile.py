@@ -34,6 +34,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 from geo import Frame  # noqa: E402
+import ties  # noqa: E402
 import track_profile as tp  # noqa: E402
 
 # OSM's carriageways cars drive on (service roads, tracks and paths left out: their own rules, #301)
@@ -104,7 +105,7 @@ def lanes_one_way(t):
 def _turn(a, b):
     """The cosine of the turn where polyline a's end meets polyline b's start (1: straight on, -1: back on itself)."""
     u, v = a[-1] - a[-2], b[1] - b[0]
-    nu, nv = np.hypot(*u), np.hypot(*v)
+    nu, nv = ties.hypot(*u), ties.hypot(*v)
     return float(u @ v / (nu * nv)) if nu > 1e-9 and nv > 1e-9 else 1.0
 
 
@@ -152,7 +153,7 @@ def chains(ws):
 
 def resample(xy, step=STEP):
     """Points every `step` m along a polyline: (s, points (n, 2), unit tangents (n, 2))."""
-    d = np.hypot(*np.diff(xy, axis=0).T)
+    d = ties.hypot(*np.diff(xy, axis=0).T)
     keep = np.concatenate([[True], d > 1e-6])
     xy, d = xy[keep], d[d > 1e-6]
     cs = np.concatenate([[0], np.cumsum(d)])
@@ -334,7 +335,7 @@ def calibrate_sidewalks(lines, out_path, margin=SW_KERB_SMEAR):
                     if not k:
                         continue
                     p0, p1 = xy[i], xy[(i + 1) % len(xy)]
-                    L = float(np.hypot(*(p1 - p0)))
+                    L = float(ties.hypot(*(p1 - p0)))
                     if L < 1.0:
                         continue
                     t = (p1 - p0) / L
@@ -390,7 +391,7 @@ def calibrate_sidewalks(lines, out_path, margin=SW_KERB_SMEAR):
     for r in big:
         if len(far) >= 25:
             break
-        if all(math.hypot(r[1] - f["x"], r[2] - f["y"]) > 30 for f in far):
+        if all(ties.hypot(r[1] - f["x"], r[2] - f["y"]) > 30 for f in far):
             lat, lon = F.ll(r[1], r[2])
             far.append({"line": r[0], "x": round(r[1], 1), "y": round(r[2], 1), "width": r[3],
                         "crossfall %": round(r[4] * 100, 1), "lat": round(float(lat), 5), "lon": round(float(lon), 5)})
@@ -564,7 +565,7 @@ def smooth_pins(s, pins, pin_z, smooth=SMOOTH_M):
     carriageways converging (8 cm between neighbouring pins) forced the fit 0.71 m over IPR 25 m before them."""
     pins = np.asarray(pins, int)
     out = np.asarray(pin_z, float).copy()
-    order = np.argsort(pins)
+    order = np.argsort(pins, kind="stable")
     ps, zs = pins[order], out[order]
     cut = np.flatnonzero(np.diff(ps) > 5) + 1
     for idx in np.split(np.arange(len(ps)), cut):
@@ -655,7 +656,7 @@ def crossfall(F, ipr, p, t, road, s):
     # neighbours' along the street: ended where the crown had left IPR by FALL_FIT, sample by sample, the fill met the
     # street across a step and between single samples of it: line 23's jumps over 0.15 m in 1 m went from 45 to 71)
     for side, sel in ((0, off < -0.25), (1, off > 0.25)):
-        order = np.argsort(np.abs(off[sel]))
+        order = np.argsort(np.abs(off[sel]), kind="stable")
         o = np.abs(off[sel])[order]
         with np.errstate(invalid="ignore"):
             d = np.abs(Z[:, sel][:, order] - (z0[:, None] + fall[:, side][:, None] * o[None]))
@@ -716,13 +717,13 @@ def _track_centre(L):
     import shapely
     from shapely.geometry import LineString
     path = np.asarray(L["path"], float)
-    cs = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(path, axis=0).T))])
+    cs = np.concatenate([[0], np.cumsum(ties.hypot(*np.diff(path, axis=0).T))])
     back = LineString(L["pathBack"]) if L.get("pathBack") else None
     s = np.arange(0, cs[-1], STEP)
     p = np.column_stack([np.interp(s, cs, path[:, 0]), np.interp(s, cs, path[:, 1])])
     i = np.clip(np.searchsorted(cs, s, side="right") - 1, 0, len(path) - 2)
     t = path[i + 1] - path[i]
-    t /= np.hypot(*t.T)[:, None]
+    t /= ties.hypot(*t.T)[:, None]
     n = np.column_stack([-t[:, 1], t[:, 0]])
     H, lift = L["heights"], L.get("lift")
     zr = _along(H["path"], H["step"], s)
@@ -800,7 +801,7 @@ def confirmed_corridor(ln, p, places=None):
         b = np.array([float(np.ravel(v)[0]) for v in F.xy([r["to"][0]], [r["to"][1]])])
         ab = b - a
         u = ((p - a) @ ab) / (ab @ ab)
-        d = np.hypot(*(p - (a + np.clip(u, 0, 1)[:, None] * ab)).T)
+        d = ties.hypot(*(p - (a + np.clip(u, 0, 1)[:, None] * ab)).T)
         out |= (u >= 0) & (u <= 1) & (d <= CONFIRMED_NEAR)
     return out
 
@@ -1138,7 +1139,7 @@ def junctions(cs, F, ipr, road, box, cell=1.0):
     free = (on & np.isnan(zs)).reshape(X.shape)
     known = zs.reshape(X.shape)
     data = np.asarray(ipr.sample(x + F.E0, y + F.N0), float).reshape(X.shape)
-    lam = (JUNCTION_WAVE / (2 * math.pi)) ** 4 / cell ** 4
+    lam = ties.fourth(JUNCTION_WAVE / (2 * math.pi)) / ties.fourth(cell)
     kerb = np.zeros(len(x), bool)
     for c in cs:
         if "raised" in c and c["raised"].any():
@@ -1271,7 +1272,7 @@ def drive_measures(zfun, cs, raw=False, road=None):
 
 def hillshade(z, cell):
     gy, gx = np.gradient(np.where(np.isfinite(z), z, np.nanmean(z)), cell)
-    sl = np.arctan(np.hypot(gx, gy) * 3)  # (exaggerated three times: the bumps are centimetres)
+    sl = np.arctan(ties.hypot(gx, gy) * 3)  # (exaggerated three times: the bumps are centimetres)
     asp = np.arctan2(-gx, gy)
     az, alt = np.radians(315), np.radians(40)
     h = np.sin(alt) * np.cos(sl) + np.cos(alt) * np.sin(sl) * np.cos(az - asp)
@@ -1503,7 +1504,7 @@ def kerb_edges(dtm):
             for run in kerb_runs(list(ks)[:m]):
                 vs = run + [(run[-1] + 1) % m]
                 P = xy[vs]
-                cum = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(P, axis=0).T))])
+                cum = np.concatenate([[0.0], np.cumsum(ties.hypot(*np.diff(P, axis=0).T))])
                 if cum[-1] < KERB_RUN_MIN:
                     continue
                 line = shapely.LineString(P)
@@ -1512,7 +1513,7 @@ def kerb_edges(dtm):
                 ta = shapely.get_coordinates(shapely.line_interpolate_point(line, np.maximum(u - KERB_TURN, 0.0)))
                 tb = shapely.get_coordinates(shapely.line_interpolate_point(line, np.minimum(u + KERB_TURN, cum[-1])))
                 t = tb - ta
-                ln_ = np.hypot(t[:, 0], t[:, 1])
+                ln_ = ties.hypot(t[:, 0], t[:, 1])
                 ok = ln_ > 1e-6
                 if not ok.any():
                     continue
@@ -1581,7 +1582,7 @@ def wall_edges(dtm, walls=None):
                     g = Polygon([r[:2] for r in a["r"]], [[r[:2] for r in h] for h in a.get("h", []) if len(h) >= 3])
                     g = g if g.is_valid else g.buffer(0)
                 dx, dy = q[0] - p[0], q[1] - p[1]
-                L = math.hypot(dx, dy)
+                L = ties.hypot(dx, dy)
                 left = ((p[0] + q[0]) / 2 - dy / L * 0.1, (p[1] + q[1]) / 2 + dx / L * 0.1)
                 segs.append([p[:3], q[:3]] if g.contains(shapely.Point(left)) else [q[:3], p[:3]])
     return np.asarray(segs, float).reshape(-1, 2, 3)
@@ -1656,7 +1657,7 @@ def strip_edges(ln, walk, box, lidar, strips=None):
             step[k] = np.abs(z - zf) >= wall_lines.STEP
         zs, ws = np.full(len(mid), np.nan), np.full(len(mid), np.nan)
         zs[k], ws[k] = z, width
-        along = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(mid, axis=0).T))])
+        along = np.concatenate([[0.0], np.cumsum(ties.hypot(*np.diff(mid, axis=0).T))])
         # (a run is cut where the strip's outline turns a corner: round it lies another walkway, and a side shorter
         # than a stretch is the strip's end, no wall's side. A block 2.0 x 1.1 m at the foot of Rašínovo quay's wall,
         # line 17 (-746.4, -1445.8), `paved` 1231, the lower quay at 188.3 m west of it and the upper sidewalk at
@@ -1860,7 +1861,7 @@ def wall_heights(segs, X, Y, on, reach):
     for k in range(0, len(px), 20000):  # (cells × edges at once, in parts)
         sl = slice(k, k + 20000)
         t = np.clip(((px[sl, None] - a[None, :, 0]) * ex + (py[sl, None] - a[None, :, 1]) * ey) / l2, 0, 1)
-        dd = np.hypot(a[None, :, 0] + ex * t - px[sl, None], a[None, :, 1] + ey * t - py[sl, None])
+        dd = ties.hypot(a[None, :, 0] + ex * t - px[sl, None], a[None, :, 1] + ey * t - py[sl, None])
         side = (ex * (py[sl, None] - a[None, :, 1]) - ey * (px[sl, None] - a[None, :, 0])) / np.sqrt(l2)
         dd = np.where(side >= -WALL_ON, dd, np.inf)
         j = dd.argmin(1)
@@ -1949,7 +1950,7 @@ def wall_tops(q, n, own, zr, ground=None, wide=None, near=None):
             dip = (nr[:, KERB_NEAR.index(0.5)] - np.asarray(zr, float)) * np.sign(claim) <= -STEP_CUT
             share = np.where(dip, 0.0, share)
             share = np.where(off >= STEP_CUT, share, np.nan)
-            ds = float(np.median(np.hypot(*np.diff(q, axis=0).T))) if len(q) > 1 else 1.0
+            ds = float(np.median(ties.hypot(*np.diff(q, axis=0).T))) if len(q) > 1 else 1.0
             k = int(round(SEEN_ALONG / max(ds, 1e-3)))
             win = np.lib.stride_tricks.sliding_window_view(np.pad(share, k, constant_values=np.nan), 2 * k + 1)
             with warnings.catch_warnings():
@@ -2149,7 +2150,7 @@ def sidewalks(ctx, road_z, box, cell=SW_CELL):
         thin = np.flatnonzero(across < STRIP_SEEN)
         if len(thin):
             e = se[thin, 1, :2] - se[thin, 0, :2]
-            nrm = np.column_stack([-e[:, 1], e[:, 0]]) / np.maximum(np.hypot(e[:, 0], e[:, 1]), 1e-9)[:, None]
+            nrm = np.column_stack([-e[:, 1], e[:, 0]]) / np.maximum(ties.hypot(e[:, 0], e[:, 1]), 1e-9)[:, None]
             k = se[thin, :, :2].mean(1) + nrm * (across[thin] + 0.5)[:, None]
             zk = np.asarray(road_z(k[:, 0], k[:, 1]), float) + KERB
             se = se.copy()
@@ -2162,7 +2163,7 @@ def sidewalks(ctx, road_z, box, cell=SW_CELL):
             _, nd, _, _ = wall_heights(se[narrow], X, Y, on, 2 * SW_KERB_SMEAR)
             data = np.where(on & (nd <= 2 * SW_KERB_SMEAR), np.nan, data)
     free = on & np.isnan(known)
-    lam = (SW_WAVE / (2 * math.pi)) ** 4 / cell ** 4
+    lam = ties.fourth(SW_WAVE / (2 * math.pi)) / ties.fourth(cell)
     grid = fill_2d(known, free, data, lam)
     return xs[0], ys[0], cell, np.where(on, grid, np.nan)
 
@@ -2532,7 +2533,7 @@ def wide_square(ln, cell, ij, raised_xy, ctx=None):
                 if isinstance(xy, dict):
                     near = confirmed_corridor(ln, c["p"], [xy]) & (np.abs(c["p"] - at) <= radius).all(1)
                 else:
-                    near = np.hypot(*(c["p"] - xy).T) <= 50.0
+                    near = ties.hypot(*(c["p"] - xy).T) <= 50.0
                 n += int(near.sum())
                 r += int(c["raised"][near].any(1).sum())
         out["raised"].append((n, r))

@@ -18,8 +18,9 @@ Measured on main's data of 2026-11-12: 1-22 holes in level-0 platforms per line;
 """
 import math
 
-import shapely
 from shapely.geometry import Polygon
+
+import ties
 
 # m^2: an area overlapping a hole by more than this, and the rest of its platform by no more, is the hole's own (a stair,
 # a shaft); slivers along the shared edge are neither
@@ -40,7 +41,7 @@ def fill(areas, platforms=()):
     platforms: line.json's platforms ({"p": polygon, "name", "code", "id"}) to name the stop a shelter belongs to."""
     others = [(i, Polygon([p[:2] for p in a["r"]])) for i, a in enumerate(areas) if len(a["r"]) >= 3]
     others = [(i, g if g.is_valid else g.buffer(0)) for i, g in others]
-    tree = shapely.STRtree([g for _, g in others])
+    tree = ties.STRtree([g for _, g in others])
     stops = [(Polygon(q["p"]), q) for q in platforms if len(q.get("p", ())) >= 3]
     shelters, kept, by = [], 0, {}
     for i, a in enumerate(areas):

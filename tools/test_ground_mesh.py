@@ -132,6 +132,15 @@ class File(unittest.TestCase):
         np.testing.assert_array_equal(np.unique(W, axis=0), np.unique(W2, axis=0))
         np.testing.assert_array_equal(W * Q, np.round(W * Q))
 
+    def test_the_file_is_the_same_whatever_order_the_triangles_come_in(self):
+        """(#1618: the triangulation gives them in the machine's order. Here a fan, all of whose triangles share their
+        lowest vertex)"""
+        V = mm([0, 0, 200000], [1000, 0, 200100], [1000, -500, 199900], [1000, -1000, 200000], [500, -1000, 201234], [0, -1000, 200000])
+        F = np.array([[0, i, i + 1] for i in range(1, 5)])
+        cls, draw = np.ones(4, int), np.array(["road", "sidewalk", "road", "green"], dtype=object)
+        got = {gm.encode(V, F[o], cls, shapely.box(0, -1, 1, 0), draw[o], draw[o])[0] for o in map(list, ([0, 1, 2, 3], [2, 0, 3, 1], [3, 2, 1, 0]))}
+        self.assertEqual(len(got), 1)
+
     def test_draw_classes_round_trip_with_their_triangles(self):
         V = mm([0, 0, 200000], [1000, 0, 200100], [1000, -1000, 199900], [0, -1000, 200000], [500, -500, 201234])
         F = np.array([[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4]])
@@ -284,6 +293,20 @@ class Weirs(unittest.TestCase):
                            np.array([3.0, -0.5, 0.0]), cut, 3.0)
         self.assertEqual(np.round(x, 6).tolist(), [5.0, 5.0, 23.0])
         self.assertEqual(np.round(y, 6).tolist(), [3.0, -3.0, 1.0])
+
+    def test_at_a_cuts_bend_the_segment_by_the_triangle_says_the_side(self):
+        """#1618: Šítkov weir's bend (line 17, -993, -1087) on the ground's 1 mm: both segments touch the corner, and the
+        far one's line, drawn on past the bend, put a triangle below the weir above it."""
+        cut = shapely.LineString([(-998.263, -1087.155), (-992.975, -1087.423), (-933.054, -1137.431)])
+        # (triangles round the bend, two by each segment, one in the angle the bend opens and one past its back)
+        cx = np.array([-996.0, -996.0, -980.0, -985.0, -994.0, -991.5])
+        cy = np.array([-1084.0, -1092.0, -1093.0, -1101.0, -1092.0, -1084.0])
+        for cuts in (cut, shapely.reverse(cut)):
+            for dx in (0.0, 4e-4, -4e-4):  # (a node off the grid by less than half its step says the same)
+                n = len(cx)
+                x, y = gm.off_cuts(np.full(n, -992.975 + dx), np.full(n, -1087.423), cx, cy, cuts, 3.0)
+                over = [not shapely.LineString([(a, b), (c, d)]).intersects(cut) for a, b, c, d in zip(x, y, cx, cy)]
+                self.assertEqual(over, [True] * n)
 
 
 class LoweredKerbs(unittest.TestCase):

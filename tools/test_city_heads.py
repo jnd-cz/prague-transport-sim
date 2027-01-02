@@ -18,6 +18,8 @@ import shapely
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import city_heads as ch  # noqa: E402
 import review_rule  # noqa: E402
+import street_heads as sh  # noqa: E402
+from test_ties import other_order  # noqa: E402
 
 
 def tree(pts):
@@ -48,6 +50,17 @@ class Pole(unittest.TestCase):
         P, ids, t = tree([(5.5, 3.4), (6, -8), (20, -3)])
         self.assertEqual(ch.pole_of(0, 0, 1, 0, P, t), ("rule", None, [5.5, -3.4]))
         self.assertEqual(ch.pole_of(0, 0, 1, 0, P, t, 9.0), ("crossing", None, [9.0, -3.4]))
+
+
+class OnePlace(unittest.TestCase):
+    def test_of_two_survey_points_at_one_place_the_first_whatever_the_trees_order(self):
+        # (#1618: walk@r697456472>0's pole was dtmp:969446 on one machine and dtmp:349538 on another, both at -199.05, 549.75)
+        P = np.array([[7.0, -4.5], [30.0, 0.0], [7.0, -4.5], [7.0, -4.5]])
+        for order in (contextlib.nullcontext, other_order):
+            with order():
+                t = sh.survey_tree(P)
+                self.assertEqual(ch.pole_of(0, 0, 1, 0, P, t), ("survey", 0, [7.0, -4.5]))
+                self.assertEqual(sh.survey_near(t, P, 7.0, -4.0, 2.0), (0, [7.0, -4.5]))
 
 
 class Guards(unittest.TestCase):

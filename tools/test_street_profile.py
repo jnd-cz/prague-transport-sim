@@ -7,6 +7,7 @@ import math
 import os
 import sys
 import unittest
+from unittest import mock
 
 import numpy as np
 
@@ -525,6 +526,22 @@ class Sidewalks(unittest.TestCase):
         self.assertEqual(n[1, 4].tolist(), [0.0, 1.0])  # (into the sidewalk)
         self.assertTrue(np.isnan(z[2]).all() and np.isinf(d[2]).all())
         self.assertTrue(np.isnan(z[3]).all())
+
+    def test_a_cell_at_a_walls_corner_takes_the_same_edge_whatever_the_maths_library(self):
+        """Every cell beyond a corner is as near to both of its edges, and C's hypot rounds its own way on each system:
+        the sidewalk's level was read 1.5 m in along one edge's normal or the other's, 0.476 m apart at (5226, -3030)
+        between the build of 26 December on Windows and the same on Linux (#1618)."""
+        X, Y = np.meshgrid(np.arange(0.1, 1.1, 0.1), np.arange(0.1, 1.1, 0.1))
+        edges = np.array([[[-4.1, 0, 10.0], [0, 0, 10.0]], [[0, 0, 10.0], [0, -4.1, 10.0]]])
+        hypot, got = np.hypot, []
+        for way in (0, 1):
+            def other(x, y, way=way):   # (the last bit up for one edge, down for the other)
+                r = hypot(x, y)
+                return np.nextafter(r, np.where(np.arange(r.shape[-1]) % 2 == way, np.inf, 0))
+            with mock.patch.object(np, "hypot", other):
+                got.append(sp.wall_heights(edges, X, Y, np.ones(X.shape, bool), 1.5)[3])
+        self.assertTrue(np.isfinite(got[0]).any())
+        np.testing.assert_array_equal(*got)
 
     def test_the_walls_level_nearest_the_reference(self):
         # (a wall 2 m tall: its top and its foot within a metre; the sidewalk's own outline said the foot, IPR beside the

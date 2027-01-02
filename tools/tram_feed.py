@@ -106,6 +106,7 @@ def cut(src, dst):
                 if name in out:
                     info = zipfile.ZipInfo(name, date_time=STAMP)
                     info.compress_type = zipfile.ZIP_DEFLATED
+                    info.create_system = 3   # (else the system it was made on: other bytes from Windows, #1618)
                     zo.writestr(info, out[name].encode("utf-8"), compresslevel=9)
     return kept
 

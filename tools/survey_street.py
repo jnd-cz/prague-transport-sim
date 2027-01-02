@@ -48,6 +48,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import shapely  # noqa: E402
 
+import ties  # noqa: E402
+
 CARRIAGEWAY = ("road", "tram", "parking")  # (street_profile's road surface: road and tram areas, the parking areas)
 WALKS = ("sidewalk",)  # (street_profile's sidewalk surface: its rings as built stand a kerb over the road's line)
 MARGIN = 50.0  # m round a box over which the surface is solved: a membrane's pull along a 20 m street falls to
@@ -84,7 +86,7 @@ class Ring:
         if len(r) > 1 and (r[0, :2] == r[-1, :2]).all():
             r = r[:-1]
         self.xy = r[:, :2]
-        seg = np.hypot(*(np.roll(self.xy, -1, axis=0) - self.xy).T)
+        seg = ties.hypot(*(np.roll(self.xy, -1, axis=0) - self.xy).T)
         self.cum = np.concatenate([[0.0], np.cumsum(seg)[:-1]])
         self.L = float(seg.sum())
         ok = np.isfinite(r[:, 2])
@@ -266,7 +268,7 @@ def crown(act, data, weight, ref=None, wave=None, hold=None):
     deg = np.bincount(a, minlength=n) + np.bincount(b, minlength=n)
     Lap = sparse.csr_matrix((np.concatenate([-deg.astype(float), np.ones(2 * len(P))]),
                              (np.concatenate([np.arange(n), a, b]), np.concatenate([np.arange(n), b, a]))), shape=(n, n))
-    lam = (wave / (2 * math.pi)) ** 4
+    lam = ties.fourth(wave / (2 * math.pi))
     w = np.where(np.isfinite(data[act]), weight[act], 0.0)
     d = np.where(w > 0, data[act], 0.0)
     A = (sparse.diags(w + hold) + lam * (Lap @ Lap)).tocsc()
@@ -286,7 +288,7 @@ class SurveyStreet:
         self.ipr, self.F, self.covers = ipr, frame, covers
         self.areas = [a for a in dtm["areas"] if a["l"] == 0 and a["c"] in classes and len(a["r"]) >= 3]
         self.polys = [with_holes(a) for a in self.areas]
-        self.tree = shapely.STRtree(self.polys)
+        self.tree = ties.STRtree(self.polys)
         if cover is None:
             cv = [with_holes(a) for a in dtm["areas"] if (a["l"] > 0 or a["c"] == "deck") and len(a["r"]) >= 3]
             cover = shapely.union_all(cv) if cv else None
@@ -350,11 +352,11 @@ class SurveyStreet:
         e1 = P - np.roll(P, 1, axis=0)
         e2 = np.roll(P, -1, axis=0) - P
         for e in (e1, e2):
-            e /= np.maximum(np.hypot(e[:, 0], e[:, 1]), 1e-9)[:, None]
+            e /= np.maximum(ties.hypot(e[:, 0], e[:, 1]), 1e-9)[:, None]
         nb = np.column_stack([-e1[:, 1], e1[:, 0]]) + np.column_stack([-e2[:, 1], e2[:, 0]])
-        flat = np.hypot(nb[:, 0], nb[:, 1]) < 1e-6
+        flat = ties.hypot(nb[:, 0], nb[:, 1]) < 1e-6
         nb[flat] = np.column_stack([-e1[flat, 1], e1[flat, 0]])
-        nb /= np.maximum(np.hypot(nb[:, 0], nb[:, 1]), 1e-9)[:, None]
+        nb /= np.maximum(ties.hypot(nb[:, 0], nb[:, 1]), 1e-9)[:, None]
         q = P + 0.5 * nb
         nb[~shapely.contains_xy(poly, q[:, 0], q[:, 1])] *= -1
         reads = []
@@ -461,7 +463,7 @@ class SurveyStreet:
             on_edge = (inside & out4)[1:-1, 1:-1]
             if on_edge.any():
                 ux, uy = gx_[1:-1, 1:-1][on_edge], -gy_[1:-1, 1:-1][on_edge]
-                u = np.maximum(np.hypot(ux, uy), 1e-9)
+                u = np.maximum(ties.hypot(ux, uy), 1e-9)
                 rj, ri = np.nonzero(on_edge)
                 ex, ey = PX[1:-1, 1:-1][on_edge], PY[1:-1, 1:-1][on_edge]
                 kn = rings_at(v["rings"], ex, ey, known=True)[2]
@@ -611,7 +613,7 @@ def off_the_walk(rings, kerbs):
     if not segs:
         return 0
     lines = [shapely.LineString([a[:2], b[:2]]) for a, b in segs]
-    tree = shapely.STRtree(lines)
+    tree = ties.STRtree(lines)
     on_kerb = {(round(q[0], 3), round(q[1], 3)) for a, b in segs for q in (a, b)}
     n = 0
     for r in rings:

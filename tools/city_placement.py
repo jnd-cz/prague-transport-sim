@@ -617,7 +617,9 @@ def edge_hits(net, roads):
             if min(math.hypot(q[0] - x, q[1] - y) for q in (chain[0], chain[-1])) > 25:
                 continue
         m = net.project(e, x, y)
-        hx, hy = net.heading(e, m)
+        # (OSM's road and track share the node they cross at, often a bend of the track: the metre comes out a last bit
+        # before it or behind it, by the machine, and the angle was one side's or the other's. Always the side behind, #1618)
+        hx, hy = net.heading(e, m + 1e-6)
         cos = abs(((b[si][0] - a[si][0]) * hx + (b[si][1] - a[si][1]) * hy) / ln)
         hits[e].append((ri, j, k, m, cos))
     return hits

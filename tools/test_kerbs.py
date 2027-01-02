@@ -8,6 +8,7 @@ from shapely.geometry import LineString
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kerbs  # noqa: E402
+from test_ties import other_order  # noqa: E402
 
 Z = 200.0
 
@@ -63,6 +64,22 @@ class CrossingOrder(unittest.TestCase):
                         crossings=[way(0), way(300)], added_areas={2, 3})
         self.assertEqual(areas[:2], expected)
         self.assertGreater(len(areas[3]["r"]), 13)
+
+
+class TreeOrder(unittest.TestCase):
+    """#1618: which meeting stands for two within SAME is the survey's order, not the tree's."""
+
+    def test_the_trees_order_moves_no_kerb(self):
+        def build():
+            areas = street() + street(60)
+            # (a way through a kerb's shared corners, 0 m from two edges each, and nodes with two tags at one place)
+            r = kerbs.apply(areas, terrain(0.1, 0), crossings=[LineString([(8, -3), (8, 0)]), LineString([(8, 0), (8, 3), (24, 3), (24, -3)])],
+                            kerb_nodes=[(8.0, 0.1, "flush"), (8.0, 0.1, "lowered"), (24.0, 0.0, "lowered"), (24.0, 0.0, "flush")])
+            return areas, r
+        own = build()
+        self.assertGreater(len(own[1]["lowered"]["stretches"]), 1)
+        with other_order():
+            self.assertEqual(build(), own)
 
 
 class Decks(unittest.TestCase):

@@ -101,12 +101,16 @@ def edge_map(net, g):
     nodes' places (`nodes.di`, mm; `nodes.xy` in a file without it): the network's nodes at the graph's places, numbered as the graph numbers them. An
     edge the graph left out (a funicular's, track_graph.funicular, #988) has a node the graph lacks and no entry; the
     graph's numbering moved with those nodes, and the batch's rebuild stopped on it (2026-12-03). A KeyError: the graph
-    is of another network."""
+    is of another network. A node may stand 1 mm off its place in the graph, where no other node stands on it: the graph
+    in use can be older than a change of the last digit of a crossing's place (#1618: one node of 1,846)."""
     mm = lambda v: int(round(v * 1000))  # noqa: E731
-    at = lambda n: (mm(net.nodes[n]["xy"][0]), mm(net.nodes[n]["xy"][1]))  # noqa: E731
     xy = g["nodes"].get("di") or g["nodes"]["xy"]   # (`di`: the network's places; `xy` is the node as drawn, #1220)
     places = {(xy[2 * i], xy[2 * i + 1]) for i in range(len(xy) // 2)}
-    used = sorted({ed[k] for ed in net.edges.values() for k in ("a", "b") if at(ed[k]) in places})
+    own = {n: (mm(net.nodes[n]["xy"][0]), mm(net.nodes[n]["xy"][1])) for ed in net.edges.values() for n in (ed["a"], ed["b"])}
+    free = places - set(own.values())
+    near = lambda p: next((q for dx in (-1, 0, 1) for dy in (-1, 0, 1) if (q := (p[0] + dx, p[1] + dy)) in free), p)  # noqa: E731
+    at = {n: p if p in places else near(p) for n, p in own.items()}.get
+    used = sorted(n for n in own if at(n) in places)
     num = {n: i for i, n in enumerate(sorted(used, key=lambda n: (*at(n), n)))}
     if len(num) != len(xy) // 2:
         raise KeyError(f"the graph's {len(xy) // 2} nodes are not the network's {len(num)} at their places")
@@ -923,7 +927,8 @@ def frame_fit(g, F):
     lat, lon = (np.asarray(a) for a in F.ll(gx, gy))
     la0, lo0 = round(float(lat.mean()), 3), round(float(lon.mean()), 3)
     A = lambda la, lo: np.stack([((lo - lo0) * 100) ** i * ((la - la0) * 100) ** j for i, j in terms], 1)  # noqa: E731
-    cx, cy = (np.linalg.lstsq(A(lat, lon), v, rcond=None)[0] for v in (gx, gy))
+    # (to 1e-7 m a unit of its term, before the residuals are taken: the solver's last bits are the machine's, #1618)
+    cx, cy = (np.round(np.linalg.lstsq(A(lat, lon), v, rcond=None)[0], 7) + 0.0 for v in (gx, gy))
     s, w, n, e = F.bbox([(x0, y0), (x1, y1)])
     step, lstep = FRAME_STEP, FRAME_STEP * 1.5
     la, lo = np.arange(s - step, n + 2 * step, step), np.arange(w - lstep, e + 2 * lstep, lstep)
@@ -940,7 +945,7 @@ def frame_fit(g, F):
     vx, vy = (a.ravel() for a in np.meshgrid(np.linspace(x0, x1, 157), np.linspace(y0, y1, 157)))
     vla, vlo = (np.asarray(a) for a in F.ll(vx, vy))
     err = np.hypot(A(vla, vlo) @ cx + at(rx, vla, vlo) - vx, A(vla, vlo) @ cy + at(ry, vla, vlo) - vy).max()
-    return {"lat0": la0, "lon0": lo0, "deg": FRAME_DEG, "cx": [float(v) for v in cx], "cy": [float(v) for v in cy],
+    return {"lat0": la0, "lon0": lo0, "deg": FRAME_DEG, "cx": cx.tolist(), "cy": cy.tolist(),
             "lat": round(float(la[0]), 6), "lon": round(float(lo[0]), 6), "step": step, "lstep": lstep, "rows": len(la),
             "cols": len(lo), "rx": rx.ravel().tolist(), "ry": ry.ravel().tolist(), "error": round(float(err), 4)}
 

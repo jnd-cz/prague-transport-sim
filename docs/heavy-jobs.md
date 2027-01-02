@@ -13,6 +13,7 @@ Keep a running job's checkout pinned. Use another worktree for other work.
 - `build_line.py`, `dtm.py`, `line_heights.py`, `deck_fit.py`, `import_track_heights.py`,
   `street_profile.py` and `ground_partition.py` when run alone
 - `ground_place.py` for several places or `--rings`
+- `other_machine.py`, a shared turn for the steps it runs
 - `test_all.py` for whole suites and every selection with a page test, including `-k`
 <!-- end self-queuing tools -->
 

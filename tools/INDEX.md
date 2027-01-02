@@ -166,6 +166,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `osm_speeds.py` (-P -E): Posted speeds and dedicated track along a built line, from the OSM tram ways (the data
 - `osm_tracks.py` (-P -E): OSM's tram tracks where DI has none: the depots' halls and fans, a yard's sidings (#1037). · docs/world-build.md › The city's steps
 - `osm_validate.py` (-P -E)
+- `other_machine.py` (-P -E): Does a build step give the same data on another machine? The step as it is here and on a m… · DEVELOPING.md › A data batch report
 - `outside_view.py` (-P -E, browser): What tree crowns cover in the outside view (the V key's) along a ride (#1665; tools/bench/outside_view.js).
 - `overhead_webs.py` (-P -E): The wire webs over junctions, read on orthophotos, as the city's supports carry them (#1234, the maintainer,
 - `overview.py` (-P -E): The project's overview for the test site (#826): what waits for the maintainer, the heavy que… · docs/review.md › The project overview

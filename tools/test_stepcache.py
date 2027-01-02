@@ -195,7 +195,7 @@ class QueueTest(unittest.TestCase):
     TURN = {"HeavyJob", "turn", "processes", "usage"}
     # (no build steps: the queue's own commands, the board, the measurements and the store, which read more of it)
     NOT_STEPS = {"heavy.py", "baseline_store.py", "rebuild.py", "board.py", "headless.py", "autodeploy.py", "overview.py",
-                 "snapshot.py", "frametime.py", "city_checkpoint.py"}
+                 "snapshot.py", "frametime.py", "city_checkpoint.py", "other_machine.py"}
 
     def tree(self, name):
         import ast

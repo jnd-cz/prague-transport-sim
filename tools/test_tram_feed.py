@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 import zipfile
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_vehicle_runs as T  # noqa: E402
@@ -59,6 +60,15 @@ class Cut(unittest.TestCase):
         again = os.path.join(self.tmp.name, "again.zip")
         tram_feed.cut(self.src, again)
         self.assertEqual(open(self.dst, "rb").read(), open(again, "rb").read())
+
+    def test_the_same_bytes_on_windows(self):
+        T.make_feed(self.src)
+        tram_feed.cut(self.src, self.dst)
+        other = os.path.join(self.tmp.name, "other.zip")
+        for system in ("win32", "linux"):    # (zipfile writes the system it runs on into each entry, #1618)
+            with mock.patch.object(sys, "platform", system):
+                tram_feed.cut(self.src, other)
+            self.assertEqual(open(self.dst, "rb").read(), open(other, "rb").read(), system)
 
     @unittest.skipUnless(os.path.exists(PINNED), "needs raw/PID_GTFS.zip (python -I tools/snapshot.py fetch)")
     def test_the_pinned_feed_gives_the_same_runs(self):

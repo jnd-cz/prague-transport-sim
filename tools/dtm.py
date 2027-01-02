@@ -148,6 +148,7 @@ def streams_under(areas):
     STREAM_JOIN m from the next), each by one over the way to it. One that reaches none stays. (The survey draws the
     planters in the deck by Divadlo pod Palmovkou twice, green at the deck's level and water under it: Rokytka's.)"""
     import shapely
+    import ties
     def shape(a):
         g = shapely.Polygon([q[:2] for q in a["r"]])
         return g if g.is_valid else shapely.make_valid(g)
@@ -160,7 +161,7 @@ def streams_under(areas):
     if not water or not decks:
         return out
     W, D = [shape(a) for a in water], [shape(a) for a in decks]
-    T, TW = shapely.STRtree(D), shapely.STRtree(W)
+    T, TW = ties.STRtree(D), ties.STRtree(W)
     top = {}   # piece -> the lowest deck over a good part of it; a piece not in it is open
     for i, g in enumerate(W):
         over = [int(k) for k in T.query(g, predicate="intersects")]
@@ -330,6 +331,7 @@ def meet_decks(areas, ground, surface=None):
       1.5 m wide between that road and its parapet has no ground of its own to go by."""
     import numpy as np
     import shapely
+    import ties
     import zps_ground
     def shape(r):
         g = shapely.Polygon([q[:2] for q in r])
@@ -349,7 +351,7 @@ def meet_decks(areas, ground, surface=None):
     # (and at a corner on a deck's side between two of its corners, or beside it: the deck's height at the side's nearest)
     lines = shapely.linestrings([[p[:2], q[:2]] for p, q in sides])
     ends, long = np.array([[p[2], q[2]] for p, q in sides], float), shapely.length(lines)
-    tree = shapely.STRtree(lines)
+    tree = ties.STRtree(lines)
 
     def by_sides(xy):
         """{corner: [(m to a deck's side, the deck's height there), ...]}, the nearest first."""

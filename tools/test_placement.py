@@ -1,8 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Build-time placement rules on synthetic streets. The browser parity checks are in test_placement_page.py."""
+import math
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
+
+import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import placement as pl  # noqa: E402
@@ -163,6 +167,17 @@ class Rules(unittest.TestCase):
         self.assertAlmostEqual(s, 15, delta=0.6)
         self.assertLess(d, 1.0)
         self.assertEqual(R.at(3)[:2], (3.0, 0.0))
+
+    def test_a_place_along_the_route_has_no_last_bit_of_the_machines(self):
+        # (the platforms' and signals' places are written as they are: 360 numbers of the five lines' files, #1618)
+        path = [(0, 0), (37.31, 11.07), (80.9, 13.13), (121.7, 45.3), (160.2, 91.9)]
+        got, plain, many = [], math.hypot, np.hypot
+        for way in (0.0, math.inf):
+            with mock.patch.object(math, "hypot", lambda x, y, way=way: math.nextafter(plain(x, y), way)), \
+                    mock.patch.object(np, "hypot", lambda x, y, way=way: np.nextafter(many(x, y), way)):
+                r = pl.Route(path)
+                got.append([r.length, *r.at(101.3), *r.nearest(100.0, 30.0)])
+        self.assertEqual(*got)
 
     def test_batch_nearest_keeps_order_ties_and_reachable_chords(self):
         route = pl.Route([[0, 0], [20, 0], [20, 20], [0, 20], [0, 0]])

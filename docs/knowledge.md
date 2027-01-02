@@ -24,6 +24,8 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   (`data/lineN.json` `frame`). Lat/lon goes through ČÚZK's grid as a pinned PROJ pipeline (the grid file
   is in the snapshot, `raw/proj/`); survey data (DTM, DMR 5G, IPR rasters) is a plain shift. S-JTSK is
   9.6 cm/km short of true length, and grid north is 7.8° off true north.
+  `Frame.xy` answers on 1 mm (#1618): the pipeline goes through geocentric metres, 6.4e6 of them, where a double's last
+  bit is 9.3e-10 m, and that bit is the machine's.
 - **The ground's tiles** (#30, 2026-11-17): 500 m squares on the absolute S-JTSK grid (`geo.TILE`, the decision's), named
   by their south-west corner's index (`e-1486_n-2087` holds the origin: it lies 24 m south of N −1 043 000). The build's
   squares and its 5 m and 25 m lattices lie on that grid, so a tile's border holds the same vertices on both sides. The
@@ -4889,6 +4891,46 @@ D 1/2, the exam sets and the training manual (docs/research/prazsketramvaje/READ
 
 ## Environment (Windows dev machines)
 
+- **The same build on two machines** (#1618; Windows and Linux, one commit, one snapshot: 1,604 of 1,824 files differed).
+  What each machine does its own way: the last bit of PROJ's and the maths library's results, the order of equal keys in
+  a spatial index (GEOS and scipy pack it with the compiler's sort) and in `np.argsort` with no `kind` (the processor's
+  vector instructions), the last bits of BLAS (the processor's kernel), a zip's `create_system`. A last bit reaches the
+  data where a value is rounded to a centimetre, meets a threshold or decides between two candidates as good. One such
+  number is enough for most of the files: a footway edge 7.889 m long on one machine and 7.888 on the other changed the
+  build IDs of `city.footways.json`, `city.roads.json` and `city.lanes.json`, and with them the header of all 865 tiles'
+  objects files, 721 of them otherwise the same. So: coordinates from `Frame.xy`, the first of equally near through
+  `ties.STRtree` (its hits come in the given order) or `ties.rank`, `kind="stable"`, and the input of a triangulation on
+  a grid where its shape is symmetric. A length is `ties.hypot` (a product, a sum and a root, which IEEE 754 rounds one
+  way), a square a product and not a number's `**`, which is C's `pow`. A value midway between two steps of its rounding
+  goes through `ties.whole`. `tools/other_machine.py` runs a step on a machine made to differ so; its `--versions` prints
+  a hash of what each library answers here, to hold against another machine's. Its `--build` tells which of a build's
+  differences from the published data are the machine's alone.
+- **GEOS lists the parts of a shape in the machine's order** (#1618). Two tracks crossed at two points 0.2 m apart, the
+  rail heights took the first as the pin, and the laptop (Linux) got the other one first: 52 heights on 13 edges, up to
+  20 mm on edge 252, because the one pin lay 11 cm outside a turnout's zone (radius limit 500 m) and the other inside it
+  (1,000 m). No last bit was behind it: eight suspects were tried and ruled out before the order. What an
+  intersection, a union or a difference gives in several parts has to be sorted by the rule that reads it, for example
+  along the track (`line_heights.junctions`). `other_machine.py --what parts` gives the parts in another order.
+- **Python writes text with the system's line ends** unless told (#1618): `lines.json` and the five `line*.validate.json`
+  were CRLF from Windows and LF from Linux. `tools/atomic.py` `replacing` writes LF everywhere, and
+  `tools/test_atomic.py` holds that a build step writes its text through it.
+- **Ties that look like none** (#1618). In a regular ring the vertex right across lies half the outline away both ways:
+  the last bit of the summed lengths said left or right, and a tree pit of six sides gave a sidewalk's corner 218.31 m
+  on one machine and 218.20 on the other. Two changes of a junction path's curve, (2, 1.4) and (2.8, 1), are the same
+  change, and a logarithm's last bit chose between them on 112 of 107,761 paths. Round before comparing, then let the
+  given order decide. Two DI paths that leave a switch together turn alike, and `atan2`'s last bit chose which one
+  goes on as the track, at two places of the city. Where OSM's node is itself the bend, both segments touch it and 1 mm says which one counts:
+  a signalled crossing on a bend of its street lost the walkers' heads on its carriageway (node 244214244), and half a
+  weir's bend had its water on the wrong side. Read the direction a little before and after the node, not at it.
+  Every point beyond a wall's corner is as near to both of the wall's edges: C's `hypot` chose the edge a sidewalk's
+  level was read along, and 34,960 street cells differed between the two machines, by up to 0.74 m.
+- **A triangulation's triangles come in the machine's order** (#1618). Sorted by their lowest corner only, those that
+  share it stayed as they came: 470 of the 682 ground tiles that differed held the same vertices and the same
+  triangles. `ground_mesh.encode` sorts by all three corners.
+- **1 mm in `Frame.xy` makes another node rare, not impossible** (#1618): of 1.2 million footway coordinates about 0.7 lie
+  so near half a millimetre that the last bit of PROJ rounds them the other way on another machine.
+- A built file holds no time of its own build: `counts.seconds` made `city.carriageway.json` and `city.lanes.json` other
+  files in every build, on one machine too (#1618). Times go to the log.
 - Python `-I` and `-E` ignore `PYTHONIOENCODING`: scripts call `sys.stdout.reconfigure(encoding="utf-8")`, and
   `tools/test_all.py` runs each test with `-X utf8` (#891).
 - Shell heredocs with quotes or backticks break: write scripts to a file.

@@ -1,12 +1,16 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Vertical profile rule (#188): python -P -E tools/test_track_profile.py."""
 import math
+import os
 from pathlib import Path
+import subprocess
 import sys
 import unittest
+from unittest import mock
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 
+import track_profile  # noqa: E402
 from track_profile import banded_profile, chains, vertical_profile, implied_radii, radii, _solve, whittaker
 
 S = [float(x) for x in range(0,201,5)]
@@ -20,6 +24,15 @@ class VerticalProfile(unittest.TestCase):
         # (least change: under the 0.10 m a 500 m curve through the tangents' intersection lies below it)
         self.assertLess(max(abs(a-b) for a,b in zip(out['z'],z)),.1)
         self.assertAlmostEqual(out['z'][0],200,places=2)  # (the grades away from the break stay)
+
+    def test_no_power_goes_round_the_solver(self):
+        # (#1618: a number's ** is C's pow, its last bit the system's maths library's own)
+        class Z(float):
+            def __sub__(self, o): return Z(float(self)-o)
+            def __truediv__(self, o): return Z(float(self)/o)
+            def __pow__(self, o): raise AssertionError('C pow in the robust weights')
+        z = [Z(200+.01*x+(.27 if x == 100 else 0)) for x in S]
+        self.assertEqual(vertical_profile(S,z,500)['z'],vertical_profile(S,[float(v) for v in z],500)['z'])
 
     def test_a_lone_bump_is_dropped_not_spread(self):
         # (Hlavní nádraží: 0.27 m over 7 m at an archive record joint)
@@ -110,12 +123,69 @@ class Whittaker(unittest.TestCase):
         f = whittaker(self.s(), z, 70)
         self.assertLess(abs(f[100] - (100 + .01 * self.s()[100])), .02)
 
+    def test_it_is_exact_where_points_lie_close(self):
+        """Against the same system solved with 60 digits: the dense solve before it was 20 mm off where the last point lay a tenth
+        of a millimetre past the one before."""
+        from decimal import Decimal, localcontext
+        import numpy as np
+        for last in (5.0, .01, 1e-4):
+            s = np.arange(60) * 5.0
+            s[-1] = s[-2] + last
+            z = 200 + np.sin(s / 20) + .02 * np.cos(s * 7)
+            C, d = track_profile._thirds(s, z)
+            k = 11.0 ** 3
+            f = z + track_profile._smoothest(np.ones(60), [k * c for c in C], k * d)
+            with localcontext() as ctx:
+                ctx.prec = 60
+                A = [[Decimal(i == j) for j in range(60)] for i in range(60)]
+                b = [Decimal(v) for v in z.tolist()]
+                pos = [Decimal(v) for v in s.tolist()]
+                rows = [{i: Decimal(1)} for i in range(60)]
+                for m in range(3):
+                    rows = [{j: (rows[i + 1].get(j, Decimal(0)) - rows[i].get(j, Decimal(0))) / ((pos[i + m + 1] - pos[i]) / (m + 1)) for j in range(i, i + m + 2)}
+                            for i in range(len(rows) - 1)]
+                for r in rows:
+                    for i, x in r.items():
+                        for j, y in r.items():
+                            A[i][j] += Decimal(11) ** 6 * x * y
+                for i in range(60):
+                    for h in range(i + 1, min(60, i + 4)):
+                        m = A[h][i] / A[i][i]
+                        for j in range(i, min(60, i + 4)):
+                            A[h][j] -= m * A[i][j]
+                        b[h] -= m * b[i]
+                for i in range(59, -1, -1):
+                    b[i] = (b[i] - sum(A[i][j] * b[j] for j in range(i + 1, min(60, i + 4)))) / A[i][i]
+                far = max(abs(Decimal(v) - w) for v, w in zip(f.tolist(), b))
+            self.assertLess(far, Decimal(1e-11), last)
+
+    def test_its_bits_do_not_hang_on_the_processor(self):
+        """In two processes whose OpenBLAS runs the kernels of two processors (#1618: the dense solve's answers differed)."""
+        import hashlib
+        code = ("import sys, hashlib; sys.path.insert(0, sys.argv[1]); import numpy as np, track_profile as t; r = np.random.default_rng(5); "
+                "s = np.cumsum(r.uniform(2, 8, 300)); z = 200 + r.normal(0, .05, 300).cumsum(); print(hashlib.sha256(t.whittaker(s, z, 70.0).tobytes()).hexdigest())")
+        got = {subprocess.run([sys.executable, "-P", "-E", "-c", code, str(Path(track_profile.__file__).parent)], env={**os.environ, "OPENBLAS_CORETYPE": k},
+                              capture_output=True, text=True, check=True).stdout for k in ("Nehalem", "Haswell")}
+        self.assertEqual(len(got), 1)
+        self.assertEqual(len(got.pop().strip()), len(hashlib.sha256().hexdigest()))
+
 
 class Chains(unittest.TestCase):
     def test_ends_a_centimetre_apart_across_a_cell_boundary_are_one_track(self):
         # (0.149 and 0.151 m: rounded to a 0.3 m grid they fell in two cells, and the track was two chains, #358)
         paths = {'a': [(-100.0, 0.0), (0.149, 0.0)], 'b': [(0.151, 0.0), (100.0, 0.0)]}
         self.assertEqual(chains(paths), [[('a', False), ('b', False)]])
+
+    def test_two_paths_that_leave_alike_are_chosen_by_their_order_not_by_a_last_bit(self):
+        turn = lambda p, a: [(x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a)) for x, y in p]  # noqa: E731
+        paths = {'in': [(-30, 0), (-20, 0), (-10, 0), (0, 0)], 'left': [(0, 0), (5, .1), (10, .4), (20, 3)],
+                 'right': [(0, 0), (5, -.1), (10, -.4), (20, -3)]}
+        paths = {k: turn(p, .7) for k, p in paths.items()}
+        plain = math.atan2
+        for way in (-9, 9):
+            bits = iter(range(1, 1000))
+            with mock.patch.object(math, 'atan2', lambda y, x, w=way, n=bits: math.nextafter(plain(y, x), w * (-1) ** next(n))):
+                self.assertEqual(chains(paths), [[('in', False), ('left', False)], [('right', False)]])
 
     def test_ends_further_apart_stay_two_tracks(self):
         paths = {'a': [(-100.0, 0.0), (0.0, 0.0)], 'b': [(0.5, 0.0), (100.0, 0.0)]}

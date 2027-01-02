@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """tools/ties.py: of candidates as near, the first by where they lie, whatever else the tree holds (#812).
     python -P -E tools/test_ties.py"""
+import contextlib
 import os
 import sys
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 import shapely
@@ -22,7 +24,75 @@ def clutter(n, seed):
     return np.stack([p, p + 0.5], 1)
 
 
+@contextlib.contextmanager
+def other_order():
+    """shapely's trees as another compiler's sort could leave them (#1618): every answer the other way round, and of
+    several equally near the last."""
+    query, near = shapely.STRtree.query, shapely.STRtree.query_nearest
+
+    def backwards(self, *args, **kwargs):
+        return query(self, *args, **kwargs)[..., ::-1]
+
+    def last(self, geometry, max_distance=None, return_distance=False, exclusive=False, all_matches=True):
+        hits, d = near(self, geometry, max_distance=max_distance, return_distance=True, exclusive=exclusive)
+        hits, d = hits[..., ::-1], d[::-1]
+        if not all_matches:
+            k = slice(0, 1) if hits.ndim == 1 else np.sort(np.unique(hits[0], return_index=True)[1])
+            hits, d = hits[..., k], d[k]
+        return (hits, d) if return_distance else hits
+    with patch.object(shapely.STRtree, "query", backwards), patch.object(shapely.STRtree, "query_nearest", last):
+        yield
+
+
+class Tree(unittest.TestCase):
+    """ties.STRtree (#1618): the same answers in the same order whatever order shapely's tree gives them in."""
+
+    P = np.random.default_rng(1).integers(0, 6, (300, 2)).astype(float)    # (about 8 points at each place)
+    Q = shapely.points(np.random.default_rng(2).uniform(0, 5, (40, 2)))
+
+    def answers(self, make):
+        t = make(shapely.points(self.P))
+        return [np.asarray(v).tolist() for v in (
+            t.query(self.Q, predicate="dwithin", distance=1.5), t.query(self.Q[0], predicate="dwithin", distance=1.5),
+            t.query(self.Q[1].buffer(1)), t.query_nearest(self.Q), t.query_nearest(self.Q, all_matches=False),
+            t.query_nearest(self.Q[3], all_matches=False), *t.query_nearest(self.Q, return_distance=True, max_distance=0.4),
+            t.nearest(self.Q), t.nearest(self.Q[5]), t.query(shapely.Point(99, 99)), t.query_nearest(self.Q, max_distance=1e-9),
+            t.query_nearest(self.Q[:3], max_distance=1e-9, all_matches=False))]
+
+    def test_another_order_of_the_tree_gives_the_same_answers(self):
+        own, plain = self.answers(ties.STRtree), self.answers(shapely.STRtree)
+        with other_order():
+            self.assertEqual(self.answers(ties.STRtree), own)
+            self.assertNotEqual(self.answers(shapely.STRtree)[0], plain[0])
+
+    def test_the_hits_are_shapelys_in_the_order_given_and_the_nearest_the_first_given(self):
+        t, s = ties.STRtree(shapely.points(self.P)), shapely.STRtree(shapely.points(self.P))
+        i, k = t.query(self.Q, predicate="dwithin", distance=1.5)
+        self.assertEqual(list(zip(i.tolist(), k.tolist())), sorted(zip(*s.query(self.Q, predicate="dwithin", distance=1.5).tolist())))
+        d = np.array([shapely.distance(q, shapely.points(self.P)) for q in self.Q])
+        self.assertEqual(t.nearest(self.Q).tolist(), d.argmin(1).tolist())
+        self.assertEqual(t.query_nearest(self.Q, all_matches=False).tolist(), [list(range(40)), d.argmin(1).tolist()])
+        self.assertIsNone(ties.STRtree([]).nearest(shapely.Point(0, 0)))
+
+
+class Sent(unittest.TestCase):
+    def test_a_tree_sent_to_a_worker_keeps_its_order(self):
+        import pickle
+        tree = pickle.loads(pickle.dumps(ties.STRtree(shapely.points([[0, 0], [1, 1]]))))
+        self.assertIs(type(tree), ties.STRtree)
+        self.assertEqual(len(tree.query(shapely.box(-1, -1, 2, 2))), 2)
+
+
 class Ties(unittest.TestCase):
+    def test_a_fourth_power_is_two_products(self):
+        for x in np.random.default_rng(2).uniform(0.1, 60, 500).tolist():
+            self.assertEqual(ties.fourth(x), (x * x) * (x * x))
+            self.assertAlmostEqual(ties.fourth(x) / x ** 4, 1, places=14)
+
+    def test_a_length_of_two_numbers_is_the_length_of_two_arrays(self):
+        x, y = np.random.default_rng(1).uniform(-500, 500, (2, 2000))
+        self.assertEqual([ties.length(a, b) for a, b in zip(x.tolist(), y.tolist())], ties.hypot(x, y).tolist())
+
     def test_a_tie_goes_the_same_way_whatever_else_the_tree_holds(self):
         old, new = set(), set()
         for n in (0, 9, 30, 90):  # (9: query_nearest(all_matches=False) takes the other edge, shapely 2.2 / GEOS 3.14)
@@ -83,6 +153,25 @@ class Ties(unittest.TestCase):
         # (a zero-length segment: the distance to its point)
         z = ties.across(np.array([3.0]), np.array([4.0]), np.zeros((1, 2)), np.zeros((1, 2)))
         self.assertAlmostEqual(float(z[0]), 5.0)
+
+    def test_a_length_is_rounded_one_way(self):
+        # (each of its steps is the nearest double by IEEE 754: the exact value of a product, a sum and a root, rounded)
+        from fractions import Fraction
+        rng = np.random.default_rng(1618)
+        x, y = rng.uniform(-50, 50, 500), rng.uniform(-50, 50, 500)
+        got = ties.hypot(x, y)
+        for a, b, g in zip(x.tolist(), y.tolist(), got.tolist()):
+            q = float(Fraction(float(Fraction(a) ** 2)) + Fraction(float(Fraction(b) ** 2)))
+            lo, hi = np.nextafter(g, 0), np.nextafter(g, 1e9)
+            err = lambda r, q=q: abs(Fraction(float(r)) ** 2 - Fraction(q))   # noqa: E731
+            self.assertLessEqual(err(g), min(err(lo), err(hi)))
+        self.assertTrue(np.allclose(got, np.hypot(x, y), rtol=1e-15, atol=0))
+        self.assertEqual(float(ties.hypot(3.0, 4.0)), 5.0)
+
+    def test_a_half_goes_one_way(self):
+        for v, want in ((28.5, 28), (29.5, 30), (240.5, 240), (-0.5, 0), (12.4, 12), (12.6, 13)):   # (Python's half: to the even)
+            for w in (v, np.nextafter(v, 1e9), np.nextafter(v, -1e9), v + 1e-10, v - 1e-10):
+                self.assertEqual(ties.whole(w), want)
 
     def test_empty(self):
         self.assertEqual(len(ties.rank(np.zeros(0))), 0)

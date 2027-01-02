@@ -34,6 +34,8 @@ from collections import defaultdict
 
 import numpy as np
 
+import ties
+
 SAME_WAY = math.radians(45)    # an OSM way's next edge carries a street on within this
 STRAIGHT = math.radians(30)    # another way's within this
 REACH = 15.0                   # m along the way its heading at a node is read over
@@ -67,7 +69,7 @@ def frame(p, n):
     """n stations along points p, at (k + 0.5) / n of its length: (x, y, nx, ny, s), the normal right of a to b
     (tools/carriageway.py `stations`, tools/city_lanes.py station_frame: the same places)."""
     d = np.diff(p, axis=0)
-    ln = np.hypot(d[:, 0], d[:, 1])
+    ln = ties.hypot(d[:, 0], d[:, 1])
     cum = np.concatenate([[0], np.cumsum(ln)])
     s = (np.arange(n) + 0.5) * cum[-1] / n
     k = np.clip(np.searchsorted(cum, s, side="right") - 1, 0, len(ln) - 1)
@@ -87,7 +89,7 @@ def heading_off(P, E, at, e, end, reach=None):
         q.append(p if not q else p[1:])
         node = E["b"][cur] if fwd else E["a"][cur]
         pts = np.concatenate(q)
-        if float(np.hypot(*np.diff(pts, axis=0).T).sum()) >= reach:
+        if float(ties.hypot(*np.diff(pts, axis=0).T).sum()) >= reach:
             break
         nxt = [x for x in at.get(node, ()) if x[0] != cur]
         if len(nxt) != 1:
@@ -95,10 +97,10 @@ def heading_off(P, E, at, e, end, reach=None):
         cur, fwd = nxt[0][0], nxt[0][1] == 0
     pts = np.concatenate(q)
     d = np.diff(pts, axis=0)
-    cum = np.concatenate([[0], np.cumsum(np.hypot(d[:, 0], d[:, 1]))])
+    cum = np.concatenate([[0], np.cumsum(ties.hypot(d[:, 0], d[:, 1]))])
     s_ = min(reach, float(cum[-1]))
     v = np.array([np.interp(s_, cum, pts[:, 0]), np.interp(s_, cum, pts[:, 1])]) - pts[0]
-    return v / (np.hypot(*v) or 1.0)
+    return v / (ties.hypot(*v) or 1.0)
 
 
 def streets(E, P, edges, ring=()):
@@ -190,7 +192,7 @@ def anchors(chain, rec, P, length):
     if widths:   # (a station far wider than the street: its middle weighs less, OSM's line there the rest)
         med = float(np.median(widths))
         over = np.asarray([0.0 if v is None else max(0.0, v - med - WIDE) for v in wd])
-        f = np.exp(-(over / WIDE_FALL) ** 2)
+        f = np.round(np.exp(-(over / WIDE_FALL) ** 2), 12)   # (tools/ties.py hypot)
         a, b = W * f, W_OSM * (1 - f)
         A = (A * a[:, None] + O * b[:, None]) / (a + b)[:, None]
         W = a + b
@@ -221,7 +223,7 @@ def lay(chain, rec, P, length, lam=LAM, pins=()):
     W0 = W
     for _ in range(REFIT):
         fx, fy = make_smoothing_spline(T, A[:, 0], w=W, lam=lam), make_smoothing_spline(T, A[:, 1], w=W, lam=lam)
-        r = np.hypot(fx(T) - A[:, 0], fy(T) - A[:, 1])
+        r = ties.hypot(fx(T) - A[:, 0], fy(T) - A[:, 1])
         miss = (r > MISS) & trust
         if not miss.any():
             break
@@ -240,9 +242,9 @@ def simplify(m, q, tol=TOLERANCE):
             continue
         a, b = q[i], q[j]
         v = b - a
-        L = np.hypot(*v)
+        L = ties.hypot(*v)
         seg = q[i + 1:j] - a
-        d = np.abs(seg[:, 0] * v[1] - seg[:, 1] * v[0]) / L if L > 1e-9 else np.hypot(seg[:, 0], seg[:, 1])
+        d = np.abs(seg[:, 0] * v[1] - seg[:, 1] * v[0]) / L if L > 1e-9 else ties.hypot(seg[:, 0], seg[:, 1])
         k = int(np.argmax(d))
         if d[k] > tol:
             keep[i + 1 + k] = True
@@ -461,6 +463,6 @@ def at(flat, m):
     u = (m - mm[k]) / np.where(mm[k + 1] > mm[k], mm[k + 1] - mm[k], 1.0)
     p = q[k] + (q[k + 1] - q[k]) * u[:, None]
     v = q[k + 1] - q[k]
-    L = np.hypot(v[:, 0], v[:, 1])
+    L = ties.hypot(v[:, 0], v[:, 1])
     L = np.where(L > 0, L, 1.0)
     return p, np.stack([v[:, 1] / L, -v[:, 0] / L], axis=1)

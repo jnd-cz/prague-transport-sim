@@ -94,6 +94,7 @@ import shapely
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from atomic import replacing  # noqa: E402
+import ties  # noqa: E402
 
 OUT = os.path.join(ROOT, "data", "city.lanes.json")
 ISSUE = 1188
@@ -138,24 +139,24 @@ def along(p):
     if m is not None:
         return m
     d = np.diff(p, axis=0)
-    return np.concatenate([[0], np.cumsum(np.hypot(d[:, 0], d[:, 1]))])
+    return np.concatenate([[0], np.cumsum(ties.hypot(d[:, 0], d[:, 1]))])
 
 
 def offset_line(p, off):
     """A polyline moved `off` m to the right of its direction (each point along its two segments' mean normal)."""
     d = np.diff(p, axis=0)
-    ln = np.hypot(d[:, 0], d[:, 1])
+    ln = ties.hypot(d[:, 0], d[:, 1])
     ln[ln == 0] = 1
     n = np.stack([d[:, 1] / ln, -d[:, 0] / ln], axis=1)
     nn = np.vstack([n[:1], (n[:-1] + n[1:]) / 2, n[-1:]])
-    l2 = np.hypot(nn[:, 0], nn[:, 1])
+    l2 = ties.hypot(nn[:, 0], nn[:, 1])
     l2[l2 == 0] = 1
     return p + nn / l2[:, None] * off
 
 
 def turn(h_in, h_out):
     """The turn from heading h_in to h_out, radians, left positive."""
-    return math.atan2(h_in[0] * h_out[1] - h_in[1] * h_out[0], h_in[0] * h_out[0] + h_in[1] * h_out[1])
+    return round(math.atan2(h_in[0] * h_out[1] - h_in[1] * h_out[0], h_in[0] * h_out[0] + h_in[1] * h_out[1]), 12)   # (tools/ties.py hypot)
 
 
 def connectors(n_in, n_out, angle, several=False, marked=None):
@@ -287,7 +288,7 @@ def local_edges(R):
     plain = [e for e in range(len(E["a"])) if E["cls"][e] == service and e not in out]
     if polys and plain:
         mid = shapely.line_interpolate_point(np.asarray([shapely.LineString(points(E["xy"][e])) for e in plain], dtype=object), 0.5, normalized=True)
-        ia, _ = shapely.STRtree(np.asarray(polys, dtype=object)).query(mid, predicate="within")
+        ia, _ = ties.STRtree(np.asarray(polys, dtype=object)).query(mid, predicate="within")
         for i in set(ia.tolist()):
             out[plain[i]] = "car park"
     return out
@@ -327,7 +328,7 @@ def station_frame(p, n):
     """The division's stations along an edge's points: (x, y, nx, ny) arrays of n, the normal to the right of a to b
     (tools/carriageway.py `stations`: the same places)."""
     d = np.diff(p, axis=0)
-    ln = np.hypot(d[:, 0], d[:, 1])
+    ln = ties.hypot(d[:, 0], d[:, 1])
     cum = along(p)
     s = (np.arange(n) + 0.5) * cum[-1] / n
     k = np.clip(np.searchsorted(cum, s, side="right") - 1, 0, len(ln) - 1)
@@ -382,7 +383,7 @@ def tangent(p, cum, s, reach=2.0):
     if hi - lo < 1e-6:
         lo, hi = 0.0, float(cum[-1])
     v = np.array([np.interp(hi, cum, p[:, 0]) - np.interp(lo, cum, p[:, 0]), np.interp(hi, cum, p[:, 1]) - np.interp(lo, cum, p[:, 1])])
-    return v / (np.hypot(*v) or 1)
+    return v / (ties.hypot(*v) or 1)
 
 
 def lane_span(L, ln, P, frames, lo, hi):
@@ -391,7 +392,7 @@ def lane_span(L, ln, P, frames, lo, hi):
     e, off = L["edge"][ln], L["off"][ln]
     p = P[e]
     d = np.diff(p, axis=0)
-    seg = np.hypot(d[:, 0], d[:, 1])
+    seg = ties.hypot(d[:, 0], d[:, 1])
     cum = along(p)
     if isinstance(off, list):
         _, _, _, _, s = frames(e, len(off))
@@ -471,11 +472,11 @@ def curve(p0, t0, p1, t1):
               they meet as they are (`room` moves them by nothing; a laid street's lanes at its nodes, a few cm
               apart across the laid line's slight corner there)"""
     d = p1 - p0
-    dist = float(np.hypot(*d))
+    dist = float(ties.hypot(*d))
     if dist < 0.05:
         return 0.0, 0.0, "none"
     c, s = float(t0 @ t1), float(t0[0] * t1[1] - t0[1] * t1[0])
-    ang = math.atan2(abs(s), c)
+    ang = round(math.atan2(abs(s), c), 12)
     if abs(s) <= SMALL and c > 0 and dist < SHIFT:
         return 0.0, 0.0, "none"
     if ang > BACK:
@@ -483,7 +484,7 @@ def curve(p0, t0, p1, t1):
     if abs(s) > SMALL:
         la, lb = float(d[0] * t1[1] - d[1] * t1[0]) / s, float(t0[0] * d[1] - t0[1] * d[0]) / s
         if la > 0 and lb > 0:
-            q = 4 / 3 * math.tan(ang / 4) / math.tan(ang / 2)
+            q = round(4 / 3 * math.tan(ang / 4) / math.tan(ang / 2), 12)
             if s > 0 and ang > LEFT_OVER:      # (a left turn: straight on into the junction first, then round)
                 return la * min(q * LEFT_LATE[0], 0.9), lb * min(q * LEFT_LATE[1], 0.9), "arc"
             return la * q, lb * q, "arc"
@@ -498,12 +499,12 @@ def room(p0, t0, p1, t1, radius=R_TURN):
     legs radius tan(angle / 2) each (a circle of the radius fits), a shift across TAPER times as long as it is wide."""
     d = p1 - p0
     c, s = float(t0 @ t1), float(t0[0] * t1[1] - t0[1] * t1[0])
-    ang = math.atan2(abs(s), c)
+    ang = round(math.atan2(abs(s), c), 12)
     if ang > BACK:
         return 0.0, 0.0
     if abs(s) > SMALL:
         la, lb = float(d[0] * t1[1] - d[1] * t1[0]) / s, float(t0[0] * d[1] - t0[1] * d[0]) / s
-        leg = min(ROOM, radius * math.tan(ang / 2))
+        leg = min(ROOM, radius * round(math.tan(ang / 2), 12))
         return max(0.0, leg - la), max(0.0, leg - lb)
     across = abs(float(d[0] * t0[1] - d[1] * t0[0]))
     if across < SHIFT:
@@ -514,8 +515,8 @@ def room(p0, t0, p1, t1, radius=R_TURN):
 
 def bezier(p0, t0, p1, t1, k0, k1, n=16):
     u = np.linspace(0, 1, n)[:, None]
-    c1, c2 = p0 + t0 * k0, p1 - t1 * k1
-    return (1 - u) ** 3 * p0 + 3 * (1 - u) ** 2 * u * c1 + 3 * (1 - u) * u ** 2 * c2 + u ** 3 * p1
+    c1, c2, v = p0 + t0 * k0, p1 - t1 * k1, 1 - u
+    return v * v * v * p0 + 3 * v * v * u * c1 + 3 * v * u * u * c2 + u * u * u * p1
 
 
 def groups(R, M, lanes_on, ring=(), inside=()):
@@ -881,7 +882,7 @@ def clear_of_track(L, P, frames, span, m_in, track, levels=None, ring=()):
         m = shapely.line_locate_point(tl[te], end)
         a, b = (shapely.get_coordinates(shapely.line_interpolate_point(tl[te], v))[0] for v in (max(m - 1.0, 0.0), m + 1.0))
         way = p[-1] - p[-2]
-        cos = abs(float((b - a) @ way)) / ((np.hypot(*(b - a)) * np.hypot(*way)) or 1.0)
+        cos = abs(float((b - a) @ way)) / ((ties.hypot(*(b - a)) * ties.hypot(*way)) or 1.0)
         if not ON_TURN <= cos < MERGE:
             continue
         # (back along the lane, by half metres, to the first point clear of the track)
@@ -963,7 +964,7 @@ NEAR_LINE = 0.5   # m across: a way straight on further off its line than this i
 def track_lines(G):
     """The track's edges as lines and their tree."""
     tl = np.array([shapely.LineString(points(x)) for x in G["edges"]["xy"]], dtype=object)
-    return tl, shapely.STRtree(tl)
+    return tl, ties.STRtree(tl)
 
 
 SNAP_BLEND = 0.6   # m outside a lane's strip over which a track's axis still draws it, less the further (`onto_rails`)
@@ -1051,7 +1052,7 @@ def onto_rails(L, P, frames, track, station=10.0, ways=None, levels=None, counts
         q2 = shapely.get_coordinates(shapely.line_interpolate_point(tl[li], m + 1.0))
         q1 = shapely.get_coordinates(shapely.line_interpolate_point(tl[li], m - 1.0))
         u = q2 - q1
-        u /= np.where(np.hypot(u[:, 0], u[:, 1]) > 0, np.hypot(u[:, 0], u[:, 1]), 1.0)[:, None]
+        u /= np.where(ties.hypot(u[:, 0], u[:, 1]) > 0, ties.hypot(u[:, 0], u[:, 1]), 1.0)[:, None]
         cos = u[:, 0] * -ny[ok][pi] + u[:, 1] * nx[ok][pi]   # (the edge's way: (-ny, nx))
         sense = L["dir"][ln] if "dir" in L else 0
         best, wrong = {}, {}
@@ -1075,7 +1076,7 @@ def onto_rails(L, P, frames, track, station=10.0, ways=None, levels=None, counts
                 continue
             for i in run:
                 j, k = best[i], ok[i]
-                new[k] = int(round((o[k] + (oq[j] - o[k]) * f[j]) * 100))
+                new[k] = ties.whole((o[k] + (oq[j] - o[k]) * f[j]) * 100)
                 moved += 1
         # (along the wrong track of a pair: the stations whose strip holds only a track running against the lane, a
         # run of them that does not cross it, take the line of the track beside it that runs the lane's way)
@@ -1090,7 +1091,7 @@ def onto_rails(L, P, frames, track, station=10.0, ways=None, levels=None, counts
                     bedded[0] += 1
                     continue
                 if to is not None:
-                    new[k] = int(round(((to[0] - x[k]) * nx[k] + (to[1] - y[k]) * ny[k]) * 100))
+                    new[k] = ties.whole(((to[0] - x[k]) * nx[k] + (to[1] - y[k]) * ny[k]) * 100)
                     moved += 1
                     paired[0] += 1
         if new != list(offs):
@@ -1111,7 +1112,7 @@ def tram_beds():
     polys, _ = carriageway.survey_areas({"tram"})
     if not polys:
         return None
-    tree = shapely.STRtree(polys)
+    tree = ties.STRtree(polys)
     return lambda p: len(tree.query(shapely.Point(p[0], p[1]), predicate="intersects")) > 0
 
 
@@ -1154,7 +1155,7 @@ def across(line, px, py):
     m = shapely.line_locate_point(line, shapely.Point(px, py))
     a, c, b = (shapely.get_coordinates(shapely.line_interpolate_point(line, v))[0] for v in (max(m - 1.0, 0.0), m, m + 1.0))
     u = b - a
-    return float(((px - c[0]) * -u[1] + (py - c[1]) * u[0]) / (np.hypot(*u) or 1.0))
+    return float(((px - c[0]) * -u[1] + (py - c[1]) * u[0]) / (ties.hypot(*u) or 1.0))
 
 
 def beside(tl, tree, ways, te, at, way, level=None):
@@ -1168,9 +1169,9 @@ def beside(tl, tree, ways, te, at, way, level=None):
             continue
         m = shapely.line_locate_point(tl[t], shapely.Point(at))
         a, c, b = (shapely.get_coordinates(shapely.line_interpolate_point(tl[t], v))[0] for v in (max(m - 1.0, 0.0), m, m + 1.0))
-        u = (b - a) / (np.hypot(*(b - a)) or 1.0)
+        u = (b - a) / (ties.hypot(*(b - a)) or 1.0)
         cos = float(u @ way)
-        d = float(np.hypot(*(c - at)))
+        d = float(ties.hypot(*(c - at)))
         if abs(cos) < ON_TURN or (1 if cos > 0 else -1) not in ways[t] or d >= least or d < 0.5:
             continue
         if level and level[1] != track_level(level[0], t, m):
@@ -1192,7 +1193,7 @@ def strips(L, lines, level=None):
         h = float(np.median(wv)) / 200 if wv else 1.5
         d = L["dir"][ln] or 0
         v = np.diff(p, axis=0)
-        m = np.hypot(v[:, 0], v[:, 1])
+        m = ties.hypot(v[:, 0], v[:, 1])
         for i in np.nonzero(m > 1e-3)[0]:
             seg.append(p[i:i + 2])
             lane.append(ln)
@@ -1200,7 +1201,7 @@ def strips(L, lines, level=None):
             way.append(v[i] / m[i] * d if d else (0.0, 0.0))
     geo = shapely.linestrings(np.asarray(seg).reshape(-1, 2, 2)) if seg else np.zeros(0, dtype=object)
     lev = np.asarray([level[e] if level else 0 for e in L["edge"]], dtype=int)
-    return geo, np.asarray(lane, dtype=int), np.asarray(half), np.asarray(way, dtype=float).reshape(-1, 2), shapely.STRtree(geo), lev
+    return geo, np.asarray(lane, dtype=int), np.asarray(half), np.asarray(way, dtype=float).reshape(-1, 2), ties.STRtree(geo), lev
 
 
 def faults(curves, own, L, st, surface=None, track=None):
@@ -1223,13 +1224,13 @@ def faults(curves, own, L, st, surface=None, track=None):
         group = ids[start:end]
         q = np.stack([curves[k] for k in group])
         delta = np.diff(q, axis=1)
-        cum = np.cumsum(np.hypot(delta[:, :, 0], delta[:, :, 1]), axis=1)
+        cum = np.cumsum(ties.hypot(delta[:, :, 0], delta[:, :, 1]), axis=1)
         ok = (cum > END) & (cum < cum[:, -1:] - END)
         i, j = np.nonzero(ok)
         j += 1
         tv = np.gradient(q, axis=1)[i, j]
         pts.append(q[i, j])
-        tang.append(tv / np.maximum(np.hypot(tv[:, 0], tv[:, 1]), 1e-9)[:, None])
+        tang.append(tv / np.maximum(ties.hypot(tv[:, 0], tv[:, 1]), 1e-9)[:, None])
         owner.append(np.asarray(group)[i])
         start = end
     if not owner or not any(len(o) for o in owner):
@@ -1273,7 +1274,7 @@ def faults(curves, own, L, st, surface=None, track=None):
         g = shapely.get_coordinates(geo[ib]).reshape(-1, 2, 2)
         v = g[:, 1] - g[:, 0]
         t = ((pts[ia] - g[:, 0]) * v).sum(axis=1) / np.maximum((v * v).sum(axis=1), 1e-9)
-        inside = (t > 0) & (t < 1) & (shapely.distance(pp[ia], geo[ib]) < half[ib] - INSIDE)
+        inside = (t > 0) & (t < 1) & (np.round(shapely.distance(pp[ia], geo[ib]) - half[ib] + INSIDE, 6) < 0)
         for i in np.nonzero(inside)[0].tolist():
             p, ln = ia[i], lane[ib[i]]
             kind = KINDS[L["kind"][ln]]
@@ -1302,11 +1303,11 @@ def opposite_lefts(parts, lines):
     geo = shapely.linestrings(np.asarray([lines[c] for c in left]))
     part = {pt[0]: pt for pt in parts}
     out = []
-    for i, j in zip(*(v.tolist() for v in shapely.STRtree(geo).query(geo))):
+    for i, j in zip(*(v.tolist() for v in ties.STRtree(geo).query(geo))):
         a, b = part[left[i]], part[left[j]]
         if i < j and float(a[2] @ b[2]) < -0.7:
             e = np.array([a[1], a[3], b[1], b[3]])
-            span = float(np.hypot(*(e[:, None] - e[None]).reshape(-1, 2).T).max())
+            span = float(ties.hypot(*(e[:, None] - e[None]).reshape(-1, 2).T).max())
             out.append((left[i], left[j], float(shapely.distance(geo[i], geo[j])), span))
     return out
 
@@ -1349,7 +1350,7 @@ def apart(parts, lines, scaled, kept, own, L, st, surface=None, track=None):
                 base[c] = (b, kmax, flips)
                 cand[c] = [(0.0, s0, s1, q, nm)]
             elif b <= base[c][0] and kmax <= max(base[c][1], 1 / R_MIN) + 1e-9 and (base[c][2] or not flips):
-                cand[c].append((abs(math.log(s0 / now[c][0])) + abs(math.log(s1 / now[c][1])), s0, s1, q, nm))
+                cand[c].append((change(s0 / now[c][0], s1 / now[c][1]), s0, s1, q, nm))
     at = {c: cand[c][0] for c in who}
     line = lambda c: shapely.LineString(at[c][3] if c in at else lines[c])   # noqa: E731
     done, moved, why = set(), 0, Counter()
@@ -1410,7 +1411,7 @@ def curvature(q):
     """A curve's signed curvature (1/m) at its inner points."""
     d1 = np.gradient(q, axis=0)
     d2 = np.gradient(d1, axis=0)
-    return ((d1[:, 0] * d2[:, 1] - d1[:, 1] * d2[:, 0]) / np.maximum(np.hypot(d1[:, 0], d1[:, 1]) ** 3, 1e-9))[1:-1]
+    return ((d1[:, 0] * d2[:, 1] - d1[:, 1] * d2[:, 0]) / np.maximum(np.prod([ties.hypot(d1[:, 0], d1[:, 1])] * 3, axis=0), 1e-9))[1:-1]
 
 
 U_STEP, U_MOST = 1.0, 24.0   # m: a way back round an island is tried running on this much further each time, at most
@@ -1424,7 +1425,7 @@ def u_turn(p0, t0, p1, t1, s):
     g = p1 - p0
     a1 = float(g @ t0)
     across = g - a1 * t0
-    w = float(np.hypot(*across))
+    w = float(ties.hypot(*across))
     u = across / (w or 1.0)
     r = w / 2
     A = max(0.0, a1) + s
@@ -1439,7 +1440,7 @@ def knotted(kn, n=8):
     """A path through knots as points: the cubic pieces between them."""
     out = []
     for (a, _, ao), (b, bi, _) in zip(kn, kn[1:]):
-        la, lb = float(np.hypot(*ao)), float(np.hypot(*bi))
+        la, lb = float(ties.hypot(*ao)), float(ties.hypot(*bi))
         q = bezier(a, ao / (la or 1.0), b, bi / (lb or 1.0), la, lb, n)
         out.append(q if not out else q[1:])
     return np.vstack(out)
@@ -1484,6 +1485,12 @@ def u_turns(parts, lines, own, L, st, surface=None, track=None):
     return out, dict(n)
 
 
+def change(s0, s1):
+    """How much two factors change a curve's handles. (2, 1.4) and (2.8, 1) change it as much: to 9 decimals, or the
+    logarithm's last bit, each system's own, took one or the other (112 of the city's 107,761 paths, #1618)."""
+    return round(abs(math.log(s0)) + abs(math.log(s1)), 9)
+
+
 def fit(parts, lines, own, L, st, surface=None, track=None, judged=None):
     """Each path's curve fitted in its junction (#1188, step 4 of the plan): one with a point on a fault (`faults`,
     on N_FIT points) is tried with each handle FIT times as long, and of the curves with fewer such points the one
@@ -1499,7 +1506,7 @@ def fit(parts, lines, own, L, st, surface=None, track=None, judged=None):
     bad, names = faults(fine, own, L, st, surface, track)
     first = {c: names[c] for c in range(len(lines)) if names[c]}
     try_ = [pt for pt in parts if bad[pt[0]] and pt[7] != "none" and (judged is None or judged.get(pt[0], True))]
-    grid = sorted({(a, b) for a in FIT for b in FIT} - {(1.0, 1.0)}, key=lambda s: abs(math.log(s[0])) + abs(math.log(s[1])))
+    grid = sorted({(a, b) for a in FIT for b in FIT} - {(1.0, 1.0)}, key=lambda s: change(*s))
     base = {}
     for c, *_ in try_:
         k = curvature(fine[c])
@@ -1737,7 +1744,7 @@ def half_widths(C, R=None, P=None):
     def away(e, end):
         p = P[e] if e in P else points(E["xy"][e])
         v = p[1] - p[0] if end == 0 else p[-2] - p[-1]
-        return v / (np.hypot(*v) or 1)
+        return v / (ties.hypot(*v) or 1)
 
     def on(e, end):
         """The edge end the street goes on by from (e, end)'s node: the straightest other, within 37 degrees."""
@@ -1784,7 +1791,7 @@ def mouths(C, R, P, ring=()):
         if p is None:
             p = points(E["xy"][e])
         v = p[1] - p[0] if end == 0 else p[-2] - p[-1]
-        return v / (np.hypot(*v) or 1)
+        return v / (ties.hypot(*v) or 1)
     out = {}
     for n, es in at.items():
         if len(es) < 3:
@@ -1842,7 +1849,7 @@ def on_rails(G, L, P, frames, track=None, levels=None):
         line = shapely.LineString(p)
         n = max(2, int(line.length / ALONG) + 1)
         s = np.linspace(0, line.length, n)
-        seg = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
+        seg = np.concatenate([[0], np.cumsum(ties.hypot(*np.diff(p, axis=0).T))])
         on_edge = np.interp(s, seg, along)   # (m along the edge of each tested point)
         q = shapely.line_interpolate_point(line, s)
         idx = tree.nearest(q)
@@ -1855,9 +1862,9 @@ def on_rails(G, L, P, frames, track=None, levels=None):
                 a, b = shapely.get_coordinates(q[k]), shapely.get_coordinates(q[k + 1])
                 v = (b - a)[0]
                 t = tp[idx[k]]
-                j = min(len(t) - 2, int(np.searchsorted(np.cumsum(np.hypot(*np.diff(t, axis=0).T)), m[k])))
+                j = min(len(t) - 2, int(np.searchsorted(np.cumsum(ties.hypot(*np.diff(t, axis=0).T)), m[k])))
                 u = t[j + 1] - t[j]
-                ok = abs(float(v @ u)) / ((np.hypot(*v) or 1) * (np.hypot(*u) or 1)) >= ON_TURN
+                ok = abs(float(v @ u)) / ((ties.hypot(*v) or 1) * (ties.hypot(*u) or 1)) >= ON_TURN
             if ok and run and run[3] == int(idx[k]):
                 run[2], run[5] = on_edge[k], m[k]
             else:
@@ -1868,7 +1875,7 @@ def on_rails(G, L, P, frames, track=None, levels=None):
         if run and run[2] > run[1]:
             out.append(run)
             metres += run[2] - run[1]
-    iv = [[r[0], round(r[1] * 100), round(r[2] * 100), r[3], round(r[4] * 1000), round(r[5] * 1000)] for r in out]
+    iv = [[r[0], ties.whole(r[1] * 100), ties.whole(r[2] * 100), r[3], ties.whole(r[4] * 1000), ties.whole(r[5] * 1000)] for r in out]
     return iv, {"road edges within reach of a track": len(near), "intervals": len(iv), "lane km on the rails": round(metres / 1000, 1)}, (tl, tree)
 
 
@@ -1901,7 +1908,7 @@ def crossed(R, L, P, frames):
                     k = min(len(off) - 1, max(0, int(s / total * len(off)))) if total > 0 else 0
                     if off[k] is None:
                         continue
-                out.append([c, ln, round(s * 100)])
+                out.append([c, ln, ties.whole(s * 100)])
                 hit = True
         n += hit
         n_level += hit and not isinstance(road, list)
@@ -1914,7 +1921,7 @@ def over_track(lines, track):
     tl, tree = track
     out, segs, ids = [], [], []
     for c, q in enumerate(lines):
-        if q is None or np.hypot(*(q[-1] - q[0])) < 0.5:
+        if q is None or ties.hypot(*(q[-1] - q[0])) < 0.5:
             continue
         segs.append(shapely.LineString(q))
         ids.append(c)
@@ -1926,8 +1933,8 @@ def over_track(lines, track):
         pt = shapely.intersection(segs[i], tl[j])
         for g in shapely.get_parts(pt):
             if shapely.get_type_id(g) == 0:
-                out.append([ids[i], int(j), int(round(float(shapely.line_locate_point(tl[j], g)) * 1000))])
-    return out
+                out.append([ids[i], int(j), ties.whole(shapely.line_locate_point(tl[j], g) * 1000)])
+    return sorted(out)   # (a path crossing one track twice: the crossings come from GEOS in an order of the machine's, #1618)
 
 
 NARROW = 2.3    # m: a driving lane narrower than this (rules.md: under 2.3 m no lane fits)
@@ -1979,7 +1986,7 @@ def realistic(R, L, P, frames, surface=None, platforms=None):
         n["off"] = int((has & ((cells & 1) == 0)).sum())
     if platforms and len(X):
         polys = [shapely.Polygon(p["p"]) for p in platforms["platforms"] if len(p["p"]) > 2]
-        tree = shapely.STRtree(np.asarray(polys, dtype=object))
+        tree = ties.STRtree(np.asarray(polys, dtype=object))
         hit, _ = tree.query(shapely.points(X, Y), predicate="within")
         n["stop"] = len(set(hit.tolist()))
     if len(X) > 1:
@@ -2089,8 +2096,8 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
     m_in, merging = clear_of_track(L, P, frames, spans(m_in, M2), m_in, track, levels, ring)
     moved["lanes coming onto a track at an angle, ended clear of a tram's body"] = len(merging)
     span = spans(m_in, M2)
-    L["from"] = [int(round(span[ln][0] * 100)) for ln in range(len(L["edge"]))]
-    L["to"] = [int(round(span[ln][1] * 100)) for ln in range(len(L["edge"]))]
+    L["from"] = [ties.whole(span[ln][0] * 100) for ln in range(len(L["edge"]))]
+    L["to"] = [ties.whole(span[ln][1] * 100) for ln in range(len(L["edge"]))]
     span = {ln: (L["from"][ln] / 100, L["to"][ln] / 100) for ln in range(len(L["edge"]))}
     shapes = shape(both, ends, L, P, frames, span)
     # (the way back once more, by the headings at the lanes' ends as they now are: on a bent edge they are not the
@@ -2124,14 +2131,14 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
             tight += min(k0, k1) / (4 / 3 * math.tan(abs(ang) / 4)) < R_TURN - 0.5 and not (ang < 0 and pairs[c][0] in rightmost)
         if kind == "shift" and car:
             # (off its line: across the two lanes' mean heading, which a street's own bend does not move)
-            tm = (t0_ + t1) / (np.hypot(*(t0_ + t1)) or 1)
+            tm = (t0_ + t1) / (ties.hypot(*(t0_ + t1)) or 1)
             across = abs(float((p1 - p0)[0] * tm[1] - (p1 - p0)[1] * tm[0]))
             wide += across > WIDE
             near_line += across > NEAR_LINE
         parts.append((c, p0, t0_, p1, t1, k0, k1, kind))
         handles.append(None)
         lines.append(bezier(p0, t0_, p1, t1, k0, k1) if kind != "none" else None)
-        long += car and float(np.hypot(*(p1 - p0))) > LONG
+        long += car and float(ties.hypot(*(p1 - p0))) > LONG
     # (each path fitted in its junction: off the kerbs and islands, off the other lanes' strips; `fit`)
     lane_lines = {ln: drive_line(L, ln, P, frames, *span[ln]) for ln in range(len(L["edge"]))}
     st = strips(L, lane_lines, E.get("level"))
@@ -2154,11 +2161,11 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
         f"U-turns in {time.perf_counter() - separated:.1f} s")
     for c, p0, t0_, p1, t1, k0, k1, kind in parts:
         k0, k1 = k0 * scaled.get(c, (1.0, 1.0))[0], k1 * scaled.get(c, (1.0, 1.0))[1]
-        handles[c] = [int(round(t0_[0] * k0 * 10)), int(round(t0_[1] * k0 * 10)), int(round(-t1[0] * k1 * 10)), int(round(-t1[1] * k1 * 10)),
+        handles[c] = [ties.whole(t0_[0] * k0 * 10), ties.whole(t0_[1] * k0 * 10), ties.whole(-t1[0] * k1 * 10), ties.whole(-t1[1] * k1 * 10),
                       ends[c][0] + 2 * ends[c][1]]
         if c in knots:
             kn = knots[c]
-            handles[c][:4] = [int(round(v * 10)) for v in (*kn[0][2], *(-kn[-1][1]))]
+            handles[c][:4] = [ties.whole(v * 10) for v in (*kn[0][2], *(-kn[-1][1]))]
     numbers = {"lanes": {"road edges with a lane": len(P), "lanes": len(L["edge"]), "by kind": dict(kinds),
                          "km by kind": {k: round(v, 1) for k, v in km.items()},
                          "lanes with an offset a station (the others one figure)": sum(isinstance(o, list) for o in L["off"]),
@@ -2219,7 +2226,7 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
                      "from": L["from"], "to": L["to"], "smooth": list(SMOOTH),
                      "on": {str(ln): v for ln, v in enumerate(L["on"]) if v}, "taxi": [ln for ln, v in enumerate(L["taxi"]) if v]},
            "connectors": {"a": [a for a, _ in pairs], "b": [b for _, b in pairs], "c": [v for h in handles[:n] for v in h],
-                          "k": [[c] + [int(round(v * f)) for q, i_, o_ in kn[1:-1] for v, f in ((q[0], 100), (q[1], 100), (i_[0], 10), (i_[1], 10), (o_[0], 10), (o_[1], 10))]
+                          "k": [[c] + [ties.whole(v * f) for q, i_, o_ in kn[1:-1] for v, f in ((q[0], 100), (q[1], 100), (i_[0], 10), (i_[1], 10), (o_[0], 10), (o_[1], 10))]
                                 for c, kn in sorted(knots.items())]},
            "joins": {"a": [a for a, _ in joins], "b": [b for _, b in joins], "c": [v for h in handles[n:] for v in h]},
            "groups": sorted(gi), "group": [[ln, gi[g]] for ln, g in sorted(lane_group.items())],
@@ -2243,7 +2250,7 @@ def build_id(doc):
 def write(doc, numbers, C, path=OUT):
     import sources
     doc = dict(doc)
-    doc["counts"] = numbers
+    doc["counts"] = {k: v for k, v in numbers.items() if k != "seconds"}   # (printed; in the file no two builds were the same, #1618)
     prov = (C.get("provenance") or {}).get("lists", {}).get("lanes")
     if prov:
         doc["provenance"] = sources.stamp("city_lanes.py", {"lanes": {k: prov[k] for k in ("layer", "levels", "count", "unit")}})

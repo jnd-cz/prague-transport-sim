@@ -92,6 +92,7 @@ TIE_STEP = 0.1  # m: equal-rank survey corners more than this off the middle of 
 LIDAR_APART = 0.5  # m: a lidar corner that yielded keeps the lidar's height, a step, where its area's own outline stands
 # more than this off the surveyed edge it yielded to (as STEP's wall). Line 37's 4,438 such corners: own outline within
 # 2 cm of the edge at 2,848 (one edge surveyed twice), over 0.5 m at 394 (two levels: (4430, 1469) 199.65 against 205.43)
+WATER_BEND = 2e-3  # m: two segments of a cut within this of a corner alike are the two at its bend (off_cuts)
 WATER_NUDGE = 3.0  # m: a water corner on a cut is seen from this far off it, on its triangle's side (off_cuts: past the
 # cut's cells on WaterLevels' raster; seen from inside a triangle 2 m along it, it lay in them and read both sides)
 BRIDGE_NEAR = 12.0  # m: around a bridge's track the survey keeps its own level (src/groundDraw.js flushDtm's 12 m)
@@ -426,7 +427,7 @@ class StairsHeights:
         c = np.array(g.centroid.coords[0])
         mids = np.array([s.interpolate(0.5, normalized=True).coords[0] for s in ls])
         t = (mids - c) @ u
-        o = np.argsort(t)
+        o = np.argsort(t, kind="stable")
         t, mids, ls = t[o], mids[o], [ls[j] for j in o]
         # (lines within STEP_SAME of each other down the fall line are one step's edge drawn twice: Dobeška's stairs
         # 1962, line 17 (-1206, -4797), has five pairs 0.02-0.04 m apart)
@@ -1130,7 +1131,10 @@ class SurveySurface:
 
 def off_cuts(px, py, tx, ty, cuts, step=None):
     """Where points on the cuts (weirs, dams, lock gates) are seen from: `step` m (WATER_NUDGE) off the cut's segment
-    nearest each, square to it, on the side of (tx, ty) (the point's triangle's centre)."""
+    nearest each, square to it, on the side of (tx, ty) (the point's triangle's centre). At a cut's bend, where two
+    segments are as near (to WATER_BEND), the one nearer the triangle's centre says the side: from the other's line drawn
+    on past the bend the centre may lie across. With OSM's nodes on the ground's own 1 mm (#1618) every bend is such a
+    tie, and the water below Šítkov weir (line 17, -993, -1087) took the level over it, 1.5 m up on 239 m2."""
     step = WATER_NUDGE if step is None else step
     S = []
     for part in shapely.get_parts(cuts):
@@ -1140,9 +1144,15 @@ def off_cuts(px, py, tx, ty, cuts, step=None):
     if not S:
         return px, py
     S = np.asarray(S, float)
-    qi, j = ties.nearest(shapely.STRtree(shapely.linestrings(S)), ties.segments(S[:, 0], S[:, 1]), shapely.points(px, py))
+    lines, pts = shapely.linestrings(S), shapely.points(px, py)
+    tree = shapely.STRtree(lines)
+    (qi, _), d = tree.query_nearest(pts, all_matches=False, return_distance=True)
+    near = np.zeros(len(px))
+    near[qi] = d
+    qi, j = tree.query(pts, predicate="dwithin", distance=near + WATER_BEND)
+    o = np.lexsort((ties.segments(S[:, 0], S[:, 1])[j], np.round(shapely.distance(shapely.points(tx, ty)[qi], lines[j]), 6), qi))
     seg = np.empty(len(px), int)
-    seg[qi] = j
+    seg[qi[o][::-1]] = j[o][::-1]  # (the first of each point's stays)
     t = S[seg, 1] - S[seg, 0]
     t /= np.maximum(np.hypot(t[:, 0], t[:, 1]), 1e-12)[:, None]
     nrm = np.column_stack([-t[:, 1], t[:, 0]])
@@ -4624,7 +4634,8 @@ def hilbert(x, y, order=20):
 def encode(V, F, cls, box, draw=None, area=None):
     """(bytes, layout): the vertices along a Hilbert curve over the box's 1 m cells, as differences of x, y, z in mm from
     the box's north-west corner and its base; per class its triangles, each turned to start at its lowest index (its
-    winding kept), sorted by it: that index's difference to the previous one's and the other two as differences to it.
+    winding kept), sorted by it and then by the other two: that index's difference to the previous one's and the other
+    two as differences to it.
     (Line 37, 2.45 M triangles: by rows 12.0 MB gzip, along the curve 8.7 MB, brotli 7.3 MB.)
     Per triangle names, "" for none, after all the triangles: `draw` (what the page draws it as) and then `area` (the
     survey's class under it, what the page's lookup answers), each per class with names in the same order as runs (index
@@ -4646,7 +4657,9 @@ def encode(V, F, cls, box, draw=None, area=None):
         r = t.argmin(1) if len(t) else np.zeros(0, int)
         k = np.arange(len(t))
         t = np.stack([t[k, r], t[k, (r + 1) % 3], t[k, (r + 2) % 3]], 1) if len(t) else t.reshape(0, 3)
-        o = np.argsort(t[:, 0], kind="stable")
+        # (by all three corners: those that share their lowest came in the order the triangulation gave them, the machine's:
+        # of the 682 ground tiles that differed between Windows and Linux 470 held the same triangles in another order, #1618)
+        o = np.lexsort((t[:, 2], t[:, 1], t[:, 0]))
         t = t[o]
         first = t[:, 0]
         dd = np.column_stack([np.diff(np.concatenate([[0], first])), t[:, 1] - first, t[:, 2] - first])

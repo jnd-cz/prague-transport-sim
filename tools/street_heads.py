@@ -46,6 +46,8 @@ from collections import defaultdict
 import numpy as np
 import shapely
 
+import ties
+
 LANE = 3.25        # m a lane, where OSM gives the lanes (one each way where it does not)
 # (measured 2026-12-06 on the 1,489 car stop lines OSM maps as traffic signals: the survey's nearest signal point on
 # the right stands a median 4.6 m past the stop line (q25-q75 2.7-6.0) and 2.1 m beyond the carriageway's edge
@@ -57,6 +59,7 @@ WALK_REACH = 2.5   # m from a crossing's end
 END_MAX = 20.0     # m: a crossing way this long or shorter ends at its far node
 END_AT = 8.0       # m on along a longer one
 ACROSS = 0.7       # |cos|: a footway leaving the crossing's node this far from in line with what it crosses runs across
+AT_BEND = 0.005    # m: before and after a crossing's node on what it crosses: across either way there is across (#1618)
 # a walk across a street in segments (#1035, the maintainer 2026-12-07: a crossing over a street with tracks is parts,
 # one each way and the tracks, each with its heads at both ends)
 CROSSED = ("road", "parking", "tram", "rail", "cycle")    # the survey's surfaces a walker crosses (data/city.dtm.json)
@@ -318,10 +321,13 @@ def crossing_ends(F, R, c, net=None):
     if fk is None:
         return [], False
     cx, cy = F.xy[fk]
+    # (the crossing's node is a point of the street's line: where that bends there, 1 mm would say whose direction holds)
     if c["kind"] == "road" and isinstance(c.get("road"), list):
-        _, _, lx, ly = R.point(c["road"][0], c["road"][1] / 1000.0)
+        k, m = c["road"][0], c["road"][1] / 1000.0
+        ways = [R.point(k, max(0.0, m + d))[2:] for d in (-AT_BEND, AT_BEND)]
     elif c.get("track") and net is not None:
-        lx, ly = net.heading(c["track"][0], c["track"][1] / 1000.0)
+        k, m = c["track"][0], c["track"][1] / 1000.0
+        ways = [net.heading(k, max(0.0, m + d)) for d in (-AT_BEND, AT_BEND)]
     else:
         return [], False
     cand = []
@@ -332,7 +338,7 @@ def crossing_ends(F, R, c, net=None):
         (px, py), far = F.leaving(k, fk)
         ux, uy = px - cx, py - cy
         n = math.hypot(ux, uy)
-        if n < 1e-6 or abs(ux * lx + uy * ly) / n > ACROSS:
+        if n < 1e-6 or min(abs(ux * lx + uy * ly) for lx, ly in ways) / n > ACROSS:
             continue
         L = e["length"]
         end = F.xy[far] if L <= END_MAX else F.point(k, END_AT if e["a"] == fk else L - END_AT)[:2]
@@ -363,7 +369,7 @@ def survey_areas(dtm):
         except (ValueError, TypeError):
             continue
         out.append((a["c"], p if p.is_valid else shapely.make_valid(p)))
-    return out, (shapely.STRtree([p for _, p in out]) if out else None)
+    return out, (ties.STRtree([p for _, p in out]) if out else None)
 
 
 def walks(F, recs):
@@ -382,7 +388,7 @@ def walks(F, recs):
             P.append(q)
             owner.append(i)
     if P:
-        tree = shapely.STRtree(shapely.points(np.asarray(P, dtype=float).reshape(-1, 2)))
+        tree = ties.STRtree(shapely.points(np.asarray(P, dtype=float).reshape(-1, 2)))
         for k, q in enumerate(P):
             for j in tree.query(shapely.Point(q), predicate="dwithin", distance=WALK_JOIN).tolist():
                 a, b = find(owner[k]), find(owner[j])
@@ -491,7 +497,7 @@ def joined_walks(F, R, recs, areas=None, atree=None):
         if not ends:
             return [], was
         into = list(range(len(groups)))
-        tree = shapely.STRtree(shapely.points(np.asarray([p for p, _ in ends], float)))
+        tree = ties.STRtree(shapely.points(np.asarray([p for p, _ in ends], float)))
         for i, (p, q) in enumerate(ends):
             for at, to in ((p, q), (q, p)):
                 for j in tree.query(shapely.Point(at), predicate="dwithin", distance=SAME_SEG).tolist():
@@ -654,4 +660,4 @@ def signalled_junctions(approaches, extra=()):
 
 
 def survey_tree(P):
-    return shapely.STRtree(shapely.points(np.asarray(P).reshape(-1, 2))) if len(P) else None
+    return ties.STRtree(shapely.points(np.asarray(P).reshape(-1, 2))) if len(P) else None

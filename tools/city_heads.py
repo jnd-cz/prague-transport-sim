@@ -61,6 +61,7 @@ import signal_carriers  # noqa: E402
 import sources  # noqa: E402
 import street_graph as sg  # noqa: E402
 import street_heads as sh  # noqa: E402
+import ties  # noqa: E402 (of two points at one place, the first in the survey's order, #1618)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "data", "city.heads.json")
@@ -275,7 +276,7 @@ def build(root=ROOT, log=print):
     for f in truth.get("tramSignals", {}).get("facts", []):
         facts[int(f["node"])].append(f)
     S, S_ids = points(feat, SURVEY)
-    S_tree = shapely.STRtree(shapely.points(S)) if len(S) else None
+    S_tree = ties.STRtree(shapely.points(S)) if len(S) else None
     crossings_on = defaultdict(list)
     for ci, c in enumerate(roads["crossings"]):
         if c.get("track"):

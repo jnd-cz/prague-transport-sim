@@ -76,6 +76,19 @@ class OnNetwork(unittest.TestCase):
         g["nodes"]["xy"][2] = 97500
         self.assertEqual(R.edge_map(net, g), {7: (0, True), 8: (1, False)})
 
+    def test_a_node_a_millimetre_off_is_the_graphs_and_two_are_not(self):
+        # (#1618: the network's crossing point came out 1 mm off the published graph's)
+        net, g = self.graph()
+        g["nodes"]["xy"][2:4] = [99999, 1]
+        self.assertEqual(R.edge_map(net, g), {7: (0, True), 8: (1, False)})
+        # (a node at the graph's own place keeps it, another 1 mm beside it is none of the graph's)
+        net.nodes.update({"s": {"xy": (0.001, 0.0)}, "t": {"xy": (-500.0, 300.0)}})
+        net.edges[9] = {"a": "s", "b": "t", "line": None}
+        self.assertEqual(R.edge_map(net, g), {7: (0, True), 8: (1, False)})
+        g["nodes"]["xy"][2:4] = [99998, 0]
+        with self.assertRaises(KeyError):
+            R.edge_map(net, g)
+
     def test_an_edge_the_graph_left_out_has_no_graph_edge(self):
         # (a funicular's edge 9 on nodes of its own west of the rest, #988: the graph numbers its nodes without them)
         from shapely.geometry import LineString

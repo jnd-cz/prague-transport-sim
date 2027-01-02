@@ -12,6 +12,8 @@ The survey gives it no surface, and it maps some twice:
 from shapely.geometry import Polygon
 import shapely
 
+import ties
+
 COVERED = 0.5   # share of a median's area under another area that makes it that area's
 
 
@@ -34,8 +36,8 @@ def sort(areas, green):
     ({c, l, r, h}), green as the line's OSM green ({p}). Returns the counts {medians, tram, green, paved}."""
     trams = [_poly(a["r"], a.get("h", ())) for a in areas if a["c"] == "tram" and a["l"] == 0 and len(a["r"]) >= 3]
     greens = [_poly(g["p"]) for g in green if len(g.get("p") or []) >= 3]
-    tt = shapely.STRtree(trams) if trams else None
-    gt = shapely.STRtree(greens) if greens else None
+    tt = ties.STRtree(trams) if trams else None
+    gt = ties.STRtree(greens) if greens else None
     out, n = [], {"medians": 0, "tram": 0, "green": 0, "paved": 0}
     for a in areas:
         if a["c"] != "median":

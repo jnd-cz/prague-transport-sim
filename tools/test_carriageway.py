@@ -359,6 +359,18 @@ class Across(unittest.TestCase):
         st, _ = C.stations({0: np.array([[0.0, 0.0], [4.0, 0.0]])}, [0])
         self.assertEqual(st["s"].tolist(), [2.0])   # (a short edge has one)
 
+    def test_a_station_does_not_hang_on_the_maths_library_s_last_bit(self):
+        # (#1618: C's hypot, sin and cos end in a bit of each system's own; an offset midway between two centimetres
+        # followed it)
+        rng = np.random.default_rng(3)
+        P = {0: np.cumsum(rng.uniform(-9, 9, (40, 2)), axis=0)}
+        doc = {"ways": {"7": [[1000, 2000, h, -500, 500, 10, [150, 60, 20, 3, 0]] for h in range(-1700, 1800, 37)]}}
+        read = lambda: ({k: v.tolist() for k, v in C.stations(P, [0])[0].items()}, C.Paint(doc).by[7])   # noqa: E731
+        here, up = read(), lambda f: lambda *a, **k: np.nextafter(f(*a, **k), np.inf)
+        with unittest.mock.patch.object(np, "hypot", up(np.hypot)), unittest.mock.patch.object(C.math, "cos", up(C.math.cos)), \
+                unittest.mock.patch.object(C.math, "sin", up(C.math.sin)):
+            self.assertEqual(read(), here)
+
     def test_a_line_along_the_street_crosses_and_one_across_it_does_not(self):
         lines = [shapely.LineString(self.P[e]) for e in (0, 1, 2)]
         ia, ib, off, cos = C.crossings(self.st, self.cross, lines, np.zeros(4, dtype=int))
@@ -419,6 +431,18 @@ class Record(unittest.TestCase):
         self.assertEqual((rec["e"], rec["n"], rec["src"], rec["tram"]), (7, 2, "so", "03"))
         self.assertEqual(rec["kerb"], [[0, None], [500, None]])
         self.assertEqual(rec["strips"], [[0, 1, 0, [0, 0], [300, 350], "-1"], [3, 0, 1, [300, None], [500, None], "1-", "a-"]])
+
+    def test_how_long_the_build_took_is_not_in_the_file(self):
+        # (#1618: two builds of one commit on one machine differed by it)
+        rec = C.edge_record(7, [0], ["s"], [0], [{"lim": [0.0, 5.0], "median": []}], [[("drive", 1, 0, 0.0, 3.0, None)]])
+        with tempfile.TemporaryDirectory() as d:
+            got = []
+            for s in (1.0, 2.0):
+                C.write([rec], {"build": "x"}, {"km": 3, "seconds": {"read": s}}, os.path.join(d, "f.json"))
+                with open(os.path.join(d, "f.json"), "rb") as f:
+                    got.append(f.read())
+        self.assertEqual(got[0], got[1])
+        self.assertEqual(json.loads(got[0])["counts"], {"km": 3})
 
     def test_a_bus_lane_by_osm_s_tags(self):
         strips = [("drive", 1, 0, 0.0, 3.0, None), ("drive", 1, 1, 3.0, 6.0, None), ("drive", -1, 0, -3.0, 0.0, None)]
