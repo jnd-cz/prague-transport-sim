@@ -9,8 +9,9 @@ python -P -E tools/test_cannot_start.py [--browser chromium|firefox|webkit|all] 
 - Sounds never decoded: the city's page opens its ride all the same, SOUND_WAIT after they were asked for. The ride says
   once that some are missing, the built-in ones play for them and the recordings that are there for the others; answered,
   they take their sounds over during the ride. The next ride says nothing more.
-- Sound files the host never answers: the same for a shift of the line game. Its stop announcement is heard meanwhile.
-- One that is lost after the shift began: the game says that sounds are missing (src/missing.js), until a ride has them."""
+- The pack's file (one for all its recordings, #1682) the host never answers: a shift of the line game begins all the same,
+  with the built-in sounds for every one. Its stop announcement is heard meanwhile.
+- It and the MP3 one are lost after the shift began: the game says that sounds are missing (src/missing.js), until a ride has them."""
 import os
 import re
 import sys
@@ -74,9 +75,12 @@ def no_graphics(name, pw, base, check, shots):
 def slow_sounds(name, pw, base, check, shots):
     browser = launched(pw, name)
 
-    def late(page, audio, what):
+    def late(page, audio, what, some=True):
         a = page.evaluate(f"() => ({SOUNDS})({audio})")
-        check(a["files"] and 0 < a["there"] < a["files"] and a["pack"] > 0 and a["builtIn"] > 0, f"{what}: some recordings play, the built-in sounds for the rest: {a}")
+        if some:
+            check(a["files"] and 0 < a["there"] < a["files"] and a["pack"] > 0 and a["builtIn"] > 0, f"{what}: some recordings play, the built-in sounds for the rest: {a}")
+        else:
+            check(a["files"] and a["there"] == 0 and a["pack"] == 0 and a["builtIn"] == a["events"] > 0, f"{what}: the built-in sounds play for all: {a}")
         return a
 
     def whole(page, audio, what, a):
@@ -104,17 +108,17 @@ def slow_sounds(name, pw, base, check, shots):
         whole(page, "window.ride.audio", "decodes unanswered", a)
         page.context.close()
 
-    # files without an answer, a shift of the line game
+    # the pack's file without an answer, a shift of the line game
     page = opened(browser)
     held, asked, answered = [], [], []
 
     def hold(route):
         asked.append(route.request.url)
-        if len(asked) % 2 and not answered:
+        if not answered:
             held.append(route)
         else:
             route.continue_()
-    page.route(re.compile(r"/assets/jnd\.t2r6004/.*\.(wav|ogg|mp3)$"), hold)
+    page.route(re.compile(r"/assets/jnd\.t2r6004/.*\.(wav|ogg|mp3|pack)$"), hold)
     page.goto(f"{base}/index.html?line=17")
     page.wait_for_function("() => window.startRun && !document.getElementById('menu').classList.contains('hidden')")
     page.evaluate("() => { window.began = performance.now(); void window.startRun({ sounds: 'jnd.t2r6004', traffic: 'off', seed: 1, trip: 40 }).then(() => { window.took = performance.now() - window.began; }); }")
@@ -125,7 +129,8 @@ def slow_sounds(name, pw, base, check, shots):
     else:
         took = page.evaluate("() => window.took / 1000")
         check(LIMIT <= took < LIMIT + 60, f"files unanswered: the shift began {took:.1f} s after Start")
-        a = late(page, "window.game.audio", "files unanswered")
+        a = late(page, "window.game.audio", "files unanswered", some=False)
+        check(len(asked) == 1 and asked[0].endswith("/sounds.ogg.pack"), f"files unanswered: one file is asked for: {asked}")
         check(page.evaluate(SAID, "game"), "files unanswered: the shift says so")
         page.evaluate("async () => (await import('/src/missing.js')).missing('sounds:jnd.t2r6004')")  # (as from a ride before)
         page.evaluate("async () => { const S = await import('/src/audio.js'), A = window.game.audio; await S.takeSounds(A, { ...A.pack }); }")
@@ -154,11 +159,11 @@ def slow_sounds(name, pw, base, check, shots):
     def lose(route):
         if not state["lose"]:
             route.continue_()
-        elif first or not re.search(r"\.(wav|ogg)$", route.request.url):
+        elif first or not route.request.url.endswith(".ogg.pack"):
             route.fulfill(status=404, body="") if state.get("gone") else route.continue_()
         else:
             first.append(route)
-    page.route(re.compile(r"/assets/jnd\.t2r6004/.*\.(wav|ogg|mp3)$"), lose)
+    page.route(re.compile(r"/assets/jnd\.t2r6004/.*\.(wav|ogg|mp3|pack)$"), lose)
     page.goto(f"{base}/index.html?line=17")
     page.wait_for_function("() => window.startRun && !document.getElementById('menu').classList.contains('hidden')")
     start = "async () => { await window.startRun({ sounds: 'jnd.t2r6004', traffic: 'off', seed: 1, trip: 40 }); return [...window.missingParts]; }"

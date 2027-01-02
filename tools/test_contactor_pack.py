@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'tools'))
 import gpu  # noqa: E402
 import serve  # noqa: E402
+import sound_pack  # noqa: E402
 
 CHECK = """async () => {
   const V = await import('/src/vehicles.js'), P = await import('/src/packages.js');
@@ -52,7 +53,8 @@ CHECK = """async () => {
     const r = { trace: a.trace.map((x) => x.by), fellBack: a.fellBack, events: Object.fromEntries([...a.pack.events].map(([e, b]) => [e, b.map((x) => +x.duration.toFixed(3))])) };
     const decoded = [];
     for (const f of manifest.files.filter((f) => ['wav', 'ogg', 'mp3'].includes(f.path.split('.').pop()))) {
-      const b = await a.ctx.decodeAudioData(await (await fetch(pack.url(f.path))).arrayBuffer());
+      const c = pack.clip(f.path), bytes = await (await fetch(pack.url(f.path))).arrayBuffer();
+      const b = await a.ctx.decodeAudioData(c ? bytes.slice(c.at, c.at + c.bytes) : bytes);
       decoded.push({ file: f.path, channels: b.numberOfChannels, duration: +b.duration.toFixed(3) });
     }
     await a.ctx.close();
@@ -109,8 +111,12 @@ def main():
     folder = ROOT/'assets/jnd.t2r6004'
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
-        for f in sorted(folder.iterdir()):
-            z.write(f, 'package.json' if f.name == 'sounds.json' else f.name)
+        # (as a package has it: each clip a file)
+        manifest = json.loads((folder/'sounds.json').read_text(encoding='utf-8'))
+        there = sound_pack.Folder(str(folder), manifest)
+        z.write(folder/'sounds.json', 'package.json')
+        for f in manifest['files']:
+            z.writestr(f['path'], there.read(f['path']))
     before = None
     if args.against:
         before = subprocess.check_output(['git','show',f'{args.against}:src/tr37.js'],cwd=ROOT).decode('utf-8')

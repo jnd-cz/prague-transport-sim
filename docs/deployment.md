@@ -243,8 +243,9 @@ Tests: `tools/test_timetable_php.py` (needs `php` on PATH).
 `python -P -E tools/sound_encode.py assets/<id>`: headless Chromium encodes the Opus (WebCodecs), LAME the MP3s
 (`python -m pip install --user lameenc`; maintainer, 2026-11-17), and each is checked against its master; the manifest then names the `.ogg` files,
 each with its MP3 as `fallback` and its master as `master`, and every file's size and hash. `--check` checks a pack
-as it is (`tools/test_sound_encode.py` runs it on the shipped one). The format:
-[docs/vehicles.md](vehicles.md#sound-packs).
+as it is (`tools/test_sound_encode.py` runs it on the shipped one). A shipped pack keeps the clips of a format in one
+file, `sounds.ogg.pack` and `sounds.mp3.pack` (#1682): `python -I tools/sound_pack.py assets/<id>` joins them, and the
+encoder writes into them from then on. The format: [docs/vehicles.md](vehicles.md#sound-packs).
 
 The built-in Czech stop announcements (#894) are packed by `python -I tools/announcements.py`.
 The contributor builder `tools/announcement_pack.py` is described in the

@@ -18,7 +18,8 @@ first sample).
 Every file is decoded back in the browser and compared with its master: the length within one Opus frame, no shift
 over 1 ms, the loudness envelope (10 ms windows) correlated at 0.98 and the peak within 1.5 dB; nothing is written
 while a file fails. The manifest (`sounds.json`, else `package.json`) gets the .ogg names in `events` and `loops` and
-each file's `bytes` and `sha256`.
+each file's `bytes` and `sha256`. A folder whose manifest has `packs` (a shipped pack, tools/sound_pack.py) gets the encoded
+files in those, and is checked from them.
 
 --kbps: Opus's bitrate of a mono file (default 64); a stereo one gets 1.5 times it. --check: writes nothing; checks
 that every .ogg the manifest names, and its fallback, an MP3, decode as their master sounds, and that every file has
@@ -36,6 +37,7 @@ import zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))  # (python -P leaves it out)
+import sound_pack  # noqa: E402
 from atomic import replacing  # noqa: E402
 
 FRAME = 960          # samples at 48 kHz: one 20 ms Opus frame
@@ -418,6 +420,7 @@ def run(folder, kbps=64, check=False, log=print):
     path = manifest_path(folder)
     m = json.loads(read(path))
     entries = {f["path"]: f for f in m.get("files", [])}
+    there = sound_pack.Folder(folder, m)    # (its clips as files, or in the folder's packs, #1682)
     fails, made, rename = [], {}, {}    # made: master -> {the file's name: its bytes}, the .ogg first
     with Browser() as b:
         for f in named(m):
@@ -443,8 +446,7 @@ def run(folder, kbps=64, check=False, log=print):
                 fb = entries.get(ogg_name, {}).get("fallback")
                 if not (fb or "").lower().endswith(".mp3"):
                     fails.append(f"{ogg_name}: its fallback {fb} is not an MP3")
-                outs = {x: read(os.path.join(folder, x)) for x in (ogg_name, fb)
-                        if x and x != master_name and os.path.isfile(os.path.join(folder, x))}
+                outs = {x: there.read(x) for x in (ogg_name, fb) if x and x != master_name and there.read(x) is not None}
             else:
                 outs = {ogg_name: encode_opus(b, master, kbps, ogg_name)}
                 if not master_name.lower().endswith(".mp3"):
@@ -458,15 +460,14 @@ def run(folder, kbps=64, check=False, log=print):
             made[master_name] = outs
     if check:
         for e in m.get("files", []):
-            q = os.path.join(folder, e["path"])
-            data = read(q) if os.path.isfile(q) else None
+            data = there.read(e["path"])
             if data is None or e.get("bytes", len(data)) != len(data) or e.get("sha256", sha(data)) != sha(data):
                 fails.append(f"{e['path']}: missing, or its size or hash is not the manifest's")
-        return list(dict.fromkeys(fails))
+        return list(dict.fromkeys(fails + sound_pack.problems(m, folder)))
     if fails:
         return fails
     written = {x for outs in made.values() for x in outs}
-    for outs in made.values():
+    for outs in made.values() if not m.get("packs") else ():
         for name, data in outs.items():
             with replacing(os.path.join(folder, name), "wb") as fh:
                 fh.write(data)
@@ -483,12 +484,17 @@ def run(folder, kbps=64, check=False, log=print):
             files.append({"path": ogg_name, "bytes": 0, "sha256": "", "fallback": (mp3 or [e["path"]])[0], "master": e["path"]})
             files += [{"path": x, "bytes": 0, "sha256": "", "master": e["path"]} for x in mp3]
     # (every file's size and hash as it is now: the pack's other files may have changed with it)
+    encoded = {x: data for outs in made.values() for x, data in outs.items()}
     for e in files:
-        data = read(os.path.join(folder, e["path"]))
+        data = encoded[e["path"]] if e["path"] in encoded else there.read(e["path"])
         e["bytes"], e["sha256"] = len(data), sha(data)
+    clips = {e["path"]: encoded.get(e["path"]) or there.read(e["path"]) for e in files if sound_pack.format_of(e)} if m.get("packs") else None
     m["files"] = files
-    with replacing(path, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(json.dumps(m, ensure_ascii=False, indent=2) + "\n")
+    if clips is not None:
+        sound_pack.write(folder, m, clips)
+    else:
+        with replacing(path, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(json.dumps(m, ensure_ascii=False, indent=2) + "\n")
     size = {k: sum(len(d) for outs in made.values() for x, d in outs.items() if x.endswith(k)) for k in (".ogg", ".mp3")}
     log(f"{path}: {len(made)} masters, {size['.ogg']} bytes of Ogg Opus, {size['.mp3']} of MP3")
     return []

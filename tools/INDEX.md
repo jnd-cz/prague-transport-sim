@@ -213,6 +213,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `snapshot.py` (-I): Pinned source snapshots and built game data, kept in the data store (not in git). See DATA.md. · DEVELOPING.md › With store access
 - `sound_encode.py` (-P -E, browser): A sound pack's playback files (#636): each event's and loop's master (a WAV) e… · docs/deployment.md › Sound packs' files
 - `sound_lists.py` (-I): The sound events, loops and parameters (#528) from src/audio.js into docs/vehicles.md, so the docs cannot drift.
+- `sound_pack.py` (-I): A shipped sound pack's playback files as one file a format (#1682; docs/vehicles.md, Sound p… · docs/deployment.md › Sound packs' files
 - `sources.py` (-I): Sources per layer, in fallback order, and the provenance every built file carries (#10). · docs/world-build.md › Facts in data/truth.json
 - `speed_survey.py` (-P -E): What the OSM tram ways say about speed along each built line, for the speed limits and signs (#211).
 - `spot_heights.py` (-P -E): The built ground against the survey's spot heights, which the build never reads (#63).
