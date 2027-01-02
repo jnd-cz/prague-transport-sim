@@ -165,6 +165,18 @@ class Junctions(unittest.TestCase):
         self.assertEqual(seen(shapely.LineString([(100, 0), (0, 0)]), 80), "setts")   # (drawn the other way)
         self.assertEqual(js.pieces(beside(0), 30, 70, seen), [(30, 40, "setts"), (40, 60, None), (60, 70, "embedded")])
 
+    def test_the_kept_readings_are_read_and_a_missing_file_stops_the_build(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "readings.json"
+            f.write_text(json.dumps({"strips": [{"line": straight(0, 100), "runs": [[0, 50, "setts", 1], [50, 100, "embedded", 1]]}]}), encoding="utf-8")
+            seen, sha = js.kept_readings(f)
+            line = shapely.LineString(straight(0, 100))
+            self.assertEqual([seen(line, 20), seen(line, 80)], ["setts", "embedded"])
+            self.assertEqual(len(sha), 8)
+            with self.assertRaises(FileNotFoundError):
+                js.kept_readings(Path(d) / "none.json")
+        self.assertTrue(js.READINGS.exists())   # (committed: reports/review)
+
     def test_the_street_is_the_survey_s_own_ground_and_no_island(self):
         ring = lambda x0, y0, x1, y1: [[x0, y0, 200], [x1, y0, 200], [x1, y1, 200], [x0, y1, 200]]  # noqa: E731
         dtm = {"areas": [{"c": "road", "r": ring(0, 0, 10, 10), "h": [ring(4, 4, 6, 6)]}, {"c": "island", "r": ring(10, 0, 20, 10)},
