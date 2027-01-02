@@ -249,7 +249,7 @@ The other way, the page's ground worker, would have cost no bytes, but its work 
 - **The frame** (`tools/track_frame.py`, `data/city.trackframe.json`, 1.5 MB, not sent to the page): each edge's run and s, and the junctions'
   areas. It is the page's frame in Python: the same run and direction on all 2,582 edges, d and s on 60,000 places the same but one.
 - **The borders are cut into the finished ground,** not given to the triangulation as lines. As lines they would have moved the ground's heights
-  between them. Cut afterwards every new corner lies on the triangle it cuts: over the 260 tiles with a bed the ground moves 1.3 mm at the most.
+  between them. Cut afterwards every new corner lies on the triangle it cuts: over the 260 tiles with a bed the ground moves 1.4 mm at the most.
   The first try moved it 23 mm at one place, where a corner rounded to a mm fell beside the side of a bank 36 cm high over 5 mm.
 - **A border between two tiles is cut the same from both sides,** also where they are built in two blocks: of 721 such borders none differs that did
   not before.
@@ -268,9 +268,18 @@ The city's other 606 tiles have no bed, or beds in asphalt alone (31 tiles), whi
 With today's look nobody sees the pattern but everybody loads it. The build of the ground takes about 15 minutes more over all its blocks (57 before)
 and no more memory (7 GB for the largest block).
 
-The areas in the build are those of `tools/junction_setts.py` without the orthophoto's readings, because those are in no pinned source: 59,851 m²
-against the prototype's 59,779, of which 56,187 are the same. So 3,591 m² of the prototype's are missing (408 at Otakarova stay asphalt) and 3,664
-are laid that it left out: at Národní divadlo the straight tracks have the junction's grey setts where the readings kept the street's mixed ones (150 m²).
+The areas in the build are those of `tools/junction_setts.py` by the built styles and the orthophoto's kept readings (the maintainer, 2027-01-01).
+The readings are committed (`reports/review/track-style-readings.json`), and the styles read them too. The first tiles with the pattern were built
+without them. On the data of 1 January 2027:
+
+| The junctions' setts | m² | Of the prototype's 59,779 missing | Laid that it has not |
+|---|---:|---:|---:|
+| without the readings (the tiles of 1 January) | 60,344 | 3,246 | 3,811 |
+| with them | 63,471 | 338 | 4,031 |
+
+The readings add 3,266 m² at 26 places (421 at Otakarova, 614 at Vozovna Střešovice) and take 138 away at 10. What the prototype has not is not
+their doing: nearly all of it is setts settled by facts and pieces after its file was written (2026-12-26), as at Národní divadlo (150 m²).
+This page said otherwise before.
 
 ## Limits
 

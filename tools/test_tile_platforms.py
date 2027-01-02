@@ -83,6 +83,7 @@ class Furniture(unittest.TestCase):
     class Net:
         at = staticmethod(lambda e, m: (m, 0.0) if e != 8 else (100.0 - m, 0.0))   # (edge 8 is drawn the other way)
         length = {7: 100.0, 8: 100.0, 9: 100.0}
+        project = staticmethod(lambda e, x, y: min(100.0, max(0.0, x if e != 8 else 100.0 - x)))
 
     def things(self, stops, ground=FLAT, rail_of=lambda e: None if e == 9 else RAIL, **kwargs):
         return tp.furniture(stops, {"a": {"code": "B", "lines": ["9", "22"]}}, self.Net, rail_of, ground, 500, 0, 0, **kwargs)
@@ -127,7 +128,7 @@ class Furniture(unittest.TestCase):
               "band": [1.5, 3.9], "p0": [7, 0], "p1": [7, 40], "surveyed": True}
         ground = lambda x, y: 200 + x / 100  # noqa: E731
         out, counts = tp.furniture([st, {**st, "id": "b"}], {"a": {"code": "B"}}, self.Net,
-                                   lambda e: RAIL, ground, 500, -35, 0, boards={"a"})
+                                   lambda e: RAIL, ground, 500, -35, 0, boards={"a": {}})
         self.assertEqual((counts["signs"], counts["boards"]), (2, 1))
         self.assertEqual(out[(0, -1)]["boards"], [])
         mast = out[(-1, -1)]["boards"][0]
@@ -137,21 +138,50 @@ class Furniture(unittest.TestCase):
         header, _ = tile_file.unpack(blob)
         self.assertEqual((header["boards"], header["o"][2]), ([mast], 200.32))
 
+    def test_a_board_read_on_the_orthophoto_stands_where_it_was_read(self):
+        st = {"id": "a", "name": "S", "dir": -1, "point": [7, 40], "post": [[7, 41], 2.3],
+              "band": [1.5, 3.9], "p0": [7, 80], "p1": [7, 40], "surveyed": True}
+        out, _ = self.things([st], boards={"a": {"at": [58.25, 4.4]}}, shelters=[(58, 4)])   # by a shelter, and past the drawn band
+        b = out[(0, 0)]["boards"][0]
+        self.assertEqual((b["x"], b["y"], b["back"], b["across"], b["read"]), (58.25, 4.4, 17.2, 4.4, True))
+        self.assertNotIn("read", self.things([st], boards={"a": {}})[0][(0, 0)]["boards"][0])
+        for at in ([58, -4], [58, 2.0], [58, 13], [90, 4]):        # the other side, in the trams' way, too far, past the platform's end
+            with self.assertRaisesRegex(ValueError, "not on its platform"):
+                self.things([st], boards={"a": {"at": at}})
+
+    def test_a_board_read_beyond_the_stops_own_edge_stands_on_the_platforms_next(self):
+        class Net(self.Net):                                       # edge 8 follows 7 and is drawn towards it: x = 200 - m
+            at = staticmethod(lambda e, m: (m, 0.0) if e != 8 else (200.0 - m, 0.0))
+            project = staticmethod(lambda e, x, y: min(100.0, max(0.0, x if e != 8 else 200.0 - x)))
+        st = {"id": "a", "name": "S", "dir": -1, "point": [7, 80], "post": [[7, 81], 2.3],
+              "band": [1.5, 3.9], "p0": [8, 60], "p1": [7, 80], "surveyed": True}
+        put = lambda at: tp.furniture([st], {}, Net, lambda e: RAIL, FLAT, 500, 0, 0, boards={"a": {"at": at}})  # noqa: E731
+        b = put([120, 4])[0][(0, 0)]["boards"][0]
+        self.assertEqual((b["x"], b["y"], b["back"], b["across"]), (120, 4, 39, 4))
+        self.assertAlmostEqual(abs(b["h"]), math.pi, places=3)
+        with self.assertRaisesRegex(ValueError, "not on its platform"):
+            put([150, 4])
+
+    def test_a_board_said_to_be_absent_is_not_among_them(self):
+        self.assertEqual(tp.board_sites({"pidBoards": {"a": {}}, "pidBoardsAbsent": {"b": {}}}), {"a": {}})
+        with self.assertRaisesRegex(ValueError, "both there and absent"):
+            tp.board_sites({"pidBoards": {"a": {}}, "pidBoardsAbsent": {"a": {}}})
+
     def test_board_clears_shelters_and_vienna_kerb_in_reverse_direction(self):
         st = {"id": "a", "name": "S", "dir": -1, "point": [7, 40], "post": [[7, 40], -5.9],
               "band": [5, 7], "p0": [7, 80], "p1": [7, 40], "vienna": 5}
-        out, _ = self.things([st], boards={"a"}, shelters=[(51, 6)])
+        out, _ = self.things([st], boards={"a": {}}, shelters=[(51, 6)])
         b = out[(0, 0)]["boards"][0]
         self.assertEqual((b["x"], b["y"], b["back"]), (56, 6.5, 16))
         rule = {**st, "shelter": [[7, 52], -6.5, "P.3"]}
-        out, _ = self.things([rule], boards={"a"}, shelters=[(47, -6)])
+        out, _ = self.things([rule], boards={"a": {}}, shelters=[(47, -6)])
         self.assertEqual(out[(0, 0)]["boards"][0]["back"], 7)
         with self.assertRaisesRegex(ValueError, "no room"):
-            self.things([{**st, "p0": [7, 48]}], boards={"a"})
+            self.things([{**st, "p0": [7, 48]}], boards={"a": {}})
         with self.assertRaisesRegex(ValueError, "clearance"):
-            self.things([{**st, "band": [5, 6]}], boards={"a"})
+            self.things([{**st, "band": [5, 6]}], boards={"a": {}})
         with self.assertRaisesRegex(ValueError, "unplaced"):
-            self.things([st], boards={"x"})
+            self.things([st], boards={"x": {}})
 
     def test_bridge_board_uses_sloping_sidewalk_not_the_street_below(self):
         import tile_decks
@@ -168,7 +198,7 @@ class Furniture(unittest.TestCase):
             tiles = [{"name": "near", "e": 1, "n": -1, "decks": entry}, {"name": "far", "e": 4, "n": -1, "decks": entry}]
             index = {"tile": 500, "origin": [467, 0], "tiles": tiles}
             read = tp.board_decks(index, root)
-            out, counts = self.things([st], ground=lambda x, y: 191, boards={"a"}, deck=read)
+            out, counts = self.things([st], ground=lambda x, y: 191, boards={"a": {}}, deck=read)
             self.assertEqual((counts["on deck"], out[(0, -1)]["boards"][0]["z"]), (1, 200.2))
             self.assertIsNone(read(32, -3, 191))
             self.assertIsNone(read(35, -1, 200))

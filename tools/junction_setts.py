@@ -23,7 +23,7 @@ junction that leaves road between the tracks, and stretches of asphalt where the
 
 A reading is no fact. The build lays only the surest of setts, grass and ballast itself (`photo` in the styles, tools/style_reading.py `settled`), and those are
 no answer here (ANSWERS). An answer on a card of #1114 becomes a fact in the styles, and then counts here as one.
-The rule is meant for the build in the end (tools/track_styles.py, tools/ground_partition.py); until then the page reads the file.
+The build lays the areas by this rule, with the same readings (tools/track_frame.py); the page reads the file only where a tile is without them.
 """
 import argparse
 import hashlib
@@ -132,6 +132,13 @@ def reader(readings):
     return seen
 
 
+def kept_readings(path=READINGS):
+    """(seen as `reader` has it, the file's hash) of the kept readings, which are committed: without them the setts would lie elsewhere,
+    so a build that lacks the file stops."""
+    raw = Path(path).read_bytes()
+    return reader(json.loads(raw)), hashlib.sha256(raw).hexdigest()[:8]
+
+
 def pieces(line, a, b, seen):
     """A stretch of asphalt by its reading: [(from, to, "setts" | "embedded" | None), ...], to a metre."""
     n = max(1, round(b - a))
@@ -234,10 +241,9 @@ def main():
     a = ap.parse_args()
     read = lambda n: json.loads((ROOT / "data" / f"city.{n}.json").read_text(encoding="utf-8"))  # noqa: E731
     graph, styles = read("graph"), read("styles")["styles"]
-    raw = a.readings.read_bytes() if a.readings.exists() else None
-    if raw is None:
+    seen, sha = kept_readings(a.readings) if a.readings.exists() else (lambda line, s: None, None)
+    if sha is None:
         print(f"no readings at {a.readings}: every stretch of asphalt stays")
-    seen = reader(json.loads(raw)) if raw else lambda line, s: None
     found = junctions(edge_beds.as_tracks(graph, styles)["tracks"], read("beds")["bed"], styles, streets(read("dtm")), seen)
     setts, some = [j for j in found if j["setts"]], [j for j in found if j["m2"].get("setts", 0) > 0]
     print(f"{len(found)} junctions, {len(some)} with setts, {len(setts)} of setts; {sum(j['fill'].area for j in setts):.0f} m2 of road between "
@@ -259,7 +265,7 @@ def main():
                               "m2": {k: round(v) for k, v in j["m2"].items()}, "setts": bool(j["setts"]), "fill": round(j["fill"].area) if j["setts"] else 0,
                               "asphalt": {k: round(v) for k, v in by.items()}}, ensure_ascii=False))
     if a.write:
-        print(f"{write(found, graph['build'], readings=raw and hashlib.sha256(raw).hexdigest()[:8])} areas, {OUT.stat().st_size} bytes")
+        print(f"{write(found, graph['build'], readings=sha)} areas, {OUT.stat().st_size} bytes")
     return found
 
 

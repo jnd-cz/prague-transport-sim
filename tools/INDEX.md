@@ -17,6 +17,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `bed_surface.py` (-P -E): The track beds' surface as the page lays it (src/world.js bedRows, the beds' edges… · docs/world-build.md › Street surface and beds
 - `bed_troughs.py` (-P -E): The troughs beside the track beds, for the maintainer to review (#548). · docs/review.md › Review findings files
 - `board.py` (-I): Who works where, what clashes, what waits: the work in flight from git, GitHub and the heavy-job queue (#2… · DEVELOPING.md › Start an issue
+- `board_reading.py` (-P -E): Which tram platforms have a PID departure board, read from the orthophoto by its shadow (#1572).
 - `boxed.py` (-P -E): A file's list of records read by box (#715 stage C: the city's survey inputs cut once, read per tile).
 - `bridge_poles_review.py` (-P -E): The overhead line's supports on the bridges, for the maintainer's review (#1174): a card a window along each bridge's
 - `bridge_ways.py` (-P -E): The heights of the ways on bridges as the tiles' bridge models carry them (#1145, #13): where… · docs/world-build.md › Tile layers
@@ -135,13 +136,17 @@ what it says of itself, and the section of the developer guides that tells more.
 - `ipr_pits.py` (-P -E): Narrow deep pits in IPR's 2023 lidar under the survey's streets, filled from their rim (#867), its ramps under a
 - `ipr_track_scheme.py` (-P -E): What every track is laid in by IPR's network scheme (the track standar… · DATA.md › The track surfaces by IPR's network scheme
 - `junction_areas.py` (-P -E): A junction as the lanes see it (#1188; the plan in that issue, 2026-12-11): an area with arms, not OSM's nodes.
+- `junction_paths.py` (-P -E): The car paths through the city's junctions held to the survey (#1505): which run over… · docs/world-build.md › The single steps
 - `junction_picture.py` (-P -E): A junction area on the orthophoto (#33): which of today's controllers tools/junction_plan.py takes as one junction, and
 - `junction_plan.py` (-P -E): One controller per junction area (#33): the areas, their conflicts, intergreen… · docs/review.md › The signals on the city's page
 - `junction_review.py` (-P -E): Which of OSM's road nodes are one junction, on the orthophoto (#16): the cards that calibrate tools/street_graph.py's
 - `junction_setts.py` (-P -E): The setts of a junction as one area: over its tracks and what lies between them, aspha… · docs/world-build.md › The city's steps
 - `junctions.py` (-P -E): The city's signalled junctions as their controllers read them (#33): per controller its signal groups and the
 - `kerbs.py` (-P -E): Kerbs for the surveyed street areas (#21): one height becomes two. · docs/review.md › Review mode
+- `lamp_changes.py` (-P -E): Which street lamps of the archive go and which new ones come by the orthophoto's reading, and what that leaves unlit (#1542).
+- `lamp_levels.py` (-P -E): Which lamps of the archive the orthophoto cannot show, because another level lies over them (#1542).
 - `lamp_reading.py` (-P -E): The street lamps within 150 m of a tram track read from the orthophoto: which stand, their form, height and family (#1542).
+- `lamp_search.py` (-P -E): Street lamps the archive lacks, looked for on IPR Praha's orthophotos of April and August 2026 (#1542; the maintainer, 30 December…
 - `lamp_types.py` (-P -E): Which street lamp stands at each of the city archive's lamp points, by what it hangs and which way it turns (#1089).
 - `lamp_wires.py` (-P -E): Which of the archive's lamps hang on a wire across the street, and which would stand as a column in the roadway (#1089).
 - `lane_marks.py` (-P -E): The painted lines along the city's streets, read from IPR's orthophoto (#556): what tools/carria… · docs/review.md › Loops and lanes

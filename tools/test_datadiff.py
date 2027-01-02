@@ -218,5 +218,23 @@ class Files(unittest.TestCase):
                 reference.published(self.root, bad, self.man, self.cache)
 
 
+class Unpublished(unittest.TestCase):
+    def test_a_file_is_built_here_where_neither_main_nor_the_branch_point_has_it(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(Path(d, 'data'))
+            told = {}
+            with patch.object(reference, 'git', return_value='base'), \
+                    patch.object(reference, 'manifest', side_effect=lambda root, ref: {'files': {'x.json': {'sha256': told[ref]}}}):
+                told.update({'origin/main': 'a', 'base': 'b'})
+                self.assertIsNone(reference.unpublished(d, 'x.json'))        # (not here)
+                Path(d, 'data', 'x.json').write_text('{}')
+                self.assertTrue(reference.unpublished(d, 'x.json'))
+                for ref in ('origin/main', 'base'):
+                    with patch.dict(told, {ref: reference.digest(Path(d, 'data', 'x.json'))}):
+                        self.assertFalse(reference.unpublished(d, 'x.json'), ref)
+                del told['base']
+                self.assertIsNone(reference.unpublished(d, 'x.json'))        # (no manifest to hold it to)
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

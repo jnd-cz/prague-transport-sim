@@ -21,7 +21,7 @@ def mounted_records(data):
     def read(name):
         return json.loads((data / name).read_text(encoding="utf8"))
 
-    sites = read("truth.json")["pidBoards"]
+    sites = tile_platforms.board_sites(read("truth.json"))
     plc = read("city.placement.json")
     stops = {st["id"]: st for st in read("city.stops.json")["stops"]}
     net = city_placement.Net(read("city.graph.json"))

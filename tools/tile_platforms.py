@@ -22,8 +22,9 @@ platform's letter and lines (data/city.stops.json) and whether it is a request s
   the stop, a hole in the ground: not it); else TOP m over the top of rail, the strip's top. (The page stood them TOP
   over the rail everywhere but at a line's own Vienna-type stops.) One with neither height is left out and counted.
 
-**PID boards** (#1572): data/truth.json identifies the platforms with a display. Estimate the mast from the
-post along the track, clear of shelters and within the platform's band (board_place). Where the ground is another
+**PID boards** (#1572): data/truth.json identifies the platforms with a display (board_sites). Its mast stands at the
+fact's `at` where it was read on the orthophoto (board_read), and says `read`; else it is estimated from the post along
+the track, clear of shelters and within the platform's band (board_place). Where the ground is another
 level, stand the mast on the tile's walkable bridge deck near rail height (Lihovar D, above another sidewalk).
 Each board goes to the tile of its own mast.
 
@@ -33,7 +34,7 @@ A strip whose ends lie on two edges of the graph is left out and counted (none o
 **A tile's file** (tools/tile_file.py), in its objects file: the header holds the origin `o` [x, y, z] (the tile's
 middle, the strips' mean height, else the signs'), `strips`, how many, and `runs` [the tops' vertices, the kerbs'
 vertices]; `signs` [{id (the stop's), x, y, z, h (the heading, radians from east), name, code, lines, request}] and
-`shelters` [{id, x, y, z, h, model, name}]; `boards` [{id, x, y, z, h, name, code, back, across}]; the payload Float32 x, y, z of each triangle's corners from `o`, the
+`shelters` [{id, x, y, z, h, model, name}]; `boards` [{id, x, y, z, h, name, code, back, across, read}]; the payload Float32 x, y, z of each triangle's corners from `o`, the
 tops' triangles first, then the kerbs'. The index's layer entry says `furniture`: FURNITURE.
 """
 import argparse
@@ -58,6 +59,8 @@ CLEAR = 0.8         # m: no cross-section with a point this near another track's
 FURNITURE = 1       # the signs' and shelters' records as the page reads them (src/tileObjects.js)
 CHORD = 3.0         # m either side: the chord a sign's heading is read over (src/route.js offset)
 STAND_NEAR = 1.0    # m: the ground a sign stands on is no further than this from the strip's top there
+TRAM_SIDE = 1.3      # m from the track's axis a PID board's panel stays off where its mast was read (a tram is 2.5 m wide)
+READ_FAR = 12.0      # m right of the track a mast read stands at most (Nádraží Vysočany I: 10.4, a Vienna-type stop's wide sidewalk)
 
 
 def sections(m0, m1):
@@ -208,6 +211,32 @@ def board_decks(index, root=ROOT):
     return at
 
 
+def board_sites(truth):
+    """data/truth.json's platforms with a PID board: {id: fact}. One that `pidBoardsAbsent` says has none may not be among them."""
+    both = set(truth["pidBoards"]) & set(truth.get("pidBoardsAbsent") or {})
+    if both:
+        raise ValueError(f"PID boards both there and absent in data/truth.json: {sorted(both)}")
+    return truth["pidBoards"]
+
+
+def board_read(st, at, net, way):
+    """The same as board_place for a mast read on the orthophoto, `at` [x, y]: its metres along the stop's edge, left of the track, and
+    behind the post. It may stand off the drawn band (a sidewalk is wider), but by the platform and with its panel clear of the trams."""
+    d, ahead = st["dir"], way(*st["point"], st["dir"])
+    edges = dict.fromkeys([st["point"][0], st["p0"][0], st["p1"][0]])   # (a platform may run on over the next edge)
+    e, t = min(((e, net.project(e, *at)) for e in edges), key=lambda q: math.dist(net.at(*q), at))
+    (x, y), (hx, hy) = net.at(e, t), way(e, t, d)
+    if e != st["point"][0] and hx * ahead[0] + hy * ahead[1] < 0:       # (the next edge, drawn the other way: as stand())
+        hx, hy, d = -hx, -hy, -d
+    across = (at[0] - x) * hy - (at[1] - y) * hx
+    off = max([0.0, math.dist((x + hy * across, y - hx * across), at)]
+              + [side * d * (stop - t) for side, (edge, stop) in ((1, st["p0"]), (-1, st["p1"])) if edge == e])
+    if off > 2 or across - 1.32 < TRAM_SIDE or across > READ_FAR:
+        raise ValueError(f"{st['id']}: the PID board read at {at} is not on its platform ({off:.1f} m past its end, {across:.1f} m right of the track)")
+    px, py = net.at(*st["post"][0])
+    return (e, t), -across, round((px - x) * hx + (py - y) * hy, 1)
+
+
 def board_place(st, net, way, shelters):
     """Place and metres right of the track for a PID mast. The 1.40 m housing reaches 1.32 m towards the
     track from the mast, so leave at least 1.50 m on that side. Aim a metre inside the far edge for railings
@@ -235,11 +264,11 @@ def board_place(st, net, way, shelters):
         back = max(15, back + 1)
 
 
-def furniture(stops, platform_of, net, rail_of, ground, T, E0, N0, *, boards=(), shelters=(), deck=None):
+def furniture(stops, platform_of, net, rail_of, ground, T, E0, N0, *, boards=None, shelters=(), deck=None):
     """{(e, n): {"signs": [...], "shelters": [...], "boards": [...]}} of every stop's sign and rule's shelter, and the counts.
     `platform_of`: {stop id: its record of data/city.stops.json (code, lines)}; `net.at(e, m)`, `net.length[e]`;
     `rail_of`, `ground`: as build()'s."""
-    out = {}
+    out, boards = {}, boards or {}
     counts = {"signs": 0, "shelters": 0, "boards": 0, "on deck": 0, "on the ground": 0, "on the top": 0, "ground too far": 0, "no height": 0,
               "off": [], "far": []}   # (the ground's height over the strip's top where a thing stands on it; the ones too far)
 
@@ -285,7 +314,8 @@ def furniture(stops, platform_of, net, rail_of, ground, T, E0, N0, *, boards=(),
             continue
         ahead = way(st["point"][0], st["point"][1], st["dir"])
         p = platform_of.get(st["id"]) or {}
-        board = board_place(st, net, way, shelters) if st["id"] in boards else None
+        read = boards[st["id"]].get("at") if st["id"] in boards else None
+        board = board_read(st, read, net, way) if read else board_place(st, net, way, shelters) if st["id"] in boards else None
         for kind, rec in (("signs", st["post"]), ("shelters", st.get("shelter")), ("boards", board)):
             at = rec and stand(st, rec[0], rec[1], ahead, kind)
             if not at:
@@ -295,7 +325,7 @@ def furniture(stops, platform_of, net, rail_of, ground, T, E0, N0, *, boards=(),
             if kind == "signs":
                 d.update(code=p.get("code"), lines=p.get("lines") or [], request=bool(st.get("request")))
             elif kind == "boards":
-                d.update(code=p.get("code"), back=rec[2], across=-rec[1])
+                d.update(code=p.get("code"), back=rec[2], across=round(-rec[1], 2), **({"read": True} if read else {}))
             else:
                 d["model"] = rec[2]
             counts[kind] += 1
@@ -349,7 +379,7 @@ def write(out, graph, index, root=ROOT, things=None):
         "signs": sources.single("stops", "gtfs", sum(len(t["signs"]) for t in things.values()),
                                 "the stops' signs at their poles, with the timetable's names, letters and lines"),
         "boards": sources.single("furniture", "truth", sum(len(t.get("boards", [])) for t in things.values()),
-                                 "PID departure boards on confirmed platforms with estimated mast positions"),
+                                 "PID departure boards on confirmed platforms, their masts where they were read on the orthophoto, else estimated"),
         "shelters": sources.single("stops", "osm", sum(len(t["shelters"]) for t in things.values()),
                                    "a rule's shelter where OSM tags a stop's platform with one and the survey has none")})
     index["attribution"] = sources.attribution(index["provenance"])
@@ -401,7 +431,7 @@ def main():
     zg = lambda x, y: float(ground(np.array([x]), np.array([y]))[0])  # noqa: E731
     out, c = build(plc["stops"], net, rail_of, zg, other_tracks, T, E0, N0)
     things, f = furniture(plc["stops"], {s["id"]: s for s in cstops["stops"]}, net, rail_of, zg, T, E0, N0,
-                          boards=rd("truth.json")["pidBoards"], shelters=plc["shelters"], deck=board_decks(index))
+                          boards=board_sites(rd("truth.json")), shelters=plc["shelters"], deck=board_decks(index))
     sizes = write(out, graph["build"], index, things=things)
     print(f"platforms: {c['strips']} stops with a platform the survey does not draw; {c['drawn']} strips over {len(out)} tiles, "
           f"{c['metres']:.0f} m ({c['left out, m']:.0f} m left out over other tracks; {c['two edges']} on two edges and "
