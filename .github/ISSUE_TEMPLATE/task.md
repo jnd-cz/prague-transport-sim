@@ -3,12 +3,12 @@ name: Task
 about: A bug, feature or tool change, written so a fresh session needs nothing else
 ---
 
-**Now:** what happens today, with numbers (line, place, check counts).
+**Now:** what happens today, with figures (the line, the place, the check counts).
 
-**Where:** files / functions / data involved.
+**Where:** the files, functions and data involved.
 
-**Done when:** the outcome, measurable.
+**Done when:** the outcome, in a form that can be measured.
 
-**Checks:** which ones prove it (`tools/headless.py` lines, checks, seeds; lints; a rebuild), against the published data.
+**Checks:** the ones that prove it, against the published data: `tools/headless.py` lines, checks and seeds, lints, a rebuild.
 
-**Not in this issue:** related things left for later (link their issues).
+**Not in this issue:** related work left for later, with links to its issues.
