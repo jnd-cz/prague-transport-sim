@@ -25,6 +25,7 @@ tools/serve.py's handler on a free port, Chromium on the GPU (tools/gpu.py). Che
 """
 import argparse
 import faulthandler
+import json
 import os
 import sys
 import threading
@@ -33,6 +34,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gpu  # noqa: E402
+import lamp_types  # noqa: E402
 import serve  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -66,8 +68,8 @@ STATE = """() => { const W = window.weather, L = window.tileObjects.lamps, s = W
     hemiColour: W.hemi.color.getHexString(), from: a(W.sun.position.clone().normalize()), lamps: s.userData.lamps ?? 0, code: !!s.userData.nightCode,
     drawn: L ? { glow: L.level ? L.drawn.glow : 0, stand: [...L.meshes.values()].some((m) => m.visible) } : null, beam: window.ride.daylight?.facts().beam ?? 0, facts: window.ride.daylight?.facts() ?? null }; }"""
 # the Christmas figures and the lamps of the tiles held
-HUNG = """async () => { const FIGURES = ["star", "comet", "angel", "girl", "bell"], L = window.tileObjects.lamps, n = (t, k) => (t.by.get(k)?.m.length ?? 0) / 16, T = [...(L?.tiles.values() ?? [])];
-  return { figures: T.reduce((s, t) => s + FIGURES.reduce((a, k) => a + n(t, k), 0), 0), lamps: T.reduce((s, t) => s + [...t.by.keys()].filter((k) => !FIGURES.includes(k)).reduce((a, k) => a + n(t, k), 0), 0) }; }"""
+HUNG = """async () => { const FIGURES = %s, L = window.tileObjects.lamps, n = (t, k) => (t.by.get(k)?.m.length ?? 0) / 16, T = [...(L?.tiles.values() ?? [])];
+  return { figures: T.reduce((s, t) => s + FIGURES.reduce((a, k) => a + n(t, k), 0), 0), lamps: T.reduce((s, t) => s + [...t.by.keys()].filter((k) => !FIGURES.includes(k)).reduce((a, k) => a + n(t, k), 0), 0) }; }""" % json.dumps(lamp_types.FIGURES)
 LOOK_DAY = """async () => { const { lookDay } = await import('/src/season.js'), today = '2026-12-25', first = '2026-10-21', of = (o) => lookDay({ today, ...o });
   return [of({ day: first }), of({}), of({ asked: first, day: first, standIn: first }), of({ asked: first, day: first }), of({ asked: '2026-10-23', day: '2026-10-23', standIn: first }),
     of({ asked: '2026-12-28', day: first, standIn: first }), of({ asked: 'x', day: first, standIn: first }), of({ asked: first, day: first, standIn: first, fixed: true }), of({ day: first, fixed: true })]; }"""

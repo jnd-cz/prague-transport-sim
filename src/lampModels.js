@@ -33,6 +33,10 @@ export const DIM = {
   spanHigh: 8.5, spanBox: [0.45, 0.31, 0.15], spanRim: [0.48, 0.34, 0.025], spanBowl: [0.36, 0.22, 0.12], spanBar: [0.36, 0.036, 0.26], spanSag: 0.3,
   // the Christmas figures (src/xmasModels.js): their lowest and highest point over the pavement, how far out from the mast
   star: [5.5, 8.2, 1.25], comet: [3.55, 6.05, 1.9], angel: [4.5, 6.7, 2.3], girl: [4.6, 7.0, 1.5], bell: [3.05, 5.35, 1.75],
+  tree: [3.65, 6.25, 1.55], gift: [4.7, 7.1, 1.5], reindeer: [4.35, 6.7, 2.1], snowman: [3.9, 6.45, 2.0], nicholas: [4.2, 6.6, 1.35],
+  church: [4.5, 7.1, 1.7], carp: [4.2, 6.55, 1.3], ribbon: [3.0, 5.95, 1.1], wave: [3.0, 5.95, 1.1], sheaf: [3.6, 6.8, 1.15],
+  fountain: [3.95, 5.85, 1.35], arc: [4.3, 7.15, 1.1], trio: [3.55, 5.3, 0.85], band: [3.5, 5.8, 1.05],
+  kite: [3.1, 5.8, 1.0], butterfly: [4.5, 7.2, 1.05], // (these two as far out on the mast's other side)
 };
 
 // the instances' colours
@@ -41,11 +45,12 @@ export const PAINTS = { grey: 0xa3a8aa, green: 0x3f5a4c, black: 0x2f3234, light:
 const KINDS = {
   lamp: { colour: GLOW, size: 3.2, power: 1.25 },
   led: { colour: 0xe7eeff, size: 2.4, power: 1.1 },
-  rope: { colour: 0xffc850, size: 0.7 },
-  figure: { colour: 0xffd070, size: 4.5, power: 0.22, glow: 0.2 },
+  // (a Christmas figure's rope and the whole of it, by its light: src/xmasModels.js LIGHTS)
+  ...Object.fromEntries([['', 0xffc850, 0xffd070], ['Cream', 0xffeccc, 0xffecd0], ['White', 0xd4e2ff, 0xdce8ff], ['Blue', 0x3c5cff, 0x5070ff]].flatMap(([k, rope, all]) =>
+    [[`rope${k}`, { colour: rope, size: 0.7 }], [`figure${k}`, { colour: all, size: 4.5, power: 0.22, glow: 0.2 }]])),
 };
 const UNDER = 6; // m: a light under a roof is reckoned from ground so much lower (LampField.cast)
-export const ROPE = 170, COLD = 85; // (the fourth byte of a face of light rope, of a small white lamp; a luminaire's is 255)
+export const ROPE = 170, CREAM = 115, COLD = 85, BLUE = 45; // (the fourth byte of a face that shines gold, warm white, cold white or blue; a luminaire's is 255)
 const WHITE = 0xffffff, SHELL = 0x3b3f41, BOWL = 0xc9cdcc, GLOBE = 0xd9dad4, CONCRETE = 0xb4b2ab, CAST = 0xb8bbba;
 const RAD = Math.PI / 180;
 
