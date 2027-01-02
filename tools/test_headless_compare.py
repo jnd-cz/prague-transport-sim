@@ -99,8 +99,8 @@ class FakeStore:
     def keep(self, k, counts, places):
         self.kept_now = counts
 
-    def measure_at(self, rev, lines, checks, want, seeds=None, pages=None):
-        self.pages = pages
+    def measure_at(self, rev, lines, checks, want, seeds=None, pages=None, batch=None):
+        self.pages, self.batch = pages, batch
         self.asked.append((lines, checks, seeds) if seeds else (lines, checks))
         return self.measured or {}, {}
 
@@ -150,11 +150,11 @@ class ChooseBaseline(unittest.TestCase):
         self.assertEqual((s.kept_now, stale), (measured, []))
 
     def test_mains_side_opens_the_pages_asked(self):
-        """#735: `--compare --jobs 2` measured main on 8 pages."""
+        """#735: `--compare --jobs 2` measured main on 8 pages, `--batch 1` with its runs on shared ones."""
         for results in ({("9", "lint", 0): {}}, {("9", "u3", 1): {}}):
             s = FakeStore(measured={headless.key_of(*j): self.entry(self.NOW) for j in results})
-            headless.choose_baseline({}, {}, results, "abcdef0", self.NOW, True, s, pages=2)
-            self.assertEqual(s.pages, 2)
+            headless.choose_baseline({}, {}, results, "abcdef0", self.NOW, True, s, pages=2, batch=1)
+            self.assertEqual((s.pages, s.batch), (2, 1))
 
     def test_an_errored_run_is_no_baseline_wherever_it_is_stored(self):
         """#735's review: main's errored run in the local file or the published nightly still served, and the table read

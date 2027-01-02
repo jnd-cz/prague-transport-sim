@@ -100,7 +100,7 @@ add its focused selection and keep its full coverage.
 ## Headless checks
 
 **Headless checks from the command line** (Playwright, see DATA.md setup): the benches and lints below,
-a line's runs batched in headless pages (#205, #413; `--batch 1`: a fresh page per run), with pass / fail per
+a line's runs batched in headless pages (#205, #413; `--batch 1`: a fresh page per run, on main's side of `--compare` too), with pass / fail per
 run (exit code 1 on a failure; the thresholds are `judge` in the tool) and the results in `reports/headless/`:
 
 ```bash
@@ -303,8 +303,8 @@ walkers moving sideways
 a vehicle (`walkerHit`), each with its cause where known (next road, lane beside the tram, …), and
 walkers that keep within 2 m of one place for 30 s while not waiting at a kerb or in a door
 (`walkerStuck`: turning, round a loop of walks, or still; #366). It is
-seeded and uses autumn and dry weather, so a run on a **freshly loaded page** gives
-the same counts every time (a second run in the same page differs slightly).
+seeded and uses autumn and dry weather, so a run gives the same counts every
+time, on a freshly loaded page and as a page's second run alike (`tools/test_second_run.py`, #735).
 
 Reports go to `reports/lineN.json` (not in git). Regression checks use `tools/headless.py --compare`
 (above), whose baseline follows main.

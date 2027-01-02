@@ -136,7 +136,8 @@ KINDS = [
                     "src/cityLists.js", "src/junction.js", "src/lineJunctions.js", "src/junctionCore.js", "src/coreProgram.js",
                     "src/hypot.js", "tools/test_hypot.py",  # (the steps' lengths with no garbage, #1481)
                     "src/footways.js", "tools/test_footways.py",  # (the walkers' footways from the tiles, #1192)
-                    "src/networkFeed.js", "tools/test_repeat.py"),  # (the tiles' network layers at fixed steps; a seed repeats, #1304)
+                    "src/networkFeed.js", "tools/test_repeat.py",  # (the tiles' network layers at fixed steps; a seed repeats, #1304)
+                    "tools/test_second_run.py"),  # (and on a page that has driven another run, #735)
      f"--checks {SEEDED} on every line, seeds 1-5, --compare; the tram or the autopilot: also test_traction, "
      "test_electric, test_drives", "the geometry checks"),
     # (a file of tools/bench/ goes by the checks that load it, bench_checks(): one a seeded check loads is "simulation",
@@ -482,6 +483,8 @@ FOCUS = [
     (("tools/bench/walls.py",), ("tile_walls",)),   # (its section is what the rule's test measures by, #984)
     (("tools/tile_passages.py", "tools/tile_objects.py"), ("buildings_over_rails",)),   # (what the openings' linings leave over the rails, #199)
     (("src/traffic.js", "src/cityTraffic.js"), ("traffic_scenes",)),
+    # (what a page keeps from one ride to the next, #735)
+    (("src/trackGraph.js", "src/cityDrive.js"), ("second_run",)),
     (("src/traffic.js", "src/laneChange.js", "tools/bench/lane_scenes.js", "tools/bench/lane_place.json"), ("lane_change",)),
     (("src/input.js", "src/keys.js", "src/cabCommands.js"), ("touch", "gamepad")),
     # (the city's step and what it is driven through: its boundary, a tape replayed, the ends it says, #37)

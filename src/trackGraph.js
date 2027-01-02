@@ -98,9 +98,13 @@ export class TrackGraph {
   // the clock the switches move by (the city's timetable clock: src/cityTrams.js, src/rideGame.js)
   tick(now) { this.now = now; this.timed = true; }
 
-  // every switch back in its first leg with nobody over it: a run starts on a graph of its own (the page keeps one
-  // graph for its runs, and a seeded run must not find the last one's switches)
-  reset() { for (const sw of this.switches.values()) { sw.set = sw.legs[0]; sw.over = 0; sw.requests = 0; sw.until = 0; } }
+  // every switch back in its first leg with nobody over it, and the clock not kept yet: a run starts on a graph of its
+  // own (the page keeps one graph for its runs, and a seeded run must not find the last one's switches)
+  reset() {
+    this.now = 0;
+    this.timed = false;
+    for (const sw of this.switches.values()) { sw.set = sw.legs[0]; sw.over = 0; sw.requests = 0; sw.until = 0; sw.lock = null; }
+  }
 
   // the node at an edge's end (an endKey)
   nodeAt(k) { return (k & 1) ? this.b[k >> 1] : this.a[k >> 1]; }

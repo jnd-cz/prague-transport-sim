@@ -402,6 +402,10 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
     // (the ids a ride's record may stand under: a ride begun again has a new one, and its first write may fail, #1652)
     if (resume) resume = { ...resume, ids: cur?.ids?.includes(resume.id) ? cur.ids : [resume.id] };
     if (cur) { keep(); release(); }
+    // (a ride finds the switches as a page just opened has them, not as the last ride left them: the same seed gave
+    // another run on a page that had driven one, its route past the timetable's end another too, #735. One continued
+    // keeps them as they lie)
+    if (!resume) graph.reset();
     try { await rideCity(S, q, resume, backdrop, benchmark); } catch (e) {
       release();
       if (S.first) throw e;

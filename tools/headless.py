@@ -50,8 +50,10 @@ any job; an occupied port fails. --url explicitly uses an existing server. The p
 nothing (#411): they keep what a draw did for the checks, the world matrices and the walkers' poses. The counts
 are the same, run by run, on every check of every line, at a sixth of the CPU (--draw: once a second in
 software as before; --gpu: on the machine's GPU, tools/gpu.py). A batch runs checks of one line one after another in one
-loaded page, starting a new shift for each: the load (6-27 s a line on the dev PC, 2026-11-19) once per batch instead of once per run, the
-counts the same as in fresh pages (#205: all 21 of line 17's runs, run by run). The batches are planned from
+loaded page, starting a new shift for each: the load (6-27 s a line on the dev PC, 2026-11-19) once per batch instead of once per run. A run
+finds the page as one just opened: what the last one left (the switches) is put back at its start, held by
+tools/test_second_run.py (#735: on the city page it was not before, and a second run there was another
+run). The batches are planned from
 this machine's run times (TIMINGS, kept by every run): each line split so that the pages, taking the longest
 batch first, finish soonest (#413); --batch N: at most N runs a batch instead (1: a fresh page per run). --jobs N runs N pages
 at once, each in a worker process with its own browser (default: half the cores, at most 8, and what free
@@ -1183,11 +1185,13 @@ def beside_rows(results, runs=None):
     return rows
 
 
-def choose_baseline(base, stored_places, results, main_rev, want, measure=True, store=baseline_store, pages=None):
+def choose_baseline(base, stored_places, results, main_rev, want, measure=True, store=baseline_store, pages=None,
+                    batch=None):
     """What each run compares with, when no checkpoint is named (#282, #709): main's own at the merge base, this
     machine's or published; for a run without one, what this machine measured there, or a measurement now (a seeded
     check with the seeds asked); only where that is left out or gives nothing, a seeded run takes the latest world
-    checkpoint's. pages: how many at once a measurement opens (--jobs), None by its own reckoning.
+    checkpoint's. pages: how many at once a measurement opens (--jobs), batch: the runs a page takes in turn (--batch),
+    None by its own reckoning.
     Returns (base, places, the runs left on an older baseline)."""
     jobs = {key_of(*job): job for job in results}
     # (a run of main's that ended in an error is none, wherever it was stored: measured again, #735)
@@ -1216,7 +1220,7 @@ def choose_baseline(base, stored_places, results, main_rev, want, measure=True, 
         take(*store.kept(store.key(want)), seedless())
     if seedless() and measure:
         lines, checks = sorted({jobs[j][0] for j in seedless()}), sorted({jobs[j][1] for j in seedless()})
-        counts, places = store.measure_at(main_rev, lines, checks, want, pages=pages)
+        counts, places = store.measure_at(main_rev, lines, checks, want, pages=pages, batch=batch)
         store.keep(store.key(want), counts, places)
         take(counts, places, seedless())
     def seeded():
@@ -1230,7 +1234,7 @@ def choose_baseline(base, stored_places, results, main_rev, want, measure=True, 
         need = [jobs[j] for j in seeded()]
         lines, checks, seeds = (sorted({j[k] for j in need}, key=str) for k in range(3))
         print(f"note: main has no baseline of {len(need)} seeded runs at {main_rev[:7]}: measuring them there, kept on this machine")
-        counts, places = store.measure_at(main_rev, lines, checks, want, seeds=seeds, pages=pages)
+        counts, places = store.measure_at(main_rev, lines, checks, want, seeds=seeds, pages=pages, batch=batch)
         store.keep(store.key(want), counts, places)
         take(counts, places, seeded())
     # (what is still without one, measuring left out or failed: the latest checkpoint's, said loudly)
@@ -1329,7 +1333,7 @@ def main():
                     help="u3, redruns and stops each as a drive of its own (default: one drive watched by those asked, the same counts)")
     ap.add_argument("--batch", type=int, default=None,
                     help="at most N runs of one line per page load (1: a fresh page per run; default: planned from this "
-                         "machine's run times, #413); the counts are the same (#205)")
+                         "machine's run times, #413); the counts are the same (tools/test_second_run.py)")
     ap.add_argument("--draw", action="store_true",
                     help="draw the pages once a second (default: no drawing, the same counts; the software draw took 5-12 cores a page, #411)")
     ap.add_argument("--viewport", default="960x540", help="the pages' size, WxH (the software draw costs by the pixel)")
@@ -1577,7 +1581,7 @@ def main():
             stale = []
         else:
             base, stored_places, stale = choose_baseline(base, stored_places, results, main_rev, want, not a.no_measure_base,
-                                                         pages=asked_pages)
+                                                         pages=asked_pages, batch=a.batch)
         if stale:
             print(f"\nWARNING: the baseline of {', '.join(stale)} was not measured on main ({main_rev[:7]}): "
                   "run --baseline on main first, or read the differences as main's changes plus yours")

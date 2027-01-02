@@ -170,6 +170,13 @@ class Turns(unittest.TestCase):
                 self.assertNotEqual(test_all.full_browser(25), 0)
             self.assertTrue(out.getvalue().splitlines()[-1].startswith("INCOMPLETE: missing functional"))
 
+    def test_a_page_test_named_and_not_run_is_said_and_is_no_pass(self):
+        """#735: `-k run_depot` without --functional left the page test out and ended with exit 0."""
+        named = [("test_run_depot.py", test_all.PAGE_SKIP), ("test_other.py", "needs raw/x")]
+        self.assertIn("NOT RUN: 1 page tests that -k names (test_run_depot.py)", test_all.left_out_pages(["run_depot"], named))
+        self.assertEqual(test_all.left_out_pages([], named), "")  # (the whole Python suite: CI's, its pages are another job)
+        self.assertEqual(test_all.left_out_pages(["other"], named[1:]), "")
+
     def test_the_full_matrix_runs_both_processes_and_combines_their_results(self):
         functional = SimpleNamespace(stdout=["6 passed, 1 failed, 2 skipped in 9 s\n"], wait=lambda: 1)
         timing = SimpleNamespace(stdout=["2 passed, 0 failed, 0 skipped in 3 s\n"], wait=lambda: 0)
