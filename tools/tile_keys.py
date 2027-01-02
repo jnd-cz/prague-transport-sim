@@ -52,10 +52,11 @@ FORMAT = 4   # (2: the survey's footings, the platforms' stop points and the pit
             # 4: the shelters and the posted headroom by place, the street file's survey log in no key, #1208)
 REACH = 200.0   # m round a tile: what its ground reads (tools/city_ground.py BLOCK_MARGIN)
 EDGE_FILES = ("city.heights.json", "city.styles.json", "city.beds.json", "city.decks.json", "city.structures.json",
-              "city.crosslevel.json", "city.cant.json", "city.speeds.json")
+              "city.crosslevel.json", "city.cant.json", "city.speeds.json", "city.trackframe.json")
 OTHER_FILES = ("city.dtm.json", "city.zps.json", "city.platforms.json", "city.streets.json", "city.geo.json", "ipr.fills.json")
 BINARY = ("city.streets.bin", "city.bld.bin")
 PLACED = tuple(f"data/{n}" for n in ("city.graph.json", *EDGE_FILES, *OTHER_FILES, *BINARY)) + ("reports/city-coverage.json",)
+FRAME = "city.trackframe.json"   # (read by the ground alone, #1407: what else is keyed by place leaves it out)
 PLACED_UNDER = ("raw/osm/city-osm/",)   # (the OSM layers' file where no TRAMDATA_CACHE holds it: tools/city_tile.py osm_cache)
 # (read by the block's process, of no ground: the snapshot's name, which tools/city_ground.py build_block notes in a
 # tile's record as what it was built from)
@@ -63,7 +64,8 @@ NOT_GROUND = ("data/MANIFEST.json",)
 # (records with a place that sat in every tile's `fields` whole: one shelter or one posted clearance changed made
 # every tile and every street square stale, #1208. Placed by their outline: the shelters among the survey's areas, the
 # headroom among the edges)
-PLACED_FIELDS = {"city.dtm.json": ("shelters", "areas", "ring"), "city.structures.json": ("headroom", "edges", "p")}
+PLACED_FIELDS = {"city.dtm.json": ("shelters", "areas", "ring"), "city.structures.json": ("headroom", "edges", "p"),
+                 "city.trackframe.json": ("areas", "areas", "p")}
 # (a file's fields of no ground or street: the street file's `survey`, which areas took the lidar, a log of the whole
 # city read by no build: in every key, a change of the survey anywhere made every tile and square stale, #1208)
 NOT_KEYED = {"city.streets.json": ("survey",)}
@@ -556,7 +558,8 @@ def _add_mesh(S, V, F, o, reach, chunk=2_000_000):
 
 
 def places(cells, root=ROOT, reach=REACH, mesh=None, size=None, origin=None, name=None, osm=True, leave=()):
-    return places_of(load(root, mesh, osm, leave), cells, reach, size, origin, name)
+    # (mesh=False: no ground, so not the ground's own file either; here, not at the callers', whose code is in their keys)
+    return places_of(load(root, mesh, osm, (*leave, FRAME) if mesh is False else leave), cells, reach, size, origin, name)
 
 
 # ---------------------------------------------------------------- what a block's process read

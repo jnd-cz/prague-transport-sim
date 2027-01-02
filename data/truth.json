@@ -1,6 +1,7 @@
 {
  "note": "Facts from the user and from sources, each citing where it came from: what checks score the game against and what the build obeys. Add facts here, not special cases in code. Every section has a reader, or says in `readers` that it is reference only (AGENTS.md, #224).",
  "readers": {
+  "pidBoards": "tools/tile_platforms.py, src/pidBoards.js and src/pidDepartures.js (#1572): verified LED boards by GTFS platform ID. The build estimates mast locations within the platform band. Arrows keyed by next stop, optionally restricted to an observed destination.",
   "junctionPrograms": "tools/junction_plan.py programs: a street's left turns on a green of their own (`own`) or on the full green, giving way to the trams and the street opposite (`full`), or on it but red while a tram goes the same way (`held`), by its car group; `apart`, the controllers of today that are each junction of a square; `together`, those that are one; `prefer` 0, the controllers with no tram preference; `lead`, the tram groups of two neighbours timed for one go (#33)",
   "roadLanes": "tools/carriageway.py lane_facts: a way's lanes in OSM's own keys over the way's tags; turn_counts there (the lanes each way, the division's) and tools/city_lanes.py turn_tags (each lane's turns) read it (#1188)",
   "carriageway": "tools/carriageway.py truth_half: the tram's space either side of a track's axis in a carriageway (#556)",
@@ -39,7 +40,8 @@
   "trackSurfaceReview": "tools/surface_review.py (an answered place gets no card); tools/track_styles.py's setts (#574) once it reads them",
   "bedTroughReview": "tools/bed_troughs.py (an answered place gets no card); reference for the walls step (`wall`) until an issue reads it",
   "groundRules": "reference: the rules tools/ground_mesh.py holds (crossing_pieces, rail_band, on_rails) and checks (heads_check)",
-  "groundPlaces": "tools/ground_place.py: the places a ground change is built and measured at (#757)",
+  "streetsOverPassages": "tools/bench/street_over_decks.py --places: the street over each of these passages has a surface (#1638)",
+  "groundPlaces": "tools/ground_place.py: the places a ground change is built and measured at (#757); `over`: tools/bench/street_over_decks.py --places, lines along the street over a passage, on the ground and the decks as drawn (#1638)",
   "openTrackReview": "tools/track_styles.py (open_answers: the style between the two points); tools/open_track.py (no card again)",
   "stairsReview": "tools/stairs_review.py (an answered place gets no card); reference for the stairs rules of #447 in tools/ground_mesh.py until they read it",
   "sidewalkWallsReview": "tools/sidewalk_walls_review.py (an answered place gets no card); reference for the street surface's hold at walls (tools/street_profile.py sidewalks, #653) until it reads it",
@@ -58,6 +60,7 @@
   "switchLamps": "tools/city_placement.py hang_lamps: a switch's record `lampShows` (src/cityLamps.js draws its lamp so); tools/switch_lamps_review.py --import writes it",
   "switchNumbers": "tools/city_placement.py number_switches: a switch's record `number` (src/cityLamps.js: the plate under its lamp)",
   "christmasLights": "tools/lamp_types.py figures: the lamps that carry a Christmas figure, where a photo shows one (#1089)",
+  "bridgeEdges": "tools/tile_decks.py, tools/tile_objects.py, tools/tile_features.py, tools/bridge_ways.py and tools/tile_network.py: bridge limits, posts, openings, paving and lamp references (#1573)",
   "streetLamps": "tools/lamp_types.py fact_types: the lamp type along a street whose lamps a photo shows, before the rules by place (#1089)",
   "zebraTracks": "tools/tile_zebras.py painted_over: the crossings whose bars go over the tram tracks too; tools/route_review.py --import writes it (#1487)",
   "trackSigns": "tools/edge_limits.py: a speed plate's limit and its board (restriction, point, smallRadius, switchV); tools/track_plates.py: the other signs, and an insulator's kind by its support's label (#1521)",
@@ -65,7 +68,9 @@
   "supportArms": "tools/support_fit.py: these supports carry an arm, no span to anything across (#1234)",
   "overheadWebs": "tools/overhead_webs.py: the ropes, knots and supports of the junctions read, in the place of the rule's spans there (#1234)",
   "deckPoints": "tools/tile_features.py on_decks: a survey point inside a deck's outline lies on the deck (`deck`) or on the ground under it (`ground`) as the maintainer answered, over any rule; tools/deck_points_review.py --import writes it (#1174)",
-  "tunnelRoads": "tools/street_graph.py tunnel_facts: a road or footway at a track's tunnel passes over it on a deck, or through it at the rails, over OSM's tags and the survey's decks, within 10 m of `at` (OverTunnels, #449)"
+  "tunnelRoads": "tools/street_graph.py tunnel_facts: a road or footway at a track's tunnel passes over it on a deck, or through it at the rails, over OSM's tags and the survey's decks, within 10 m of `at` (OverTunnels, #449)",
+  "buildingPassages": "tools/tile_vaults.py facts (tools/tile_passages.py): `openings`, the shape of a passage through a building where somebody has looked at it; `closed`, OSM's passages that are indoors: the building stays whole (#199)",
+  "canopies": "tools/tile_passages.py looks (tools/tile_canopies.py): the colours of a roof on posts, its frame and its low wall (#199)"
  },
  "t3PhotoModel": [
   {
@@ -340,6 +345,36 @@
    "source": "user 2026-11-09 (session on #22)"
   }
  ],
+ "pidBoards": {
+  "U20Z1P": {"source": "Královský letohrádek A, maintainer observation 2026-12-06 (#1572)"},
+  "U20Z2P": {"source": "Královský letohrádek B, maintainer observation 2026-12-06 (#1572)"},
+  "U118Z2P": {"source": "Flora B, maintainer observation 2026-04-12 (#1572)"},
+  "U134Z1P": {"source": "Nádraží Libeň A, maintainer observation 2026-12-03 (#1572)"},
+  "U142Z2P": {"source": "Hlavní nádraží B, maintainer observation 2026-09-17 (#1572)"},
+  "U203Z2P": {"source": "Jindřišská B, maintainer observation 2026-12-24 (#1572)"},
+  "U237Z7P": {"source": "Palackého náměstí I, maintainer observation 2026-12-23 (#1572)"},
+  "U337Z12P": {"arrows": {"Kublov": "left", "Dvorce": "right"}, "source": "Lihovar D, maintainer observation 2026-07-13 (#1572)"},
+  "U400Z1P": {"source": "Muzeum A, maintainer observation 2026-09-04 (#1572)"},
+  "U400Z2P": {"source": "Muzeum B, maintainer observation 2026-09-04 (#1572)"},
+  "U469Z3P": {"source": "Nákladové nádraží Žižkov C, maintainer observation 2026-12-06 (#1572)"},
+  "U469Z4P": {"source": "Nákladové nádraží Žižkov D, maintainer observation 2026-09-12 (#1572)"},
+  "U474Z3P": {"source": "Nádraží Vysočany H, maintainer observation 2025-01-17 (#1572)"},
+  "U474Z8P": {"source": "Nádraží Vysočany I, maintainer observation 2026-07-02 (#1572)"},
+  "U480Z1P": {"source": "Náměstí Republiky A, maintainer observation 2026-11-08 (#1572)"},
+  "U480Z4P": {"arrows": {"Bílá labuť": "right", "Náměstí Republiky": "left"}, "source": "Masarykovo nádraží D, maintainer observation 2025-10-24 (#1572)"},
+  "U484Z2P": {"source": "Vodičkova B, maintainer observation 2026-11-21 (#1572)"},
+  "U514Z1P": {"source": "Okrouhlická A, maintainer observation 2026-11-08 (#1572)"},
+  "U529Z2P": {"source": "Palmovka C, maintainer observation 2026-11-08 (#1572)"},
+  "U675Z1P": {"source": "Kobylisy A, maintainer observation 2026-11-27 (#1572)"},
+  "U675Z2P": {"arrows": {"Březiněveská": "up", "Střelničná": "right"}, "source": "Kobylisy B, maintainer observation 2026-10-30 (#1572)"},
+  "U717Z2P": {"source": "Strossmayerovo náměstí B, maintainer observation 2026-11-08 (#1572)"},
+  "U805Z1P": {"source": "U Zvonu A, maintainer observation 2026-06-25 (#1572)"},
+  "U837Z1P": {"source": "Vozovna Žižkov A, maintainer observation 2026-08-06 (#1572)"},
+  "U921Z3P": {"source": "Želivského C, maintainer observation 2026-09-19 (#1572)"},
+  "U997Z2P": {"source": "Lazarská B, maintainer observation 2026-02-22 (#1572)"},
+  "U1040Z2P": {"source": "Anděl B, maintainer observation 2026-07-02 (#1572)"},
+  "U1040Z4P": {"arrows": {"Na Knížecí": {"destination": "Na Knížecí", "arrow": "right"}}, "source": "Anděl D, maintainer observation 2025-07-21 (#1572)"}
+ },
  "announcementPlatforms": {
   "Nákladové nádraží Žižkov": [
    {
@@ -12377,6 +12412,155 @@
    "applied": "tools/ground_mesh.py: a raised area across a track lies at the bed's height within the beds' outline (crossing_pieces); what reaches a rail beside a track lies at the bed's height within RAIL_CLEAR of it (rail_band); a point on a rail takes the rail's height (on_rails); heads_check counts the ground over the top of rail"
   }
  },
+ "streetsOverPassages": {
+  "source": "measured 2026-12-30 on the data of 2026-12-28a and on #1638's tiles: passages with a street, walk or track of the survey's level 1 or above over them. Two more of #1638's, (-3922, 1845) and (-5439, 782), have only planting over them",
+  "places": {
+   "Divadelní under Národní": {
+    "at": [
+     -625.0,
+     -585.0
+    ]
+   },
+   "by the viaduct of line 37": {
+    "at": [
+     9165.0,
+     692.0
+    ]
+   },
+   "the stairs' well at line 37's east end": {
+    "at": [
+     9265.0,
+     958.0
+    ]
+   },
+   "under Libeňský most, west": {
+    "at": [
+     3284.0,
+     1350.0
+    ]
+   },
+   "(4259, 2074)": {
+    "at": [
+     4259.0,
+     2074.0
+    ]
+   },
+   "(2814, -2571)": {
+    "at": [
+     2814.0,
+     -2571.0
+    ]
+   },
+   "(2774, -2564)": {
+    "at": [
+     2774.0,
+     -2564.0
+    ]
+   },
+   "Hlavní nádraží under Wilsonova": {
+    "at": [
+     1095.0,
+     -330.0
+    ]
+   },
+   "(1098, -2491)": {
+    "at": [
+     1098.0,
+     -2491.0
+    ]
+   },
+   "(519, -1143)": {
+    "at": [
+     519.0,
+     -1143.0
+    ]
+   },
+   "(-1657, 1093)": {
+    "at": [
+     -1657.0,
+     1093.0
+    ]
+   },
+   "(-1650, -4452)": {
+    "at": [
+     -1650.0,
+     -4452.0
+    ]
+   },
+   "Generála Šišky": {
+    "at": [
+     -2476.0,
+     -8570.0
+    ]
+   },
+   "Nádraží Modřany": {
+    "at": [
+     -2540.0,
+     -9066.0
+    ]
+   },
+   "(-2497, -7871)": {
+    "at": [
+     -2497.0,
+     -7871.0
+    ]
+   },
+   "(-1454, -9106)": {
+    "at": [
+     -1454.0,
+     -9106.0
+    ]
+   },
+   "(602, -3438)": {
+    "at": [
+     602.0,
+     -3438.0
+    ]
+   },
+   "Průběžná": {
+    "at": [
+     5490.0,
+     -3590.0
+    ]
+   },
+   "nábřeží Edvarda Beneše, west": {
+    "at": [
+     -241.0,
+     755.0
+    ]
+   },
+   "nábřeží Edvarda Beneše, east": {
+    "at": [
+     510.0,
+     820.0
+    ]
+   },
+   "Na Veselí": {
+    "at": [
+     735.0,
+     -3789.0
+    ]
+   },
+   "K Žižkovu": {
+    "at": [
+     5951.0,
+     691.0
+    ]
+   },
+   "(-1722, -4818)": {
+    "at": [
+     -1722.0,
+     -4818.0
+    ]
+   },
+   "Voctářova's bridge": {
+    "at": [
+     3610.0,
+     1311.0
+    ]
+   }
+  }
+ },
  "groundPlaces": {
   "note": "The places the ground file is judged at (#757, tools/ground_place.py): each a point of a line (local m) and a reach round it, with the issue it comes from and what was said or measured there. A place stays in the list once its issue closes: it is then a case that must not come back. `seen` is what street-level imagery shows there, in words, with where it was looked at from; `sections` are lines the ground is sampled along, each with the most of a measure the place may have (tools/ground_place.py).",
   "rasinovo-quay": {
@@ -13587,6 +13771,21 @@
       "largest step m": 0.2
      },
      "why": "the rails run at 197.4 m under the upper street's cover; the tram's own area `tram` 253 took the street surface, which read the cover in IPR: the written file has the ground at 201-204.4 m on the axis, closed over the track"
+    },
+    {
+     "name": "along the road under the Magistrála by the abutment, from (1090, -325.3)",
+     "from": [
+      1090.0,
+      -325.3
+     ],
+     "to": [
+      1095.0,
+      -323.1
+     ],
+     "expect": {
+      "off the lidar m": 2.0
+     },
+     "why": "road 185 passes under the deck (203.8 m) at 197.6-198.4 m on the lidar, the published ground within 0.6 m of it, 1.0 m of the section more than 0.5 m off (two humps of 0.6 m, the same with #1638's rule). Its outline runs from the foot of the embankment's face, 197.8 m, to its top, 203.3 m; on a trial build of #1638 (810ecda5) the road rose to 199.5-200.8 m here, 3.0 m of the section off, up to 3.0 m, since ground_mesh.lands_inside read the height between the two"
     }
    ]
   },
@@ -14940,6 +15139,20 @@
    "issue": 824,
    "what": "a road bridge by Slánská's stop (s 928), the survey's deck 9317 and roads 8530 and 8531 at level 1 (346.7-349.9 m), over the road beside the stop: the level-0 road 8529 (10,844 m2) and sidewalk 8671 have outlines that climb from 337.3 m to 349.6 m, the deck's height, and the street surface under the deck climbed into a faceted hump, wall and survey faces 2-6 m tall in a 50 x 55 m box (batch C's written file, measured 2026-11-23). off_the_deck (#761) put such corners on the lidar under our own spans only",
    "source": "the user's in-game note of 2026-11-22 on line 9 (the test host, 7a37b17; #824): \"malformed road under bridge near Slánská stop\"",
+   "over": [
+    {
+     "name": "along the bridge, x = -8268 to -8262",
+     "from": [
+      -8268.0,
+      -1460.0
+     ],
+     "to": [
+      -8262.0,
+      -1360.0
+     ],
+     "why": "the road bridge over the street by the stop climbs evenly from 346.1 to 349.3 m"
+    }
+   ],
    "sections": [
     {
      "name": "along the road under the bridge, y = -1431",
@@ -14998,13 +15211,13 @@
     -585.0
    ],
    "reach": 30,
-   "issue": 824,
-   "what": "Národní's bridgehead by the National Theatre (s 9578) over Divadelní's underpass (OSM's tunnel way, maxheight 4.4): the survey's street at level 1 (road 24, sidewalks 151-156, 193.2 m) over the passage's level-0 roads (18, 16, 17) on its floor at 187.6-188 m. The ground was the raster's floor there, along y = -580 a pit 5 m deep in the street between x -627 and -623, and the page drew the level-1 areas as slabs over it, their colour, shading and ragged outline unlike the ground's street round them (batch C's written file, measured 2026-11-23). The build: the street over the passage is the ground's (covers.py, a level-1 cover), no slab",
-   "said": "for now we draw the ground as in 783 with future update waiting in 449 to draw the actual low ground for all the underpasses and then put invented deck cover over them",
-   "source": "the user's in-game note of 2026-11-22 on line 9 (the test host, 7a37b17; #824): \"Národní divadlo underpass deck not welded well together with the street\"; the user's decision in the session of 2026-11-23 (#824's comment)",
-   "sections": [
+   "issue": 1638,
+   "what": "Národní's bridgehead by the National Theatre (s 9578) over Divadelní's underpass (OSM's tunnel way, maxheight 4.4): the survey's street at level 1 (road 24, sidewalks 151-156, 193.2 m) over the passage's level-0 roads (18, 16, 17) on its floor at 187.6-188 m. The ground is the passage's floor, the street over it the survey's deck (tools/tile_decks.py). From 2026-11-27 until #1638 the passage's own roads and sidewalks were raised to the street's level as a cover, and lay across the street in their own class",
+   "said": "I would also like to investigate earlier regression that has been kept in our builds: underpass road and sidewalk drawn over higher level road, tracks, bridge decks in general.",
+   "source": "the maintainer, 2026-12-30 (session, #1638); before it the user's in-game note of 2026-11-22 on line 9 (#824): \"Národní divadlo underpass deck not welded well together with the street\"",
+   "over": [
     {
-     "name": "along Národní over the underpass, y = -585",
+     "name": "along Národní over the passage, y = -585",
      "from": [
       -645.0,
       -585.0
@@ -15013,11 +15226,163 @@
       -605.0,
       -585.0
      ],
+     "why": "one street over the passage, 193.1-193.3 m: the section the ground alone held until #1638, now the ground and the survey's deck together. Batch C's file fell 5 m into the floor between x -629 and -621"
+    },
+    {
+     "name": "along Národní's north side over the passage, y = -577.5",
+     "from": [
+      -645.0,
+      -577.5
+     ],
+     "to": [
+      -605.0,
+      -577.5
+     ],
+     "why": "the same street, 193.2-193.4 m"
+    }
+   ],
+   "sections": [
+    {
+     "name": "along Divadelní under Národní, x = -624.5",
+     "from": [
+      -624.5,
+      -585.0
+     ],
+     "to": [
+      -624.5,
+      -597.5
+     ],
      "expect": {
       "largest step m": 0.2,
-      "off the chord m": 0.3
+      "off the lidar m": 0.5
      },
-     "why": "one street over the passage, 193.1-193.3 m, a kerb at most (the user's decision: the street as the ground, #783's way). Batch C's file fell 5 m into the raster's floor between x -629 and -621"
+     "why": "the passage's own floor, 187.9 m by the survey's roads 16 and 17 and by the lidar. Batch E's file had 193.3-193.4 m, the street's level. North of the section, y -576 to -584, road 16's outline has three points at 189.7-193.3 m on the wall, and the floor rises by up to 1.7 m there"
+    }
+   ]
+  },
+  "modrany-underpass": {
+   "line": "17",
+   "at": [
+    -2535.0,
+    -9066.0
+   ],
+   "reach": 40,
+   "issue": 1638,
+   "what": "U Kina's road and sidewalks under the tram's and the railway's bridges by Nádraží Modřany: the survey has the bridges' tracks and paths at level 1 (195.8-197.3 m) and the road at level 0 on 191.4-191.9 m. The road was raised to the bridges as a cover from 2026-11-27 until #1638 and lay across the tram's track (392 m2 with its sidewalks)",
+   "source": "the maintainer, 2026-12-30 (session, #1638), on a screenshot of the place: \"underpass road and sidewalk drawn over higher level road, tracks, bridge decks in general\"",
+   "over": [
+    {
+     "name": "along Modřanská's road over the passage, x = -2511.5",
+     "from": [
+      -2511.5,
+      -9090.0
+     ],
+     "to": [
+      -2511.5,
+      -9045.0
+     ],
+     "why": "the road runs over U Kina at 196.5-197.1 m, on the ground up to the bridge and on the survey's deck over it"
+    },
+    {
+     "name": "along the tram over the passage, x = -2529",
+     "from": [
+      -2529.0,
+      -9088.0
+     ],
+     "to": [
+      -2529.0,
+      -9045.0
+     ],
+     "why": "the tram's bed and strip fall evenly from 197.9 to 196.2 m"
+    }
+   ],
+   "sections": [
+    {
+     "name": "along U Kina's road under the tram's bridge, y = -9066",
+     "from": [
+      -2546.0,
+      -9066.0
+     ],
+     "to": [
+      -2523.5,
+      -9066.0
+     ],
+     "expect": {
+      "largest step m": 0.4,
+      "off the chord m": 0.4
+     },
+     "why": "the road runs on under the bridge on its own level, 191.4-191.9 m; batch E's file climbs to 197.2 m at the bridge's edge, x = -2532.7"
+    }
+   ]
+  },
+  "generala-sisky-underpass": {
+   "line": "17",
+   "at": [
+    -2476.0,
+    -8570.0
+   ],
+   "reach": 30,
+   "issue": 1638,
+   "what": "the passage under Modřanská and the tram by Generála Šišky: the survey's deck over it (197.5 m) reaches about 1.5 m past the passage's walls, and the carriageway beside it (level-0 road 63992) ends under it, at the wall. On the lidar's floor (194.2 m) that end drew the lane down before the deck, 11 m2 up to 1.3 m deep on a trial build of #1638; it keeps its height (ground_mesh.lands_inside)",
+   "source": "measured on the trial build of 2026-12-30, #1638",
+   "over": [
+    {
+     "name": "along Modřanská over the passage, x = -2474 to -2471",
+     "from": [
+      -2474.0,
+      -8590.0
+     ],
+     "to": [
+      -2471.0,
+      -8552.0
+     ],
+     "why": "the road over the passage, 196.7-197.6 m"
+    },
+    {
+     "name": "along the tram over the passage, x = -2487 to -2484",
+     "from": [
+      -2487.0,
+      -8590.0
+     ],
+     "to": [
+      -2484.0,
+      -8552.0
+     ],
+     "why": "the tram's bed over the passage, 197.3-197.6 m"
+    }
+   ],
+   "sections": [
+    {
+     "name": "along Modřanská's lane beside the deck, y = -8567.3",
+     "from": [
+      -2477.0,
+      -8567.3
+     ],
+     "to": [
+      -2463.6,
+      -8567.3
+     ],
+     "expect": {
+      "largest step m": 0.2,
+      "off the chord m": 0.25
+     },
+     "why": "the lane runs level into the deck, 197.4-197.6 m"
+    },
+    {
+     "name": "along the passage under the road, y = -8573",
+     "from": [
+      -2487.0,
+      -8573.0
+     ],
+     "to": [
+      -2467.0,
+      -8573.0
+     ],
+     "expect": {
+      "largest step m": 0.3,
+      "off the chord m": 0.7
+     },
+     "why": "the passage's floor, 195.2 m at its west end to 194.2 m; batch E's file has the road's level over it, 197.3-197.6 m"
     }
    ]
   },
@@ -15029,14 +15394,14 @@
    ],
    "reach": 15,
    "issue": 653,
-   "what": "the rim of the stairs (area 4863) down to a pedestrian underpass beside the street over it on line 37 (50.10719, 14.54781), the street a level-1 cover since #824: the sidewalk's (area 4668) corners on the rim at s 20.4-21.2 m along the stairs' outline stood at 236.0 m, the raster's well, under the rim's 239.5-239.7 m: #824's deck edge (1.5 m round any level-1 area) put them on the lidar (batch E's file). A corner on a stairs' outline is under no edge now (under_decks)",
+   "what": "the rim of the stairs (area 4863) down to a pedestrian underpass beside the street over it on line 37 (50.10719, 14.54781), the street at level 1 (a cover from #824 until #1638): the sidewalk's (area 4668) corners on the rim at s 20.4-21.2 m along the stairs' outline stood at 236.0 m, the raster's well, under the rim's 239.5-239.7 m: #824's deck edge (1.5 m round any level-1 area) put them on the lidar (batch E's file). A corner on a stairs' outline is under no edge now (under_decks)",
    "source": "the scan of 2026-11-27 on batch E's ground (tools/bench/street_at_walls.py), #653",
    "sections": [
     {
      "name": "along the sidewalk 0.3 m off the stairs' rim, 3.6 m",
      "from": [
-      9265.38,
-      958.41
+      9265.2,
+      958.32
      ],
      "to": [
       9262.17,
@@ -15045,7 +15410,7 @@
      "expect": {
       "largest step m": 0.4
      },
-     "why": "the sidewalk runs on at the rim's level; batch E's corners on the rim fell 3.4 m into the well: the largest step 2.33 m, on the branch 0.31 m (the rim's own outline wobbles 0.3-1 m)"
+     "why": "the sidewalk runs on at the rim's level; batch E's corners on the rim fell 3.4 m into the well: the largest step 2.33 m, on the branch 0.31 m (the rim's own outline wobbles 0.3-1 m). It began on the edge of the deck over the passage, 0.2 m nearer, until #1638: under it is the passage's floor now, 4 m lower"
     }
    ]
   },
@@ -16486,6 +16851,16 @@
      "y": -1596.36
     },
     "source": "maintainer, #916 (2026-11-29): the P.12 with the compact integrated bench (first in #889, from #252: the seat on the newer Street View image); the survey's footprint is 3.9 × 1.29 m"
+   },
+   {
+    "id": "shelter:zps:-744384,-1044574",
+    "place": "the plaza by Anděl's stops G and F, south of the metro's glass roof",
+    "drop": true,
+    "was": {
+     "x": -1578.84,
+     "y": -1550.02
+    },
+    "source": "IPR Praha's leaf-off orthophoto of 2026 read at the footprint (#889, 2026-12-30): a flush glazed panel in the paving, with no shadow and no kerb or lane beside it; stop G's shelter stands on the pavement about 35 m south-east"
    }
   ]
  },
@@ -24400,6 +24775,13 @@
     "y": -1423.51,
     "how": "read on the orthophoto",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/pole_review.py --photo), 2026-12-27 (#1545)"
+   },
+   {
+    "id": "poles@-745651,-1044447",
+    "x": -2844.7,
+    "y": -1422.5,
+    "how": "read on the orthophoto",
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, its arm over both tracks and a lamp on it, 2026-12-30 (#1545)"
    },
    {
     "id": "poles@-745816,-1044494",
@@ -32711,6 +33093,38 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
+    "id": "piece-50.06530-14.29922-p0",
+    "card": "piece-50.06530-14.29922",
+    "style": "setts",
+    "between": [
+     [
+      50.0652765,
+      14.2990941
+     ],
+     [
+      50.0652858,
+      14.2991509
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0652765,
+       14.2990941
+      ],
+      [
+       50.0652858,
+       14.2991509
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "hole",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
     "id": "piece-50.06533-14.29943-p0",
     "card": "piece-50.06533-14.29943",
     "style": "setts",
@@ -34977,6 +35391,38 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
+    "id": "piece-50.06836-14.40444-p0",
+    "card": "piece-50.06836-14.40444",
+    "style": "panels",
+    "between": [
+     [
+      50.0683209,
+      14.4042807
+     ],
+     [
+      50.0683867,
+      14.4045991
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0683209,
+       14.4042807
+      ],
+      [
+       50.0683867,
+       14.4045991
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "junction",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
     "id": "piece-50.06849-14.49244-p0",
     "card": "piece-50.06849-14.49244",
     "style": "embedded",
@@ -35523,6 +35969,102 @@
     "by": "scheme",
     "read": "likely",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+   },
+   {
+    "id": "piece-50.06987-14.36348-p0",
+    "card": "piece-50.06987-14.36348",
+    "style": "setts",
+    "between": [
+     [
+      50.0698696,
+      14.3634415
+     ],
+     [
+      50.0698704,
+      14.3635707
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0698696,
+       14.3634415
+      ],
+      [
+       50.0698704,
+       14.3635707
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "junction",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
+    "id": "piece-50.06988-14.36348-p0",
+    "card": "piece-50.06988-14.36348",
+    "style": "setts",
+    "between": [
+     [
+      50.0698881,
+      14.363398
+     ],
+     [
+      50.0698704,
+      14.3635703
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0698881,
+       14.363398
+      ],
+      [
+       50.0698704,
+       14.3635703
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "junction",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
+    "id": "piece-50.06988-14.36348-p1",
+    "card": "piece-50.06988-14.36348",
+    "style": "setts",
+    "between": [
+     [
+      50.0698571,
+      14.3633682
+     ],
+     [
+      50.0698246,
+      14.3635696
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0698571,
+       14.3633682
+      ],
+      [
+       50.0698246,
+       14.3635696
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "junction",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
    },
    {
     "id": "piece-50.06989-14.36254-p0",
@@ -36423,6 +36965,230 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
+    "id": "piece-50.07572-14.32957-p0",
+    "card": "piece-50.07572-14.32957",
+    "style": "ballast",
+    "between": [
+     [
+      50.0756785,
+      14.3292518
+     ],
+     [
+      50.075817,
+      14.3303884
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0756785,
+       14.3292518
+      ],
+      [
+       50.075817,
+       14.3303884
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "panels",
+    "by": "scheme",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
+    "id": "piece-50.07572-14.32957-p1",
+    "card": "piece-50.07572-14.32957",
+    "style": "setts",
+    "between": [
+     [
+      50.075817,
+      14.3303884
+     ],
+     [
+      50.0758308,
+      14.3305009
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.075817,
+       14.3303884
+      ],
+      [
+       50.0758308,
+       14.3305009
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "panels",
+    "by": "scheme",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
+    "id": "piece-50.07572-14.32957-p2",
+    "card": "piece-50.07572-14.32957",
+    "style": "ballast",
+    "between": [
+     [
+      50.0757064,
+      14.3292561
+     ],
+     [
+      50.075857,
+      14.3304929
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0757064,
+       14.3292561
+      ],
+      [
+       50.075857,
+       14.3304929
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "panels",
+    "by": "scheme",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
+    "id": "piece-50.07585-14.33064-p0",
+    "card": "piece-50.07585-14.33064",
+    "style": "setts",
+    "between": [
+     [
+      50.0758308,
+      14.3305009
+     ],
+     [
+      50.0758376,
+      14.3305572
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0758308,
+       14.3305009
+      ],
+      [
+       50.0758376,
+       14.3305572
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "hole",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
+    "id": "piece-50.07585-14.33064-p1",
+    "card": "piece-50.07585-14.33064",
+    "style": "ballast",
+    "between": [
+     [
+      50.0758566,
+      14.3307123
+     ],
+     [
+      50.0758645,
+      14.3307754
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0758566,
+       14.3307123
+      ],
+      [
+       50.0758645,
+       14.3307754
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "hole",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
+    "id": "piece-50.07585-14.33064-p2",
+    "card": "piece-50.07585-14.33064",
+    "style": "ballast",
+    "between": [
+     [
+      50.075857,
+      14.3304929
+     ],
+     [
+      50.075864,
+      14.3305492
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.075857,
+       14.3304929
+      ],
+      [
+       50.075864,
+       14.3305492
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "hole",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
+    "id": "piece-50.07585-14.33064-p3",
+    "card": "piece-50.07585-14.33064",
+    "style": "ballast",
+    "between": [
+     [
+      50.0758831,
+      14.3307042
+     ],
+     [
+      50.0758909,
+      14.3307673
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0758831,
+       14.3307042
+      ],
+      [
+       50.0758909,
+       14.3307673
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "hole",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
     "id": "piece-50.07596-14.41406-p0",
     "card": "piece-50.07596-14.41406",
     "style": "panels",
@@ -36935,6 +37701,38 @@
     "by": "hole",
     "read": "sure",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+   },
+   {
+    "id": "piece-50.07679-14.51609-p0",
+    "card": "piece-50.07679-14.51609",
+    "style": "setts",
+    "between": [
+     [
+      50.0766349,
+      14.5160082
+     ],
+     [
+      50.0765247,
+      14.5160489
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0766349,
+       14.5160082
+      ],
+      [
+       50.0765247,
+       14.5160489
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "grass",
+    "by": "scheme",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
    },
    {
     "id": "piece-50.07690-14.41426-p0",
@@ -38227,6 +39025,38 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
+    "id": "piece-50.08247-14.45647-p0",
+    "card": "piece-50.08247-14.45647",
+    "style": "panels",
+    "between": [
+     [
+      50.0824937,
+      14.4563166
+     ],
+     [
+      50.0824578,
+      14.4566189
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0824937,
+       14.4563166
+      ],
+      [
+       50.0824578,
+       14.4566189
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "junction",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
     "id": "piece-50.08253-14.45583-p0",
     "card": "piece-50.08253-14.45583",
     "style": "panels",
@@ -38889,6 +39719,134 @@
     "by": "default",
     "read": "sure",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-29 (#1545)"
+   },
+   {
+    "id": "piece-50.08394-14.46794-p0",
+    "card": "piece-50.08394-14.46794",
+    "style": "setts",
+    "between": [
+     [
+      50.0839333,
+      14.4679045
+     ],
+     [
+      50.0839425,
+      14.4679629
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0839333,
+       14.4679045
+      ],
+      [
+       50.0839425,
+       14.4679629
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "panels",
+    "by": "default",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
+    "id": "piece-50.08394-14.46794-p1",
+    "card": "piece-50.08394-14.46794",
+    "style": "ballast",
+    "between": [
+     [
+      50.0839425,
+      14.4679629
+     ],
+     [
+      50.0839491,
+      14.468005
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0839425,
+       14.4679629
+      ],
+      [
+       50.0839491,
+       14.468005
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "panels",
+    "by": "default",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
+    "id": "piece-50.08394-14.46794-p2",
+    "card": "piece-50.08394-14.46794",
+    "style": "setts",
+    "between": [
+     [
+      50.0838984,
+      14.4679186
+     ],
+     [
+      50.083907,
+      14.4679728
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0838984,
+       14.4679186
+      ],
+      [
+       50.083907,
+       14.4679728
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "panels",
+    "by": "default",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
+    "id": "piece-50.08394-14.46794-p3",
+    "card": "piece-50.08394-14.46794",
+    "style": "ballast",
+    "between": [
+     [
+      50.083907,
+      14.4679728
+     ],
+     [
+      50.0839141,
+      14.4680176
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.083907,
+       14.4679728
+      ],
+      [
+       50.0839141,
+       14.4680176
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "panels",
+    "by": "default",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
    },
    {
     "id": "piece-50.08402-14.36864-p0",
@@ -39577,6 +40535,70 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
+    "id": "piece-50.08511-14.37905-p0",
+    "card": "piece-50.08511-14.37905",
+    "style": "setts",
+    "between": [
+     [
+      50.0850782,
+      14.3788447
+     ],
+     [
+      50.0851405,
+      14.3792497
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0850782,
+       14.3788447
+      ],
+      [
+       50.0851405,
+       14.3792497
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "hole",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
+    "id": "piece-50.08511-14.37905-p1",
+    "card": "piece-50.08511-14.37905",
+    "style": "setts",
+    "between": [
+     [
+      50.0850382,
+      14.3787809
+     ],
+     [
+      50.0851135,
+      14.3792587
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0850382,
+       14.3787809
+      ],
+      [
+       50.0851135,
+       14.3792587
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "hole",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
     "id": "piece-50.08514-14.37946-p0",
     "card": "piece-50.08514-14.37946",
     "style": "setts",
@@ -39607,6 +40629,70 @@
     "by": "junction",
     "read": "sure",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
+   },
+   {
+    "id": "piece-50.08517-14.44340-p0",
+    "card": "piece-50.08517-14.44340",
+    "style": "panels",
+    "between": [
+     [
+      50.0851732,
+      14.4432437
+     ],
+     [
+      50.0851569,
+      14.44355
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0851732,
+       14.4432437
+      ],
+      [
+       50.0851569,
+       14.44355
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "junction",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
+    "id": "piece-50.08517-14.44340-p1",
+    "card": "piece-50.08517-14.44340",
+    "style": "panels",
+    "between": [
+     [
+      50.0851463,
+      14.4432403
+     ],
+     [
+      50.0851299,
+      14.4435467
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0851463,
+       14.4432403
+      ],
+      [
+       50.0851299,
+       14.4435467
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "junction",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
    },
    {
     "id": "piece-50.08525-14.38016-p0",
@@ -39899,6 +40985,82 @@
     "by": "junction",
     "read": "likely",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-27 (#1545)"
+   },
+   {
+    "id": "piece-50.08624-14.38436-p0",
+    "card": "piece-50.08624-14.38436",
+    "style": "setts",
+    "between": [
+     [
+      50.0860222,
+      14.3840689
+     ],
+     [
+      50.0865431,
+      14.3843882
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0860222,
+       14.3840689
+      ],
+      [
+       50.0862401,
+       14.384364
+      ],
+      [
+       50.0865431,
+       14.3843882
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "junction",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
+    "id": "piece-50.08624-14.38436-p1",
+    "card": "piece-50.08624-14.38436",
+    "style": "setts",
+    "between": [
+     [
+      50.0860143,
+      14.3841616
+     ],
+     [
+      50.0867024,
+      14.3844432
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0860143,
+       14.3841616
+      ],
+      [
+       50.0861959,
+       14.3844086
+      ],
+      [
+       50.0864491,
+       14.384427
+      ],
+      [
+       50.0867024,
+       14.3844432
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "junction",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
    },
    {
     "id": "piece-50.08633-14.38549-p0",
@@ -41173,6 +42335,38 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
+    "id": "piece-50.09086-14.40998-p0",
+    "card": "piece-50.09086-14.40998",
+    "style": "panels",
+    "between": [
+     [
+      50.0915642,
+      14.4104423
+     ],
+     [
+      50.0919966,
+      14.4110679
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0915642,
+       14.4104423
+      ],
+      [
+       50.0919966,
+       14.4110679
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "setts",
+    "by": "scheme",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
     "id": "piece-50.09087-14.31516-p0",
     "card": "piece-50.09087-14.31516",
     "style": "setts",
@@ -41739,6 +42933,70 @@
     "by": "scheme",
     "read": "likely",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+   },
+   {
+    "id": "piece-50.09181-14.47685-p0",
+    "card": "piece-50.09181-14.47685",
+    "style": "panels",
+    "between": [
+     [
+      50.0917979,
+      14.4767494
+     ],
+     [
+      50.091906,
+      14.4778124
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0917979,
+       14.4767494
+      ],
+      [
+       50.091906,
+       14.4778124
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "scheme",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
+    "id": "piece-50.09181-14.47685-p1",
+    "card": "piece-50.09181-14.47685",
+    "style": "panels",
+    "between": [
+     [
+      50.0917671,
+      14.476756
+     ],
+     [
+      50.091876,
+      14.4777945
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0917671,
+       14.476756
+      ],
+      [
+       50.091876,
+       14.4777945
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "scheme",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
    },
    {
     "id": "piece-50.09186-14.49820",
@@ -43276,6 +44534,70 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-29 (#1545)"
    },
    {
+    "id": "piece-50.09913-14.43194-p0",
+    "card": "piece-50.09913-14.43194",
+    "style": "panels",
+    "between": [
+     [
+      50.0991608,
+      14.4317998
+     ],
+     [
+      50.0991082,
+      14.4320861
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0991608,
+       14.4317998
+      ],
+      [
+       50.0991082,
+       14.4320861
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "junction",
+    "read": "likely",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
+    "id": "piece-50.09913-14.43194-p1",
+    "card": "piece-50.09913-14.43194",
+    "style": "panels",
+    "between": [
+     [
+      50.0991295,
+      14.4317926
+     ],
+     [
+      50.0990785,
+      14.4320608
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0991295,
+       14.4317926
+      ],
+      [
+       50.0990785,
+       14.4320608
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "junction",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
     "id": "piece-50.09925-14.41842-p0",
     "card": "piece-50.09925-14.41842",
     "style": "setts",
@@ -43306,6 +44628,38 @@
     "by": "default",
     "read": "likely",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
+   },
+   {
+    "id": "piece-50.09936-14.41886-p0",
+    "card": "piece-50.09936-14.41886",
+    "style": "setts",
+    "between": [
+     [
+      50.0991711,
+      14.4176517
+     ],
+     [
+      50.0993256,
+      14.4186664
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0991711,
+       14.4176517
+      ],
+      [
+       50.0993256,
+       14.4186664
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "grass",
+    "by": "list",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
    },
    {
     "id": "piece-50.09940-14.41942-p0",
@@ -44164,6 +45518,38 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
+    "id": "piece-50.10329-14.49034-p0",
+    "card": "piece-50.10329-14.49034",
+    "style": "ballast",
+    "between": [
+     [
+      50.1032267,
+      14.4909928
+     ],
+     [
+      50.1032191,
+      14.4910758
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.1032267,
+       14.4909928
+      ],
+      [
+       50.1032191,
+       14.4910758
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "grass",
+    "by": "list",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
     "id": "piece-50.10331-14.45846-p0",
     "card": "piece-50.10331-14.45846",
     "style": "panels",
@@ -44330,6 +45716,70 @@
     "by": "junction",
     "read": "sure",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+   },
+   {
+    "id": "piece-50.10350-14.47332-p0",
+    "card": "piece-50.10350-14.47332",
+    "style": "panels",
+    "between": [
+     [
+      50.1034881,
+      14.4723779
+     ],
+     [
+      50.1034892,
+      14.4726183
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.1034881,
+       14.4723779
+      ],
+      [
+       50.1034892,
+       14.4726183
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "setts",
+    "by": "scheme",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
+    "id": "piece-50.10350-14.47332-p1",
+    "card": "piece-50.10350-14.47332",
+    "style": "panels",
+    "between": [
+     [
+      50.1035183,
+      14.4724648
+     ],
+     [
+      50.1035193,
+      14.4726842
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.1035183,
+       14.4724648
+      ],
+      [
+       50.1035193,
+       14.4726842
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "setts",
+    "by": "scheme",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
    },
    {
     "id": "piece-50.10351-14.48834-p0",
@@ -46514,6 +47964,38 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
+    "id": "piece-50.11117-14.50409-p0",
+    "card": "piece-50.11117-14.50409",
+    "style": "panels",
+    "between": [
+     [
+      50.1111719,
+      14.5040961
+     ],
+     [
+      50.1111078,
+      14.5044398
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.1111719,
+       14.5040961
+      ],
+      [
+       50.1111078,
+       14.5044398
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "setts",
+    "by": "scheme",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
     "id": "piece-50.11127-14.50374-p0",
     "card": "piece-50.11127-14.50374",
     "style": "setts",
@@ -47558,6 +49040,38 @@
     "by": "hole",
     "read": "sure",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+   },
+   {
+    "id": "piece-50.12233-14.45578-p0",
+    "card": "piece-50.12233-14.45578",
+    "style": "panels",
+    "between": [
+     [
+      50.1222367,
+      14.455716
+     ],
+     [
+      50.1224294,
+      14.4558509
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.1222367,
+       14.455716
+      ],
+      [
+       50.1224294,
+       14.4558509
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "junction",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
    },
    {
     "id": "piece-50.12246-14.45582-p0",
@@ -52661,8 +54175,90 @@
    }
   ]
  },
+ "bridgeEdges": {
+  "note": "Maintainer photos, 2026-12-27 (#1573). Lengths in metres. axis is a city-frame baseline [x,y,x,y] on fitted ZPS, graph dc3f5662. spans are the station limits to dress either side, with separate runs at openings. posts mark special supports by station. The build obtains offsets and heights from the fitted survey. lamps refers to streetLamps. The overhead placements supply existing masts.",
+  "crossings": [
+   {
+    "id": "cechuv-most", "profile": "iron", "axis": [-190,570,-239,747], "pitch": 2.95,
+    "spans": {"left":[[10.3,180.9]],"right":[[11.4,182]]},
+    "arches": [[13,59,2.7],[65,115,3.8],[123,180.8,4.6]],
+    "mastRange": [20,170], "lamps": "lamps-cechuv-most",
+    "estimated": ["pitch","profile","arches"],
+    "source": "Paired hanging globes and open iron circles. Three arch intervals from the Mosty 3D soffit at the two piers. Warm globes and cool struts after dark. North approach stops short of the stairs."
+   },
+   {
+    "id": "most-legii", "profile": "balusters", "axis": [-1041,-542,-683,-577], "pitch": 2.35,
+    "spans": {"left":[[11.6,149.3],[151.4,319],[324.2,351.5]],"right":[[11.6,319],[324.2,351.5]]},
+    "posts": {"kind":"cap","left":[37.6,39.9,42,72.2,74.4,76.5,235,237,239,279.4,281.3,283.3],"right":[37.8,40,42.1,72.1,74.4,76.7,235,237,239,279.5,281.4,283.3]},
+    "standalone": [334,345], "lamps": "lamps-most-legii",
+    "estimated": ["pitch","profile"],
+    "source": "Four semicircular projections per side carry three capped posts apiece and four balusters per curved return. The island stair interrupts the left at 149–151 m. Pavilions interrupt both sides at 319–324 m. The outer paving of the island stair lies separately beyond the bridge."
+   },
+   {
+    "id": "stefanikuv-most", "profile": "bars", "axis": [507,558,504,790], "pitch": 1.8,
+    "spans": [4.5,247],
+    "posts": {"kind":"block","left":[4.5,51.4,113.8,179.8],"right":[4.5,48.6,112.8,179.7]},
+    "completeWalk": "right",
+    "lamps": "lamps-stefanikuv-most",
+    "estimated": ["pitch","profile"],
+    "source": "The flared mast bases and rail ends meet on concrete blocks at the survey projections. Keep the existing kerb and road joints. Fill the missing right path between the surveyed road edge and outer paving, using the opposite sidewalk elevation."
+   },
+   {
+    "id": "hlavkuv-most-south", "profile": "inserts", "axis": [1222,575,1223,674], "pitch": 3,
+    "spans": [5,103],
+    "minOffset": 12, "lamps": "lamps-hlavkuv-most",
+    "estimated": ["pitch","profile"],
+    "source": "Quad heads and closed panels alternating with open metal inserts. Stop before the island."
+   },
+   {
+    "id": "hlavkuv-most-north", "profile": "inserts", "axis": [1236,748,1269,948], "pitch": 3,
+    "spans": {"left":[[5.5,199.8]],"right":[[12,204]]},
+    "posts": {"kind":"pier","left":[42.9,83.3,123.8,166.8],"right":[52,94.5,135,178]},
+    "minOffset": 12, "lamps": "lamps-hlavkuv-most",
+    "estimated": ["pitch","profile"],
+    "source": "Paired medallions flanking the projecting plinths. The two outer pier rows are staggered. The straight rail meets the projecting plinths at their inner edge."
+   },
+   {
+    "id": "manesuv-most", "profile": "panels", "axis": [-736,394,-471,275], "pitch": 2.2,
+    "spans": {"left":[[94,267]],"right":[[93,267]]},
+    "lamps": "lamps-manesuv-most",
+    "estimated": ["pitch","profile"],
+    "source": "Continuous coping and solid inset panels. Stop at the west stair. Short glazed caps on the three pairs of tall surveyed lamp columns."
+   },
+   {
+    "id": "palackeho-most", "profile": "lattice", "axis": [-1004,-1512,-761,-1509], "pitch": 2.2,
+    "spans": [20,240],
+    "lamps": "lamps-palackeho-most",
+    "estimated": ["pitch","profile"],
+    "source": "Bent single heads on existing supports and deep coping along the narrow pavement. Six carved balusters per nominal 2.2 m bay estimated from the April 2026 close view."
+   },
+   {
+    "id": "dvorecky-most", "profile": "white", "axis": [-1364,-3980,-975,-4031], "pitch": 2,
+    "spans": [6,336],
+    "markings": {"origin":0.75,"drift":-0.001,"kerbs":[2.78,3.565]},
+    "path": [135,74,63], "pathInfill": [[-7.9,-3.3],[4.7,9]],
+    "minOffset": 6.7, "lamps": "lamps-dvorecky-most",
+    "estimated": ["pitch","profile"],
+    "source": "April finished layout. White close-set bars over red paths including the deck infill outside the track bed. Flat lamps on rectangular shafts at the existing independent mast offsets. End the runs before the divergent paths."
+   },
+   {
+    "id": "trojsky-most", "profile": "steel", "axis": [1439,2496,1401,2747], "pitch": 2.3,
+    "spans": [2,255],
+    "hangers": {"ends":[23,191.6],"pairs":49,"origin":0.4,"drift":-0.003,"lateral":5.3,"median":[10,205],"inset":0.8},
+    "minOffset": 4.65, "lamps": "lamps-trojsky-most",
+    "estimated": ["pitch","profile","hangerSpacing","hangerRake","hangerInset","median"],
+    "source": "Mosty 3D carries the arch without the diagonals visible in the photos. The light points converge inside the tram envelope. Use their longitudinal rhythm only, with the feet in the median strips between tracks and roads. Dark short heads at the ends."
+   },
+   {
+    "id": "krejcarek", "profile": "recesses", "axis": [4090,290,3790,870], "pitch": 0.66,
+    "spans": [144,580],
+    "estimated": ["pitch","profile"],
+    "source": "Follow each existing track-only wall top around the curve. Preserve the portals, wall faces and the protection below the fine handrail."
+   }
+  ]
+ },
  "streetLamps": {
-  "note": "The street lamps' type (tools/lamp_types.py TYPES) along a street, `street` its name in data/city.names.json, where a photo shows it; the archive's points name no type (#1089). `within` [x0, y0, x1, y1] (city frame, m): the part of the street the photo speaks for. `twin` and `quad` hold for the lamps on overhead masts only.",
+  "note": "The street lamps' type (tools/lamp_types.py TYPES) along a street, `street` its name in data/city.names.json, where a photo shows it; the archive's points name no type (#1089). `within` [x0, y0, x1, y1] (city frame, m): the part of the street the photo speaks for. `twin` and `quad` hold for the lamps on overhead masts only. bridgeOnly uses the linked bridgeEdges span instead of a street name search. extend infers a missing head on an eligible overhead mast from the photographed pattern (#1573).",
   "streets": [
    {
     "id": "lamps-na-porici",
@@ -52677,6 +54273,36 @@
     "source": "the maintainer's photo of 2026-11-14: dark green columns with a level arm"
    },
    {
+    "id": "lamps-cechuv-most",
+    "street": "Čechův most",
+    "lamp": "pendants", "bridgeOnly": true,
+    "source": "Maintainer’s photos reviewed 2026-12-27 (#1573). Paired suspended globes on six pairs of masts."
+   },
+   {
+    "id": "lamps-manesuv-most",
+    "street": "Mánesův most",
+    "lamp": "column", "bridgeOnly": true,
+    "source": "Maintainer’s photos reviewed 2026-12-27 (#1573). Glazed caps on the three pairs of surveyed columns."
+   },
+   {
+    "id": "lamps-palackeho-most",
+    "street": "Palackého most",
+    "lamp": "head", "bridgeOnly": true, "extend": true,
+    "source": "Maintainer’s photos reviewed 2026-12-27 (#1573). Bent single heads. Infer the western pairs from the six surveyed lamps on matching outer masts to the east."
+   },
+   {
+    "id": "lamps-dvorecky-most",
+    "street": "Dvorecký most",
+    "lamp": "flat", "bridgeOnly": true, "extend": true,
+    "source": "April finished layout reviewed 2026-12-27 (#1573). Infer one flat head on each surveyed rectangular outer shaft."
+   },
+   {
+    "id": "lamps-trojsky-most",
+    "street": "Trojský most",
+    "lamp": "short", "bridgeOnly": true, "extend": true,
+    "source": "Maintainer’s photos reviewed 2026-12-27 (#1573). Short outward heads beyond the arch. The converging points under the arch follow the hanger rows and leave no clearance for street columns."
+   },
+   {
     "id": "lamps-stefanikuv-most",
     "street": "Štefánikův most",
     "lamp": "twin",
@@ -52685,14 +54311,14 @@
    {
     "id": "lamps-hlavkuv-most",
     "street": "Hlávkův most",
-    "lamp": "quad",
+    "lamp": "quad", "extend": true,
     "source": "the maintainer's photos of 2026-11-07: four luminaires on every overhead mast"
    },
    {
     "id": "lamps-most-legii",
     "street": "most Legií",
-    "lamp": "lantern",
-    "source": "the maintainer's photo of 2026-11-22: hanging glass lanterns on ornate masts; four of the bridge's six lit masts are not coded decorative"
+    "lamp": "lantern", "extend": true,
+    "source": "the maintainer's photo of 2026-11-22: hanging glass lanterns on ornate masts; four of the bridge's six lit masts are not coded decorative. Infer the missing lanterns along both rows of ornate masts from the photos reviewed 2026-12-27 (#1573)"
    },
    {
     "id": "lamps-vitezna",
@@ -53338,6 +54964,13 @@
     "x": 2980.3,
     "y": 3525.8,
     "source": "maintainer, 2026-12-23, #1234; seen on the maintainer's photo 20261211_085914"
+   },
+   {
+    "sid": "ti:1000424942137",
+    "label": "ÚD 108",
+    "x": -2858.67,
+    "y": -1423.49,
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, its arm over both tracks with an insulator over each, 2026-12-30 (#1545); the maintainer, 2026-12-30: the insulator's support and the regular one beside it both stay"
    }
   ]
  },
@@ -62338,6 +63971,45 @@
     "kept": true,
     "answer": "on the deck: on the bridge or the raised surface",
     "source": "read on IPR's orthophotos of 7-8 April and 12-13 August 2026, by two readers alike, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/deck-points.json, #1174, #1545): a signal post on the upper sidewalk at the zebra, its white heads 0.3 m W 0.3 m S in August (0.1 m E 1.7 m N in April) with its own shadow on the sidewalk and zebra; the lower street lies W beyond the wall"
+   },
+   {
+    "id": "dtmp:620056",
+    "kind": "signal",
+    "x": -722.77,
+    "y": -1221.88,
+    "on": "deck",
+    "class": "street/post",
+    "deck": "sidewalk",
+    "under": "street",
+    "kept": true,
+    "answer": "on the deck: on the bridge or the raised surface",
+    "source": "read on IPR's orthophoto of 7-8 April 2026 by two readers apart, one without the question's reason, on the maintainer's word of 2026-12-23 that what the photo shows may be (#1174, #1638): a signal post at the zebra on the upper street, its foot 0.3 m E 0.6 m S of the point, its head and its 4.5 m shadow over the crossing"
+   },
+   {
+    "id": "dtmp:642039",
+    "kind": "signal",
+    "x": -711.0,
+    "y": -1186.58,
+    "on": "deck",
+    "class": "street/post",
+    "deck": "deck",
+    "under": "street",
+    "kept": true,
+    "answer": "on the deck: on the bridge or the raised surface",
+    "source": "read on IPR's orthophoto of 7-8 April 2026 by two readers apart, one without the question's reason, on the maintainer's word of 2026-12-23 that what the photo shows may be (#1174, #1638): a signal post at the end of the guiding strip on the upper sidewalk, its foot 0.2 m E 0.3 m S of the point, its head and its 4 m shadow on the paving"
+   },
+   {
+    "id": "dtmp:ads:502369",
+    "kind": "light_on_pole",
+    "x": -722.38,
+    "y": -1226.28,
+    "on": "deck",
+    "class": "street/light",
+    "deck": "sidewalk",
+    "under": "street",
+    "kept": true,
+    "answer": "on the deck: on the bridge or the raised surface",
+    "source": "read on IPR's orthophoto of 7-8 April 2026 by two readers apart, one without the question's reason, on the maintainer's word of 2026-12-23 that what the photo shows may be (#1174, #1638): a thick, tall mast on the upper sidewalk, its foot 0.2 m from the point and its shadow 11 m long over the crossing; no lamp head can be told"
    }
   ]
  },
@@ -62362,6 +64034,494 @@
     },
     "place": "the three-lane ramp beside the Magistrála over the tram cutting east of the stop Hlavní nádraží",
     "source": "maintainer 2026-12-24 (#449): the road is the three-lane one on top, its cars must not meet the tracks at the lower level; the same on IPR Praha's leaf-off orthophoto of 7-8 April 2026: three lanes and their arrows on the deck, no road in the cutting"
+   }
+  ]
+ },
+ "buildingPassages": {
+  "note": "The passages through buildings as they are, over the box tools/tile_passages.py takes out of a model for a tram or a street (#199, the maintainer 2026-12-30: a cited fact a place, flat where nobody has looked). An opening: `from` and `to`, the middle of it at its two mouths (x, y in the city frame), `wide` m, `shape` (`arch` an ellipse, `pointed`, `flat`), `spring` and `crown`, m over the rails or the street where the arch starts and where it is highest; `columns`: the survey's columns stand in it. A track's crown is raised where the wire needs it. `closed`: OSM's `building_passage` ways (`ways`) that run indoors.",
+  "openings": [
+   {
+    "id": "karlovy-lazne-east",
+    "place": "Smetanovo nábřeží by Karlovy lázně, the east track",
+    "from": [
+     -517.8,
+     -94.7
+    ],
+    "to": [
+     -508.4,
+     -79.1
+    ],
+    "wide": 5.25,
+    "shape": "arch",
+    "spring": 2.4,
+    "crown": 5.9,
+    "source": "two broad low arches side by side, one a track each, with a heavy pier between them: Google Street View at 50.08581,14.41427, heading 31, seen 2026-12-29, and Wikimedia Commons, Smetanovo nábřeží 7, průjezd na Křižovnické náměstí; outer sides from the survey, the pier 1.6 m by eye"
+   },
+   {
+    "id": "karlovy-lazne-west",
+    "place": "Smetanovo nábřeží by Karlovy lázně, the west track",
+    "from": [
+     -523.8,
+     -91.8
+    ],
+    "to": [
+     -515.5,
+     -76.1
+    ],
+    "wide": 5.25,
+    "shape": "arch",
+    "spring": 2.4,
+    "crown": 5.9,
+    "source": "two broad low arches side by side, one a track each, with a heavy pier between them: Google Street View at 50.08581,14.41427, heading 31, seen 2026-12-29, and Wikimedia Commons, Smetanovo nábřeží 7, průjezd na Křižovnické náměstí; outer sides from the survey, the pier 1.6 m by eye"
+   },
+   {
+    "id": "malostranske-tram",
+    "place": "Malostranské náměstí to Letenská, the gauntlet track",
+    "from": [
+     -1082.3,
+     287.6
+    ],
+    "to": [
+     -1062.0,
+     286.7
+    ],
+    "wide": 5.3,
+    "shape": "arch",
+    "spring": 2.8,
+    "crown": 5.8,
+    "source": "three round arches, for the trams, the road and the walkers: Google Street View at 50.08859,14.40565, heading 93, seen 2026-12-29; the width from the survey (DTM ZPS, October 2026), the arches' heights by eye against the trolley wire"
+   },
+   {
+    "id": "malostranske-road",
+    "place": "Malostranské náměstí to Letenská, the road",
+    "from": [
+     -1100.8,
+     282.8
+    ],
+    "to": [
+     -1064.8,
+     279.4
+    ],
+    "wide": 5.3,
+    "shape": "arch",
+    "spring": 2.0,
+    "crown": 4.2,
+    "source": "three round arches, for the trams, the road and the walkers: Google Street View at 50.08859,14.40565, heading 93, seen 2026-12-29; the width from the survey (DTM ZPS, October 2026), the arches' heights by eye against the trolley wire"
+   },
+   {
+    "id": "malostranske-walk",
+    "place": "Malostranské náměstí to Letenská, the footway",
+    "from": [
+     -1078.1,
+     274.3
+    ],
+    "to": [
+     -1065.5,
+     272.5
+    ],
+    "wide": 4.3,
+    "shape": "arch",
+    "spring": 2.0,
+    "crown": 3.6,
+    "source": "three round arches, for the trams, the road and the walkers: Google Street View at 50.08859,14.40565, heading 93, seen 2026-12-29; the width from the survey (DTM ZPS, October 2026), the arches' heights by eye against the trolley wire"
+   },
+   {
+    "id": "narodni-obrany",
+    "place": "Národní obrany at its north end",
+    "from": [
+     -1500.6,
+     2014.8
+    ],
+    "to": [
+     -1498.0,
+     1985.6
+    ],
+    "wide": 12.1,
+    "shape": "flat",
+    "crown": 4.8,
+    "columns": true,
+    "source": "the house stands over the whole street on a row of columns at each side: Google Street View at 50.10356,14.39667, heading 175, seen 2026-12-29; the width from the survey (DTM ZPS, October 2026), its columns too"
+   },
+   {
+    "id": "kapucinska-1",
+    "place": "Kapucínská, arch 1 from the north",
+    "from": [
+     -2088.0,
+     542.0
+    ],
+    "to": [
+     -2070.0,
+     542.0
+    ],
+    "wide": 3.9,
+    "shape": "arch",
+    "spring": 1.6,
+    "crown": 3.4,
+    "source": "the corridor over the street stands on four round arches: Google Street View at 50.08955,14.39126, heading 90, seen 2026-12-29; the width from the survey (DTM ZPS, October 2026)"
+   },
+   {
+    "id": "kapucinska-2",
+    "place": "Kapucínská, arch 2 from the north",
+    "from": [
+     -2088.0,
+     537.0
+    ],
+    "to": [
+     -2070.0,
+     537.0
+    ],
+    "wide": 3.35,
+    "shape": "arch",
+    "spring": 1.6,
+    "crown": 3.4,
+    "source": "the corridor over the street stands on four round arches: Google Street View at 50.08955,14.39126, heading 90, seen 2026-12-29; the width from the survey (DTM ZPS, October 2026)"
+   },
+   {
+    "id": "kapucinska-3",
+    "place": "Kapucínská, arch 3 from the north",
+    "from": [
+     -2088.0,
+     532.4
+    ],
+    "to": [
+     -2070.0,
+     532.4
+    ],
+    "wide": 4.15,
+    "shape": "arch",
+    "spring": 1.6,
+    "crown": 3.4,
+    "source": "the corridor over the street stands on four round arches: Google Street View at 50.08955,14.39126, heading 90, seen 2026-12-29; the width from the survey (DTM ZPS, October 2026)"
+   },
+   {
+    "id": "kapucinska-4",
+    "place": "Kapucínská, arch 4 from the north",
+    "from": [
+     -2088.0,
+     527.9
+    ],
+    "to": [
+     -2070.0,
+     527.9
+    ],
+    "wide": 3.5,
+    "shape": "arch",
+    "spring": 1.6,
+    "crown": 3.4,
+    "source": "the corridor over the street stands on four round arches: Google Street View at 50.08955,14.39126, heading 90, seen 2026-12-29; the width from the survey (DTM ZPS, October 2026)"
+   },
+   {
+    "id": "koterova-cinska",
+    "place": "Kotěrova by Čínská",
+    "from": [
+     -1740.3,
+     2602.4
+    ],
+    "to": [
+     -1738.3,
+     2620.9
+    ],
+    "wide": 3.1,
+    "shape": "arch",
+    "spring": 2.3,
+    "crown": 4.0,
+    "source": "one round arch: Google Street View at 50.10832,14.39227, heading 6, seen 2026-12-29; the width from the survey (DTM ZPS, October 2026)"
+   },
+   {
+    "id": "koterova-cinska-door",
+    "place": "Kotěrova by Čínská, the door beside the arch",
+    "from": [
+     -1743.0,
+     2602.7
+    ],
+    "to": [
+     -1741.0,
+     2621.2
+    ],
+    "wide": 1.3,
+    "shape": "flat",
+    "crown": 2.6,
+    "source": "a small door beside the arch: Google Street View at 50.10832,14.39227, heading 6, seen 2026-12-29; the width from the survey (DTM ZPS, October 2026)"
+   },
+   {
+    "id": "koterova-zelena",
+    "place": "Kotěrova by Zelená",
+    "from": [
+     -1755.2,
+     2468.5
+    ],
+    "to": [
+     -1752.9,
+     2488.9
+    ],
+    "wide": 6.1,
+    "shape": "flat",
+    "crown": 4.3,
+    "source": "flat, between shop fronts: Google Street View at 50.10711,14.39232, heading 6, seen 2026-12-29; the width from the survey (DTM ZPS, October 2026)"
+   },
+   {
+    "id": "pikrtova",
+    "place": "Pikrtova by Na Pankráci",
+    "from": [
+     831.0,
+     -4234.9
+    ],
+    "to": [
+     853.6,
+     -4233.0
+    ],
+    "wide": 12.1,
+    "shape": "flat",
+    "crown": 5.7,
+    "source": "a high flat gap under a glass office: Google Street View at 50.05063,14.44075, heading 85, seen 2026-12-29; the width from the survey (DTM ZPS, October 2026)"
+   },
+   {
+    "id": "ke-dvoru",
+    "place": "Ke Dvoru, Vokovice",
+    "from": [
+     -5322.2,
+     1695.1
+    ],
+    "to": [
+     -5345.4,
+     1713.2
+    ],
+    "wide": 12.0,
+    "shape": "flat",
+    "crown": 3.4,
+    "columns": true,
+    "source": "the house stands on columns: Google Street View at 50.09588,14.34453, heading 308, seen 2026-12-29, and Wikimedia Commons, Vokovice, Ke dvoru 6 a 1, průjezd; the width from the survey (DTM ZPS, October 2026), its columns too"
+   },
+   {
+    "id": "pod-zvonarkou",
+    "place": "Pod Zvonařkou",
+    "from": [
+     608.7,
+     -2230.8
+    ],
+    "to": [
+     609.2,
+     -2215.3
+    ],
+    "wide": 7.0,
+    "shape": "flat",
+    "crown": 4.4,
+    "source": "flat: Google Street View at 50.06816,14.43402, heading 2, seen 2026-12-29; the width by eye, the survey has no line there"
+   },
+   {
+    "id": "celjabinska",
+    "place": "Čeljabinská",
+    "from": [
+     3177.4,
+     -2421.9
+    ],
+    "to": [
+     3181.2,
+     -2441.1
+    ],
+    "wide": 8.8,
+    "shape": "flat",
+    "crown": 3.6,
+    "columns": true,
+    "source": "flat over the whole street, columns in the middle: Google Street View at 50.06976,14.46985, heading 169, seen 2026-12-29; the width from the survey (DTM ZPS, October 2026), its columns too"
+   },
+   {
+    "id": "old-town-bridge-tower",
+    "place": "the Old Town Bridge Tower",
+    "from": [
+     -571.7,
+     -54.3
+    ],
+    "to": [
+     -558.7,
+     -59.4
+    ],
+    "wide": 7.2,
+    "shape": "pointed",
+    "spring": 2.8,
+    "crown": 8.2,
+    "source": "a tall pointed arch: Google Street View at 50.08621,14.41338, heading 111, seen 2026-12-29; the width from the survey (DTM ZPS, October 2026), the height by eye"
+   },
+   {
+    "id": "prasna-brana",
+    "place": "Prašná brána, Celetná",
+    "from": [
+     447.2,
+     -73.6
+    ],
+    "to": [
+     461.7,
+     -80.3
+    ],
+    "wide": 7.6,
+    "shape": "pointed",
+    "spring": 3.0,
+    "crown": 8.5,
+    "source": "a tall pointed arch: Google Street View at 50.08729,14.42752, heading 115, seen 2026-12-29; the width from the survey (DTM ZPS, October 2026), the height by eye"
+   },
+   {
+    "id": "jirska-east-gate",
+    "place": "Jiřská, the Castle's east gate",
+    "from": [
+     -1064.8,
+     641.8
+    ],
+    "to": [
+     -1074.0,
+     644.3
+    ],
+    "wide": 4.3,
+    "shape": "arch",
+    "spring": 2.2,
+    "crown": 4.2,
+    "source": "a round portal: a visitor's panorama in Google Street View at 50.09178,14.40552, heading 278, seen 2026-12-29; the width from the survey's lines (DTM ZPS, October 2026), the height by eye"
+   },
+   {
+    "id": "vratislavova-north",
+    "place": "Vratislavova, Vyšehrad, the north arch",
+    "from": [
+     -505.0,
+     -2312.3
+    ],
+    "to": [
+     -507.1,
+     -2304.1
+    ],
+    "wide": 3.6,
+    "shape": "arch",
+    "spring": 2.2,
+    "crown": 3.9,
+    "source": "two round arches one behind the other: Google Street View at 50.06634,14.41865, heading 158, seen 2026-12-29; the width from the survey (DTM ZPS, October 2026), the height by eye"
+   },
+   {
+    "id": "vratislavova-south",
+    "place": "Vratislavova, Vyšehrad, the south arch",
+    "from": [
+     -503.3,
+     -2323.6
+    ],
+    "to": [
+     -504.9,
+     -2314.3
+    ],
+    "wide": 3.1,
+    "shape": "arch",
+    "spring": 2.2,
+    "crown": 3.9,
+    "source": "two round arches one behind the other: Google Street View at 50.06634,14.41865, heading 158, seen 2026-12-29; the width from the survey (DTM ZPS, October 2026), the height by eye"
+   },
+   {
+    "id": "na-florenci-east",
+    "place": "by Na Florenci, the eastern passage",
+    "from": [
+     944.8,
+     41.9
+    ],
+    "to": [
+     946.9,
+     22.4
+    ],
+    "wide": 3.0,
+    "shape": "arch",
+    "spring": 2.2,
+    "crown": 3.7,
+    "source": "a round portal: Google Street View at 50.08865,14.43440, heading 346, seen 2026-12-29; the width and the height by eye"
+   }
+  ],
+  "closed": [
+   {
+    "id": "vaclavska-pasaz",
+    "ways": [
+     31573711
+    ],
+    "place": "Václavská pasáž",
+    "why": "a shopping arcade behind glass doors",
+    "source": "the arcade's glazed front: Google Street View at 50.07453,14.41887, heading 274, seen 2026-12-29; the maintainer 2026-12-30 (#199): closed again"
+   },
+   {
+    "id": "pasaz-charitas",
+    "ways": [
+     326324112
+    ],
+    "place": "pasáž Charitas",
+    "why": "a shopping arcade behind glass doors",
+    "source": "the arcade's front, behind scaffolding: Google Street View at 50.07434,14.41883, heading 266, seen 2026-12-29; the maintainer 2026-12-30 (#199): closed again"
+   },
+   {
+    "id": "cnb",
+    "ways": [
+     1118866515,
+     27124285
+    ],
+    "place": "the passage of Česká národní banka, Na Příkopě",
+    "why": "an indoor passage",
+    "source": "the maintainer 2026-12-30 (#199): closed again; its mouths were not seen"
+   },
+   {
+    "id": "na-florenci-west",
+    "ways": [
+     73531535
+    ],
+    "place": "by Na Florenci, the western passage",
+    "why": "a roller gate closes it",
+    "source": "the gate down: Google Street View at 50.08864,14.43397, heading 358, seen 2026-12-29; the maintainer 2026-12-30 (#199): closed again"
+   }
+  ]
+ },
+ "canopies": {
+  "note": "The colours of the roofs on posts and of the metro's glass entrances by a track (#199), where somebody has looked: `at` and `reach` (m) say which roofs, `roof`, `frame` (the posts and the glass's frames) and `wall` (the low wall) are sRGB. What stands under a roof is a rule over the survey (tools/tile_canopies.py), no fact.",
+  "looks": [
+   {
+    "id": "vltavska",
+    "place": "Vltavská, both platforms",
+    "at": [
+     1390,
+     1117
+    ],
+    "reach": 40,
+    "roof": "#8f7354",
+    "frame": "#4a72a6",
+    "wall": "#d5d3ca",
+    "source": "timber-brown fascia, blue steel posts, light panelled low walls: Google Street View at 50.09882,14.43817, heading 45, seen 2026-12-30; the colours by eye"
+   },
+   {
+    "id": "smichovske-nadrazi",
+    "place": "Smíchovské nádraží, both platforms",
+    "at": [
+     -1248,
+     -2770
+    ],
+    "reach": 60,
+    "roof": "#8f8f8c",
+    "frame": "#3a3d40",
+    "wall": "#8f8f8c",
+    "source": "grey stone fascia and low walls, dark frames: Google Street View at 50.06122,14.40915, heading 60, seen 2026-12-30; the colours by eye"
+   },
+   {
+    "id": "palmovka",
+    "place": "Palmovka, the four entrances round the junction",
+    "at": [
+     3930,
+     1270
+    ],
+    "reach": 70,
+    "roof": "#e8e4d8",
+    "frame": "#d65c2e",
+    "wall": "#aaa69c",
+    "source": "pale fascia, orange-red steel frames, concrete low walls: Google Street View at 50.10349,14.47312, heading 350, seen 2026-12-30; the colours by eye"
+   },
+   {
+    "id": "palmovka-na-zertvach",
+    "place": "Palmovka, the entrance in Na Žertvách",
+    "at": [
+     4166,
+     1340
+    ],
+    "reach": 20,
+    "roof": "#e8e4d8",
+    "frame": "#d65c2e",
+    "wall": "#aaa69c",
+    "source": "pale fascia, orange-red steel frames, concrete low walls: Google Street View at 50.10447,14.47652, heading 315, seen 2026-12-30; the colours by eye"
    }
   ]
  }

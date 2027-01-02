@@ -1,0 +1,12 @@
+Karel’s Rule the Rail models and textures
+https://rtrmodels.weebly.com/
+
+All twelve GLB files in this directory, including their embedded textures,
+remain under Karel’s own terms. The repository’s AGPL does not apply to them.
+
+Karel allows editing, copying and reuse in other products as long as use
+is free to others. Contact Karel before any financial release. See the
+Copyright section on the author’s site above for the terms and contact.
+
+The file-by-file credits and source archives are in ../../../ASSETS.md
+under “Karel’s vehicle study”. See ../README.md for conversion details.

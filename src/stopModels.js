@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The furniture of Prague's tram stops, each thing built in code (#889): the stop post, the shelters, the railings, benches,
 // bins, bicycle stands, bollards, clocks and the departures board, from the dimensions in docs/research/stop-furniture.md.
-// Drawn only with ?gfx=stops (src/tileObjects.js) and in tools/stop_models.py; without either this module is not fetched.
+// Except for the PID boards (#1572), drawn only with ?gfx=stops (src/tileObjects.js) and in tools/stop_models.py.
 //
 // A thing is one geometry at two levels, near and far, drawn as instances (StopKit): y 0 the paving, its length on x, its
 // front +z. All of them share one opaque material with a colour a vertex. A shelter's and a railing's glass is a second
@@ -375,13 +375,13 @@ function bollard(far) {
   return far ? s : s.paint(RAIL_WHITE).box([0, h - 0.16, 0], [w + 0.002, 0.05, 0.062], 'y+y-');
 }
 
-// the departures board, its own post at its right end; what it says is Lettering's
+// the departures board, its own post at its right end; src/pidBoards.js adds the active faces
 function board(far) {
   const s = new ShineSolid().paint(BLACK), [w, h, y0] = DIM.board, x = w / 2 - 0.08, a = x - 0.07, b = 0.1 - w / 2;
   upright(s, 0, [y0, y0 + h], 0, w, 0.14);
   upright(s, x, [0, y0], 0, 0.14, 0.14, 'y+y-');
   face(s.paint(0x0b0d10), -w / 2 + 0.05, w / 2 - 0.05, y0 + 0.05, y0 + h - 0.05, 0.07 + LAYER);
-  if (far) return face(s.paint(PALE), -w / 2 + 0.12, w / 2 - 0.3, y0 + 0.25, y0 + 0.29, 0.07 + 2 * LAYER);
+  if (far) return s; // The PID face keeps its mean light at distance.
   // (a wedge under it, from its free end to the post)
   s.paint(BLACK).fan([[a, y0 - 0.12, 0.05], [a, y0, 0.05], [b, y0, 0.05]]).fan([[a, y0, -0.05], [a, y0 - 0.12, -0.05], [b, y0, -0.05]]);
   s.quad([b, y0, -0.05], [a, y0 - 0.12, -0.05], [a, y0 - 0.12, 0.05], [b, y0, 0.05]);

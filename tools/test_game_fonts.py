@@ -34,7 +34,7 @@ HOOK = """(() => { window.__drawn = []; const d = Object.getOwnPropertyDescripto
     if (/Barlow|D-DIN/.test(v)) window.__drawn.push([String(v), f.length > 0 && f.every((x) => x.status === 'loaded')]); d.set.call(this, v); } }); })();"""
 # the built-in cars' boards and a switch's number plate, side by side in one picture (its data URL)
 BOARDS = r"""async () => { const M = await import('/src/models.js'); await import('/src/fonts.js').then((F) => F.fontsReady(), () => {}); // (an older code has none)
-  const boards = [], see = (o) => o.traverse((m) => { const i = m.material?.map?.image; if (i?.getContext && i.width <= 512 && !boards.includes(i)) boards.push(i); });
+  const boards = [], see = (o) => o.traverse((m) => { const i = m.material?.map?.image; if (i?.getContext && i.width <= 560 && !boards.includes(i)) boards.push(i); });
   for (const [variant, dest] of [['T3SUCS', 'Sídliště Řepy'], ['T3', 'Nádraží Holešovice'], ['T3M', 'Ďáblice']]) see(M.makeT3({ line: '17', cars: 1, vehicle: 't3simple', variant, dest, run: '805' }));
   see(M.makeSwitchIndicator({ number: '663' }));
   const c = document.createElement('canvas'); c.width = 1100; c.height = 900; const g = c.getContext('2d'); g.fillStyle = '#667'; g.fillRect(0, 0, 1100, 900);
@@ -47,11 +47,26 @@ def ours(fonts):
     return all(own and name.startswith(OURS) for name, own in fonts)
 
 
-# the T3M's dot-matrix number: how many groups of lit columns "17" makes
+# The T3M's 28 by 19 number displays (#1572). Sample the centre of each diode
+# on both canvases after the lazy font arrives. Only the front has a rim.
 DOTS = """async () => { const M = await import('/src/models.js'), out = [];
-  M.makeT3({ line: '17', cars: 1, vehicle: 't3simple', variant: 'T3M', run: '805' }).traverse((m) => { const c = m.material?.map?.image; if (!c?.getContext || c.width !== 144 || c.height !== 128) return;
-    const d = c.getContext('2d').getImageData(0, 0, 144, 128).data; let n = 0, was = false;
-    for (let x = 2; x < 144; x += 5) { let lit = false; for (let y = 2; y < 128; y += 5) lit ||= d[(y * 144 + x) * 4 + 1] > 200; if (lit && !was) n++; was = lit; } out.push(n); });
+  const { rbMat, rearMat } = M.makeT3({ line: '17', cars: 1, vehicle: 't3simple', variant: 'T3M', run: '805' }).userData.mats;
+  for (const [mat, rim] of [[rbMat, 5], [rearMat, 0]]) {
+    await mat.map.userData.ready;
+    const c = mat.map.image, { width: w, height: h } = c, d = c.getContext('2d').getImageData(0, 0, w, h).data;
+    let n = 0, was = false;
+    for (let col = 0; col < 28; col++) {
+      const x = rim + Math.floor((col + 0.5) * (w - 2 * rim) / 28);
+      let lit = false;
+      for (let row = 0; row < 19; row++) {
+        const y = rim + Math.floor((row + 0.5) * (h - 2 * rim) / 19);
+        lit ||= d[(y * w + x) * 4 + 1] > 200;
+      }
+      if (lit && !was) n++;
+      was = lit;
+    }
+    out.push(n);
+  }
   return out; }"""
 
 
@@ -130,7 +145,7 @@ def main():
             check(page.asked and all(u.startswith(url) for u in page.asked), f"{what}: {len(page.asked)} font files, all from our own host")
             if not phone:
                 dots = page.evaluate(DOTS)
-                check(dots and set(dots) == {2}, f"{what}: a T3M's dot-matrix 17 is two figures apart: {dots}")
+                check(dots == [2, 2], f"{what}: a T3M's dot-matrix 17 is two figures apart at both ends: {dots}")
             if a.pictures:
                 page.screenshot(path=os.path.join(a.pictures, f"panel-{'phone' if phone else 'desk'}.jpg"), type="jpeg", quality=85)
                 if not phone:

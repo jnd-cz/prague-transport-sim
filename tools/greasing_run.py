@@ -11,14 +11,16 @@ both sheets, and the places the car stands at where no platform is (data/truth.j
 **The platform of each stop:** of the platforms of its name, the ones that make the shortest way through all stops in
 their order, driven forward only over the city's track graph (tools/graph_routes.py shortest_way, the search the routes
 are mended with). A leg a line of the timetable drives from the same platform to the same platform counts HOP m less: the
-car follows the lines' tracks where two ways are about as long. A platform's place on the track is where the timetable's
+car follows the lines' tracks where two ways are about as long. After the last stop it goes into its depot, so that way
+counts too (data/city.depots.json `in`): it ends at the platform the trams going in stop at, not in the loop where others
+wait for their next trip (Vozovna Pankrác, #1608). A platform's place on the track is where the timetable's
 routes stop at it (data/city.routes.json `stops`), its sign's own only where none does.
 
 **A stop named again without a move of its own** (Florenc after the stand in the Těšnov loop, the second of three rows
 Olšanské hřbitovy): no platform (null): the car passes it on its way round the loop.
 
 --check: writes nothing, exits 1 where src/greasingRun.json is not what the sheets and the graph give. --legs: every
-leg with its metres, minutes and the lines that drive it. Needs data/ (the city's graph, routes, stops, speeds)."""
+leg with its metres, minutes and the lines that drive it. Needs data/ (the city's graph, routes, stops, speeds, depots)."""
 import argparse
 import json
 import math
@@ -162,13 +164,15 @@ class City:
     def __init__(self, root=ROOT):
         read = lambda n: json.load(open(os.path.join(root, "data", n), encoding="utf-8"))  # noqa: E731
         self.graph, speeds, routes, stops = read("city.graph.json"), read("city.speeds.json"), read("city.routes.json"), read("city.stops.json")
-        for name, d in (("speeds", speeds), ("routes", routes)):
+        depots = read("city.depots.json")
+        for name, d in (("speeds", speeds), ("routes", routes), ("depots", depots)):
             if d["graph"] != self.graph["build"]:
                 sys.exit(f"data/city.{name}.json is of another graph build")
         self.oneway, self.passes = speeds["dir"], graph_routes.passes_of(self.graph)
         self.points = [track_graph.edge_points(self.graph, e) for e in range(len(self.oneway))]
         self.lengths = [sum(math.dist(p, q) for p, q in zip(ps, ps[1:])) for ps in self.points]
         self.byname, self.at, self.hops, self.ways = {}, {}, {}, {}
+        self.into = {stop: dict(x.get("in", ())) for stop, x in depots["stops"].items()}
         for s in stops["stops"]:
             self.byname.setdefault(s["name"], []).append(s["id"])
         for r in routes["routes"]:
@@ -186,6 +190,10 @@ class City:
     def places(self, stop):
         """[(edge, dir, metres), ...]: where a tram at platform `stop` stands on the track"""
         return [(e, d, off) for (e, d), off in self.at.get(stop, {}).items()]
+
+    def home(self, stop, depot):
+        """metres from platform `stop` into the depot, BOUND where it is not among the stop's nearest"""
+        return self.into.get(stop, {}).get(depot, BOUND)
 
     def near(self, x, y):
         """the places on the track nearest a point, either way trams run there"""
@@ -216,10 +224,11 @@ class City:
         return self.ways[a, b]
 
 
-def match(names, city, places):
+def match(names, city, places, depot=None):
     """[(platform or place's key or None, metres from the one before), ...] of the stops `names` in their order.
     `places`: {stop: (key, (x, y))}, where the car turns at a stop of that name off its platforms: come from a stop and
-    going back to it (Bílá labuť, Florenc, Bílá labuť); passed on the way to another, the stop's own platform"""
+    going back to it (Bílá labuť, Florenc, Bílá labuť); passed on the way to another, the stop's own platform. `depot`: where
+    it goes after the last"""
     at = [None] * len(names)   # per row its candidates [(id, place), ...], None: no platform of its own
     for i, name in enumerate(names):
         if name not in city.byname:
@@ -254,7 +263,8 @@ def match(names, city, places):
             sys.exit(f"greasing_run.py: no way forward from {names[a]} to {names[b]} (row {b + 1})")
         best = nxt
     states.append(best)
-    out, k = [(None, 0.0)] * len(names), min((j for j, x in enumerate(best) if x), key=lambda j: best[j][0])
+    ends = [x and x[0] + (city.home(at[kept[-1]][j][0], depot) if depot else 0.0) for j, x in enumerate(best)]
+    out, k = [(None, 0.0)] * len(names), min((j for j, x in enumerate(best) if x), key=lambda j: ends[j])
     for i, st in zip(reversed(kept), reversed(states)):
         out[i] = (at[i][k][0], st[k][2])
         k = st[k][1]
@@ -269,7 +279,7 @@ def build(raw, city, facts):
     if names != [r[0] for r in b]:
         sys.exit("greasing_run.py: the two sheets name other stops: one way will not do for both")
     places = {p["stop"]: (p["id"], p["at"]) for p in facts["places"]}
-    way = match(names, city, places)
+    way = match(names, city, places, facts["depot"])
     doc = {"format": 1, "car": facts["car"], "depot": facts["depot"],
            "about": "Written by tools/greasing_run.py from the operator's run sheets of the Christmas greasing car (#1554); do not edit.",
            "source": "Dopravní podnik hl. m. Prahy, run sheets of car 5572 linked from https://www.dpp.cz/vanoce, read 2026-12-24",

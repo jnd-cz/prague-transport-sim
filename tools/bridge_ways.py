@@ -195,8 +195,7 @@ def build(root=ROOT, log=print):
     chains = ground_at.chain_ways(roads, "b")
     log(f"{len(models.T)} level faces of the tiles' bridge models, {len(chains)} chains of ways on bridges ({time.time() - t0:.0f} s)")
     ground = CityGround(index, root)
-    with open(os.path.join(root, "data", "city.dtm.json"), encoding="utf-8") as fh:
-        decks = tile_decks.Decks(json.load(fh)["areas"], tile_decks.city_tracks(root))
+    decks = tile_decks.city_decks(root)
     pts, carried, snapped = [], 0, 0
     for line, _, ways in chains:
         # (a chain of roads alone: its deck the top of a slab, on the survey's road deck; a footway's the lowest face,

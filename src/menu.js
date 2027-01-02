@@ -17,7 +17,7 @@ import { volume } from './audio.js';
 import { initPedalMenu } from './pedalMenu.js';
 import { keepPedalCalibration, PEDAL_KEY } from './pedals.js';
 import { autoLevel, STORE as TRAFFIC_AUTO } from './trafficAuto.js';
-import { GFX, TICKS, BY_ADDRESS, setting, setSetting } from './gfx.js';
+import { GFX, TICKS, CITY_PAGE, BY_ADDRESS, setting, setSetting } from './gfx.js';
 
 const TABS = ['drive', 'gameplay', 'graphics', 'audio', 'vehicles', 'controls', 'data', 'about'];
 const STORE = 'tram.settings';
@@ -62,19 +62,18 @@ export function reloadMenu() {
   location.reload();
 }
 
-// The experiments of src/gfx.js as ticks under the Graphics tab's settings (#1583), each with what it shows; the Christmas
-// lights only with the lamps they hang on. Where the address names the switches it decides: the ticks then show what it
-// drew with and cannot be changed, since a change would do nothing. A browser that keeps nothing (its storage blocked or
-// full) cannot have one ticked: the tick goes back, with a line under it that says why.
+// The experiments of src/gfx.js as ticks under the Graphics tab's settings (#1583), each with what it shows; the driver's
+// signs, on by default (#1521), above them on the city's page. Where the address names the switches it decides: the ticks
+// then show what it drew with and cannot be changed, since a change would do nothing. A browser that keeps nothing (its
+// storage blocked or full) cannot have one ticked: the tick goes back, with a line under it that says why.
 function drawTicks() {
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
   const said = (tag, key, className = '') => { const e = el(tag, { className, textContent: t(key) }); e.dataset.i18n = key; return e; };
   const on = GFX.key.split(','), notKept = said('p', 'gfx.notKept', 'dim'), list = el('div', { className: 'checks col', id: 'gfxTicks' });
   notKept.id = 'gfxNotKept';
   notKept.setAttribute('role', 'alert');
-  for (const name of TICKS) {
-    if (name === 'xmas' && !on.includes('lamps')) continue;
-    const box = el('input', { type: 'checkbox', id: `optGfx-${name}`, checked: on.includes(name), disabled: BY_ADDRESS });
+  const tick = (name, checked) => {
+    const box = el('input', { type: 'checkbox', id: `optGfx-${name}`, checked, disabled: BY_ADDRESS });
     if (!BY_ADDRESS) box.dataset.shift = '';
     box.addEventListener('change', () => {
       const want = box.checked ? 'on' : 'off';
@@ -84,13 +83,16 @@ function drawTicks() {
       notKept.textContent = t('gfx.notKept'); // (the language may have changed while it was off the page)
       box.closest('label').after(notKept);
     });
-    list.append(el('label', {}, box, ' ', said('span', `gfx.${name}`), el('br'), said('span', `gfx.${name}Help`, 'dim')));
-  }
+    return el('label', {}, box, ' ', said('span', `gfx.${name}`), el('br'), said('span', `gfx.${name}Help`, 'dim'));
+  };
+  if (CITY_PAGE) $('optAA').closest('.checks').append(tick('signs', GFX.signs));
+  for (const name of TICKS) list.append(tick(name, on.includes(name)));
   document.querySelector('[data-panel=graphics] .btns').before(said('h3', 'gfx.title'), said('p', BY_ADDRESS ? 'gfx.byAddress' : 'gfx.help', 'dim'), list);
 }
 
 export function initMenu({ audio, city = false }) {
   drawTicks();
+  $('optPreferAll').closest('label').hidden = !(CITY_PAGE && new URLSearchParams(location.search).get('core') === '1'); // (the controller core's alone, #33)
   const menu = $('menu'), tabs = [...document.querySelectorAll('#menuTabs [role=tab]')];
   let current = 'drive';
 

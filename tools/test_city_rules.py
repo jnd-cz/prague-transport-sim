@@ -3,8 +3,8 @@
 `alone`): python -P -E tools/test_city_rules.py (tools/serve.py's handler on a free port; needs data/ with the city's
 tiles, data/city.routes.json, data/city.junctions.json and data/tram.gtfs.zip).
 
-- A controller of trams alone: 141 of the city's 142 get a cross group with no heads, the on-demand crossing's a
-  walkers' button; such a program stands the trams at stop until they call, and the on-demand one rests on their go
+- A controller of trams alone gets a cross group with no heads, the on-demand crossing's a walkers' button, each one the
+  file has (counted from it: a build may move a tram's head to the junction it stands at); such a program stands the trams at stop until they call, and the on-demand one rests on their go
   until a walker presses, the trams first: a walker waits while a tram has called.
 - A run of the pinned feed's first day (test_run_end's pick), with the timetable's trams:
   - begun at its stop, the shift's start said;
@@ -29,7 +29,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 import serve  # noqa: E402
 from test_run_depot import TRIP as DEPOT_TRIP  # noqa: E402
-from test_run_end import NEEDS, PICK, Quiet, begin_paused  # noqa: E402
+from test_run_end import NEEDS, PICK, ROOT, Quiet, begin_paused  # noqa: E402
 
 STEP = 0.05
 
@@ -180,8 +180,13 @@ def main_test(base):
 
         a = page.evaluate(ALONE)
         print(json.dumps(a))
-        # (140 since #733: the head at Chmelnice, its stop line past the stop sign, is of the junction there)
-        check(a["crossed"] == 140 and a["buttons"] == 1, f"the controllers of trams alone given a cross group: {a['crossed']}, the on-demand crossing's a walkers' button: {a['buttons']}")
+        # (the file's own count, and that within a band: 140 of them since #1607 gave a head the track its trams use, 141 before.
+        # Many more would be tram heads that lost their road or crossing)
+        with open(os.path.join(ROOT, "data", "city.junctions.json"), encoding="utf-8") as f:
+            alone = sum(1 for j in json.load(f)["junctions"] if j["groups"] and all(g["kind"] == "tram" for g in j["groups"])
+                        and not j["conflicts"] and not j.get("sections"))
+        check(130 <= alone <= 150 and a["crossed"] == alone - 1 and a["buttons"] == 1,
+              f"the controllers of trams alone given a cross group: {a['crossed']} of the file's {alone}, the on-demand crossing's a walkers' button: {a['buttons']}")
         check(a["stop"] > 100 and a["go"] is not None and a["go"] <= 20, f"one of trams alone: at stop {a['stop']} s of 120 with nobody calling, at go {a['go']} s after its call")
         check(a["dstop"] == 0 and a["pressed"] is not None and a["back"] is not None,
               f"the on-demand one: at stop {a['dstop']} s of 120 untouched; a press stopped it after {a['pressed']} s, go again {a['back']} s after the press")

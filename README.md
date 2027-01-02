@@ -189,7 +189,8 @@ Bdělostní pedál, je-li v menu zapnutý, je držený `Shift`.
 
 - Pražská tramvajová návěstidla (čtyři světla: tři nahoře, jedno dole): dvě krajní horní = stůj; horní
   prostřední + dolní = volno rovně; horní levé nebo pravé + dolní = volno vlevo nebo vpravo; blikající volno
-  znamená, že končí.
+  znamená, že končí. Volbou v menu (karta Hra) ohlásí konec volna výzvové návěstidlo: bliká pod svítícím
+  volnem, jak to má předpis DPP D 1/2.
 - Výzvové návěstidlo pod ním má tři LED pruhy (\ | /): pruh směru, kterým pojedete, se rozsvítí žlutě, jakmile
   je tramvaj zjištěna, a těsně před volnem bliká. Předvěsti se žlutým štítkem „P“ stojí před návěstidly
   skrytými za obloukem.
@@ -241,7 +242,8 @@ tmavé sklo je hra.
 - Pravé zpětné zrcátko (Z zapíná a vypíná) ukazuje bok soupravy a dveře a nic kromě nabídek ho nezakryje. Roste
   s oknem prohlížeče a zorné pole se nemění.
 - **Pohled zvenku** (V): kamera obíhá kolem tramvaje. Tažením ji otáčíte a nakláníte, kolečkem nebo dvěma prsty
-  přibližujete, dvojklik ji vrátí za tramvaj.
+  přibližujete, dvojklik ji vrátí za tramvaj. Listí stromů mezi kamerou
+  a tramvají se nekreslí, takže ji ve stromořadí vidíte.
 
 ### Provoz
 
@@ -321,8 +323,8 @@ na lince nastaví spoj této linky zastávku a spoj a spoj, který síť pokrýv
 linky otevře její svět, ostatní ukážou, že jejich trasa zatím postavená není. Ostatní karty drží nastavení, uložená
 v tomto zařízení:
 
-- **Hra:** nápověda při jízdě, autopilot, bdělostní pedál, automatické výhybky, překážky, počasí, kolejnice, světlo a venkovní
-  teplota. **Počasí** určuje, co je vidět; **Kolejnice**, po čem se jede: podle počasí (výchozí), nebo suché, mokré,
+- **Hra:** nápověda při jízdě, autopilot, bdělostní pedál, automatické výhybky, konec volna na výzvovém návěstidle,
+  překážky, počasí, kolejnice, světlo a venkovní teplota. **Počasí** určuje, co je vidět; **Kolejnice**, po čem se jede: podle počasí (výchozí), nebo suché, mokré,
   mokré s listím, se sněhem a ledem v jakémkoli počasí. Kolejnice i každá její změna jsou v záznamu jízdy, takže
   Pokračovat a opakovaná jízda mají stejnou. **Světlo** jde podle hodin hry a dnešního data, u jízdy vybrané na
   určitý den podle toho dne (výchozí): v prosinci se kolem čtvrté stmívá a asi ve tři čtvrtě na pět se rozsvítí
@@ -359,15 +361,19 @@ Podrobně:
   se slabým provozem. Rozlišení a vyhlazování hran zůstanou stejné.
 - Hra ve výchozím nastavení drží rozlišení na 100 %. V menu lze zvolit 75 %, 50 % nebo automatické snížení
   při pomalém vykreslování. Vyhlazování hran jde vypnout (stránka se znovu načte). Prohlížeč si obě volby pamatuje.
+- Návěsti pro řidiče mají ve městě i uchycení a je jich víc druhů: úsekové děliče, přijímače rádiového signálu
+  a návěsti doplněné podle fotografií. Na kartě Grafika je lze vypnout, hra pak ukáže dřívější tabule.
 - Hra potřebuje WebGL 2; když ho prohlížeč nemá, hra při načítání řekne, co zkusit. Když prohlížeč za jízdy odebere hře
   grafickou kartu (na telefonu nejčastěji pro nedostatek paměti), jízda se zastaví a karta nabídne Načíst znovu: ve
   městě pak v jízdě pokračujete tlačítkem Pokračovat, hra na lince má v menu nastavený stejný spoj od další zastávky.
+  Když se jízdu ve městě nepodařilo uložit (třeba je plné úložiště prohlížeče), karta řekne, odkdy budete pokračovat,
+  nebo že jízda načtením skončí. Po špatném odbočení pokračujete z místa před ním, i to karta řekne.
 - **Na zkoušku** (menu, karta Grafika): nehotové kreslení, které si můžete zapnout: vybavení zastávek, trolejové
-  podpěry, návěsti pro řidiče, nízkopodlažní tramvaje a pouliční lampy ve dne, s nimi i vánoční ozdoby. Lampy
-  a ozdoby ve dne zatím nic neukážou, chybějí jim data o typech lamp; po setmění lampy stojí vždy. Hra na lince má jen
-  zastávky a podpěry. Změna znovu načte stránku, rozjetou jízdu pak vrátí Pokračovat. Prohlížeč si volby pamatuje.
-  Adresa s `gfx=` platí místo nich (`?gfx=stops,signs`; prázdné `?gfx=` nezapne nic) a hlášení o výkonu uvede,
-  s čím se kreslilo.
+  podpěry, nízkopodlažní tramvaje a pouliční lampy ve dne. Lampy
+  stojí po celém městě podle svých typů, po setmění i bez této volby; od první adventní neděle do 6. ledna visí
+  na některých stožárech vánoční ozdoby, ve dne i po setmění. Hra na lince má jen zastávky a podpěry. Změna znovu
+  načte stránku, rozjetou jízdu pak vrátí Pokračovat. Prohlížeč si volby pamatuje. Adresa s `gfx=`
+  platí místo nich (`?gfx=stops,supports`; prázdné `?gfx=` nezapne nic) a hlášení o výkonu uvede, s čím se kreslilo.
 - Model tramvaje: podrobný a pohyblivý (spojení „Tatra T3“ od SimonStrikesBack, CC BY 4.0, a „Tatra T3“ od
   Jakuba Váji (conflig), CC BY-NC 4.0, obojí na Sketchfabu; celek CC BY-NC 4.0): dveře, sběrač, brzdová světla
   a čelisti kolejnicových brzd se řídí hrou, druhý vůz soupravy visí na spřáhle; podrobný klasický (samotný model

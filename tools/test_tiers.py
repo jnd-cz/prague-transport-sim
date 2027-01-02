@@ -70,7 +70,10 @@ class QuickPlan(unittest.TestCase):
         self.assertNotIn("-k test_traction", " ".join(q["remaining"]))
 
     def test_ground_and_world_proof_survives_selection(self):
-        with mock.patch.object(tiers.ground_rules, "diff", return_value=["ground_mesh.wall_face"]):
+        # nothing rebuilt yet: the plan must not depend on what the checkout's own manifest moved (#1673: a branch that
+        # adds one city file made the lines' static checks leave this plan)
+        with mock.patch.object(tiers.ground_rules, "diff", return_value=["ground_mesh.wall_face"]), \
+                mock.patch.object(tiers, "rebuilt_files", return_value=set()):
             q = tiers.quick_plan(["tools/ground_mesh.py", "tools/tile_tunnels.py", "tools/street_graph.py",
                                   "tools/switch_numbers_review.py", "src/cityLamps.js"])
         for name in ("ground_mesh", "tile_tunnels", "street_graph", "switch_numbers_review", "city_lamps"):

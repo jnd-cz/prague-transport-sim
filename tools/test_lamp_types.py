@@ -86,5 +86,92 @@ class Types(unittest.TestCase):
         self.assertTrue(all(f.get("source") for f in facts))
 
 
+class BridgeLights(unittest.TestCase):
+    profile = {"id": "test-span", "axis": [0, 0, 100, 0], "level": [[0, 200], [100, 200]],
+               "left": [[[0, 8], [100, 8]]], "right": [[[0, -8], [100, -8]]], "head": "flat"}
+
+    def fixtures(self, lamps, poles):
+        g, _, f = run([p[:2] for p in lamps], poles)
+        g["gz"] = [p[2] for p in lamps]
+        p = f["groups"][1]
+        p.update(gz=[199.5] * len(poles), hz=[207] * len(poles))
+        return g, p
+
+    def test_each_bridge_type_fits_exactly_one_head_per_recorded_mast(self):
+        for head in (*lt.ON_MAST, "lantern"):
+            with self.subTest(head=head):
+                g, p = self.fixtures([(10, 7, 200), (10.2, 7, 200), (20, -7, 200)], [(10, 7), (20, -7), (40, 7)])
+                out = {0: [g, p]}
+                lt.bridge_lamps(out, [dict(self.profile, head=head)])
+                self.assertEqual(lt.tile_counts(out)[head, "bridge"], 2)
+                self.assertEqual(g["mast"], [[10, 7], None, [20, -7]])
+                self.assertEqual(g["lamp"], [head, "none", head])
+
+    def test_wires_and_bridge_heads_share_a_tile(self):
+        g, p = self.fixtures([(10, 7, 200), (30, 7, 200)], [(10, 7)])
+        wire = [30, 2, 30, 12, 0.5]
+        g["lamp"][1], g["lampBy"][1], g["wire"] = "span", "hook", [None, wire]
+        wall = {"kind": lt.WALL, "lamp": [None, "span", "light"], "lampBy": [None, "wall", "nowire"],
+                "wire": [None, [40, 2, 40, 12, 0.3, 0.7], None]}
+        out = {0: [g, p, wall]}
+        lt.bridge_lamps(out, [dict(self.profile, standalone=[25, 35])])
+        self.assertEqual(g["lamp"], ["flat", "span"])
+        counts = lt.tile_counts(out)
+        self.assertEqual((counts["mast"], counts["wired"], counts["light", "nowire"]), (1, 3, 1))
+        self.assertEqual((counts["span", "hook"], counts["span", "wall"]), (1, 1))
+        self.assertNotIn((None, None), counts)
+
+    def test_only_extend_the_photographed_row_and_keep_quay_light(self):
+        for extend in (False, True):
+            g, p = self.fixtures([(10, 7, 188), (18, -7, 200)], [(10, 7), (20, -7), (40, 0), (50, 7)])
+            p["hz"][-1] = None
+            out = {0: [g, p]}
+            lt.bridge_lamps(out, [dict(self.profile, extend=extend)])
+            self.assertEqual(g["lamp"], ["crook:green", "flat"])
+            self.assertEqual(g["mast"], [None, [20, -7]])
+            self.assertEqual((g["heading"][1], g["headingFrom"][1]), (0, "test-span"))
+            self.assertEqual(lt.tile_counts(out)["flat", "bridge"], 1 + extend)
+            self.assertEqual(len(out[0]), 2 + extend)
+            if extend:
+                a = out[0][-1]
+                self.assertEqual((a["id"], a["fixed"], a["heading"]), (["light:p0"], ["added"], [180]))
+
+    def test_mast_link_beats_the_ground_below_and_a_closer_unassigned_point(self):
+        g, p = self.fixtures([(10, 7, 196), (13, 7, 200), (21, -7, 200), (40, 7, None)], [(13, 7), (20, -7), (40, 7)])
+        g["mast"] = [[13, 7], None, [22, -7], [40, 7]]
+        out = {0: [g, p]}
+        lt.bridge_lamps(out, [dict(self.profile, head="short", extend=True)])
+        self.assertEqual(g["lamp"], ["short", "crook:green", "crook:green", "short"])
+        self.assertEqual(g["mast"], [[13, 7], None, [22, -7], [40, 7]])
+        self.assertEqual(g["gz"][3], p["gz"][2])
+        self.assertEqual(out[0][-1]["id"], ["light:p1"])
+
+    def test_mast_owns_a_light_across_a_seam(self):
+        g, p = self.fixtures([(49.99, 7, 200), (49.99, -7, 200)], [(50, 7), (50, -7)])
+        out = {0: [g], 1: [p]}
+        lt.bridge_lamps(out, [dict(self.profile, head="pendants", extend=True)])
+        self.assertEqual(out[0], [])
+        self.assertEqual(sorted(row["id"] for row in out[1][1:]), [["0"], ["1"]])
+        self.assertTrue(all(row["xy"] == row["mast"][0] and row["heading"] == [90] for row in out[1][1:]))
+
+    def test_no_columns_under_the_arch_and_short_heads_turn_out(self):
+        g, p = self.fixtures([(30, 2, 200), (30, -3, 200), (45, -2, 200)], [(25, 6), (90, 6), (90, -6)])
+        out = {0: [g, p]}
+        g["lamp"][1:], g["lampBy"][1:] = ["light", "none"], ["roadway", "gone"]
+        arch = {"median": [10, 80], "ends": [12, 78], "lateral": 5.3}
+        lt.bridge_lamps(out, [dict(self.profile, head="short", hangers=arch, extend=True)])
+        self.assertEqual((g["id"], g["lamp"]), (["0", "1", "2"], ["light", "light", "none"]))
+        self.assertEqual(g["lampBy"], ["hanger", "hanger", "gone"])
+        self.assertEqual(lt.tile_counts(out)["light", "hanger"], 2)
+        a = out[0][-1]
+        self.assertEqual((a["mast"], a["heading"]), ([[90, 6], [90, -6]], [0, 180]))
+
+    def test_free_standing_lanterns_only_in_the_photographed_range(self):
+        g, p = self.fixtures([(70, 7, 200), (90, -7, 200)], [])
+        lt.bridge_lamps({0: [g, p]}, [dict(self.profile, head="lantern", standalone=[85, 95])])
+        self.assertEqual(g["lamp"], ["crook:green", "lantern"])
+        self.assertEqual(g["mast"], [None, None])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

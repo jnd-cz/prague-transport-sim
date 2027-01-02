@@ -129,7 +129,10 @@ export const lowFloor = (v) => (+v === 1 ? 1 : +v === 2 ? 0 : undefined);
 //   order (inactive ones kept: they cut pieces), stops: Map(stop id -> { name, lat, lon, x, y }) of the trams' stops }
 // `orFirstDay`: a date outside the feed's days (feed_info.txt; an older zip than today) is the feed's first day.
 // `stopTimes`: each active trip also keeps `calls`, [stop id, departure s, ...] in its order (the run picker's stops).
-export async function readFeed(buffer, date = null, { orFirstDay = false, stopTimes = false } = {}) {
+export async function readFeed(buffer, date = null, { orFirstDay = false, stopTimes = false, boardStops = [] } = {}) {
+  const signIcons = new Map(), headIcons = new Map();
+  const boards = new Map(boardStops.map((id) => [id, []]));
+  const lines = new Map(), connectors = new Map();
   const entries = zipEntries(buffer);
   const info = (await rowsOf(entries, 'feed_info.txt'))[0];
   const iso = (d) => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`;
@@ -142,45 +145,102 @@ export async function readFeed(buffer, date = null, { orFirstDay = false, stopTi
   const released = info?.feed_start_date ? await services(entries, iso(info.feed_start_date)) : new Set();
   const tram = new Map(), night = new Set();
   await eachRow(entries, 'routes.txt', (r, c) => {
-    if (r[c.route_type] !== '0') return;
+    if (r[c.route_type] !== '0') {
+      if (boards.size) lines.set(r[c.route_id], r[c.route_short_name]);
+      return;
+    }
     tram.set(r[c.route_id], r[c.route_short_name]);
     if (c.is_night !== undefined && r[c.is_night] === '1') night.add(r[c.route_id]);
   });
   const trips = [], byId = new Map();
   await eachRow(entries, 'trips.txt', (r, c) => {
     const route = r[c.route_id];
-    if (!tram.has(route)) return;
+    if (!tram.has(route)) {
+      // A full PID zip may include other modes. Keep one record per active trip, never
+      // their entire stop lists. These services must stay out of the tram run builder.
+      if (lines.has(route) && active.has(r[c.service_id])) connectors.set(r[c.trip_id],
+        { line: lines.get(route), head: r[c.trip_headsign], low: lowFloor(r[c.wheelchair_accessible]), hi: -1 });
+      return;
+    }
     const t = { id: r[c.trip_id], line: tram.get(route), route, dir: c.direction_id !== undefined ? +r[c.direction_id] || 0 : 0, service: r[c.service_id], block: c.block_id !== undefined ? r[c.block_id] ?? '' : '',
       head: c.trip_headsign !== undefined ? r[c.trip_headsign] : '', shape: c.shape_id !== undefined ? r[c.shape_id] : '', night: night.has(route), low: lowFloor(r[c.wheelchair_accessible]), active: active.has(r[c.service_id]), release: released.has(r[c.service_id]), dep: null, arr: null, first: null, last: null, op0: 1, op1: 1, rows: 0, lo: 0, hi: 0 };
     trips.push(t);
     byId.set(t.id, t);
+    if (boards.size && t.active && r[c.headsign_icons]) headIcons.set(t.id, r[c.headsign_icons]);
   });
   const tramStops = new Set();
   await eachRow(entries, 'stop_times.txt', (r, c) => {
     const t = byId.get(r[c.trip_id]);
-    if (!t) return;
     const stop = r[c.stop_id];
+    if (!t) {
+      if (!connectors.size) return;
+      const bus = connectors.get(r[c.trip_id]);
+      if (!bus) return;
+      const q = +r[c.stop_sequence];
+      if (q > bus.hi) { bus.hi = q; bus.last = stop; }
+      // PID lists calls in sequence; keep the next stop for a direction arrow.
+      if (bus.pending && q > bus.pending.q) { bus.pending.next = stop; bus.pending = null; }
+      if (boards.has(stop) && +r[c.pickup_type] !== 1) {
+        bus.pending = { stop, q, dep: seconds(r[c.departure_time]), head: r[c.stop_headsign] };
+        (bus.calls ??= []).push(bus.pending);
+      }
+      return;
+    }
     tramStops.add(stop);
     if (!t.active) return;
+    if (boards.size && r[c.stop_icons]) signIcons.set(stop, r[c.stop_icons]);
     const q = +r[c.stop_sequence];
     const op = c.trip_operation_type !== undefined ? +(r[c.trip_operation_type] || 1) : 1;
-    if (stopTimes) (t.calls ??= []).push([q, stop, seconds(r[c.departure_time])]);
+    if (boards.has(stop) && +r[c.pickup_type] !== 1) (t.boardHeads ??= new Map()).set(q, r[c.stop_headsign]);
+    if (stopTimes || boards.size) (t.calls ??= []).push([q, stop, seconds(r[c.departure_time])]);
     if (!t.rows || q < t.lo) { t.lo = q; t.dep = seconds(r[c.departure_time]); t.first = stop; t.op0 = op; }
     if (!t.rows || q > t.hi) { t.hi = q; t.arr = seconds(r[c.arrival_time]); t.last = stop; t.op1 = op; }
     t.rows++;
   });
   for (const t of trips) {
     if (t.active && !t.rows) t.active = false; // (an active trip without stop times cannot be placed)
-    if (t.calls) t.calls = t.calls.sort((a, b) => a[0] - b[0]).flatMap(([, s, d]) => [s, d]);
+    if (t.calls) {
+      t.calls.sort((a, b) => a[0] - b[0]);
+      if (t.boardHeads) {
+        for (let i = 0; i + 1 < t.calls.length; i++) {
+          const [q, id, dep] = t.calls[i];
+          if (t.boardHeads.has(q)) (t.boardCalls ??= []).push([id, dep, t.boardHeads.get(q), t.calls[i + 1][1]]);
+        }
+        delete t.boardHeads;
+      }
+      t.calls = t.calls.flatMap(([, s, d]) => [s, d]);
+    }
     delete t.lo; delete t.hi;
   }
-  const stops = new Map();
+  const stops = new Map(), otherNames = new Map();
+  for (const bus of connectors.values()) {
+    if (!bus.calls) continue;
+    otherNames.set(bus.last, '');
+    for (const call of bus.calls) if (call.next) otherNames.set(call.next, '');
+  }
   await eachRow(entries, 'stops.txt', (r, c) => {
     const id = r[c.stop_id];
+    if (otherNames.has(id)) otherNames.set(id, r[c.stop_name]);
     if (!tramStops.has(id) || !r[c.stop_lat]) return;
     const lat = +r[c.stop_lat], lon = +r[c.stop_lon];
     stops.set(id, { name: r[c.stop_name], lat, lon, x: (lon - 14.42) * KX, y: (lat - 50.08) * KY });
   });
+  if (boards.size) {
+    for (const t of trips) {
+      if (!t.boardCalls) continue;
+      for (const [stop, dep, head, next] of t.boardCalls) {
+        boards.get(stop).push([t.id, dep, t.line, head || t.head || stops.get(t.last)?.name, t.low, stops.get(next)?.name]);
+      }
+      delete t.boardCalls;
+    }
+    for (const [id, bus] of connectors) {
+      if (!bus.calls) continue;
+      for (const { stop, q, dep, head, next } of bus.calls) {
+        if (q < bus.hi) boards.get(stop).push([id, dep, bus.line, head || bus.head || otherNames.get(bus.last), bus.low, otherNames.get(next)]);
+      }
+    }
+    return { date, trips, stops, boards, signIcons, headIcons };
+  }
   return { date, trips, stops };
 }
 

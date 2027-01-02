@@ -14,7 +14,8 @@ the switch is said and the ride leaves the route; thrown back before the tram re
 again, no points off. Thrown against again and passed: sjetí z trasy, 150 points, and the card with the ways back.
 "To <the next stop>" guides the tram (the radio sets the way's switches) until it is on the route again: said, the card
 and the guide gone, no stop missed; on the autopilot it serves its next stop. The same switch passed again on the run
-begun anew, "Back to <the stop>" begins the run at the stop served before it, its points then less the 150. The driving
+begun anew, "Back to <the stop>" begins the run at the stop served before it, its points then less the 150. On a run of three trips
+or more a switch thrown 125-390 m ahead never puts the ride on a later trip that passes the same track. The driving
 rules: the doors opened at 3 m/s cost 100 on a run, rolling back 30."""
 import csv
 import faulthandler
@@ -103,6 +104,45 @@ DRIVE = """async ([until, max]) => {
     buttons: card.hidden ? [] : [...card.querySelectorAll('button')].map((b) => b.textContent), guide: G.guide ? G.guide.name : null,
     missed: G.log.filter((x) => x.missed).length, said: G.messages.map((m) => m.text) };
 }""" % STEP
+
+# A run of three trips or more passes its first trip's track again later: each switch faced on the first trip thrown against
+# the route from 125-390 m before it leaves the ride off the route where it is, and thrown back puts it on it there, never
+# on a later trip (#1623). [the switch's metres along the record, how far before it, how far on the ride was put]
+LATER = """async () => {
+  const { runRoute, forward } = await import('/src/cityRun.js');
+  const { readRuns } = await import('/src/runCards.js');
+  const { Ways } = await import('/src/cityRuns.js');
+  const { FreeRide } = await import('/src/freeRide.js');
+  const j = async (n) => (await fetch('/data/' + n + '.json')).json();
+  const [routes, speeds, depots, truth] = await Promise.all(['city.routes', 'city.speeds', 'city.depots', 'truth'].map(j));
+  const g = window.ride.ride.graph, ways = forward(Ways, g, speeds.dir), length = window.ride.tram.length;
+  const day = await readRuns(await (await fetch('/data/tram.gtfs.zip')).arrayBuffer(), { ...truth.vehicleRuns, track: depots.stops }, null, { calls: true, ids: true });
+  const byShape = new Map(routes.routes.map((r) => [r.shape, r]));
+  let run = null;
+  for (const r of day.runs) { for (const v of r.vehicles) { if (v.trips.length < 3) continue; const a = runRoute(day, byShape, ways, v.trips[0]); if (!a.error && a.trips.length >= 3) { run = a; break; } } if (run) break; }
+  if (!run) return null;
+  window.ride.paused = true;
+  const out = { trips: run.trips.length, tried: 0, later: [], back: [] };
+  let at = 0;
+  for (const [i, [e, d, a, b]] of run.rec.edges.entries()) {
+    at += Math.abs(b - a);
+    const sw = i + 1 < run.rec.edges.length ? g.switchAt(2 * e + (d > 0 ? 1 : 0)) : null;
+    if (!sw || at < 450 || at > run.trips[0].s1) continue;
+    for (const dist of [125, 200, 300, 390]) {
+      const was = sw.set, R = new FreeRide(g, [], 1, { at: at - dist }, length, null, run.rec), n = R.nextSwitch(400);
+      const k = n && n.sw === sw && n.legs.length === 2 ? 1 - n.set : -1, s0 = R.line.s0;
+      if (k >= 0 && R.throwNext(k, 400, true) && R.left?.why === 'thrown') {
+        out.tried++;
+        R.rejoin();
+        if (R.following || R.line.s0 !== s0) out.later.push([Math.round(at), dist, Math.round(s0 - R.line.s0)]);
+        else { R.throwNext(1 - k, 400, true); R.rejoin(); if (!R.following || Math.abs(R.line.s0 - s0) > 0.01) out.back.push([Math.round(at), dist]); }
+      }
+      R.place.unlock();
+      if (sw.set !== was) sw.request(was, null);
+    }
+  }
+  return out;
+}"""
 
 # on the autopilot until a stop more is in the log
 SERVE = """async (max) => {
@@ -369,6 +409,9 @@ def main_test(base):
         pick = page.evaluate(PICK)
         print(json.dumps(pick))
         assert pick, "no vehicle of two trips chained to its last"
+        later = page.evaluate(LATER)
+        check(later and later["tried"] > 20 and not later["later"] and not later["back"],
+              f"a switch thrown far ahead on a run of several trips: not put on a later trip: {later}")
         # (seeded and at one traffic level: the run is loaded twice, and the second drive is to be the first's)
         run_url = f"{base}/index.html?line=city&trams=0&traffic=medium&seed=1&trip={pick['first']}&day={pick['date']}"
 

@@ -196,7 +196,8 @@ The dead-man pedal, when it is on in the menu, is `Shift` held.
 ### Signals
 
 - Prague tram signals (four lamps: three on top, one below): the two outer top lamps = stop; top middle +
-  bottom = go straight; top left/right + bottom = go left/right; a blinking GO aspect means it is ending.
+  bottom = go straight; top left/right + bottom = go left/right; a blinking GO aspect means it is ending. With a choice
+  in the menu (Gameplay) the call signal tells it instead: it blinks under a steady GO, as DPP's rule book D 1/2 has it.
 - The call signal below shows three LED bars (\ | /): the bar of the coming direction lights yellow once
   the tram is detected and blinks just before GO. Distant signals with a yellow "P" plate stand before
   signals hidden behind curves.
@@ -251,7 +252,8 @@ tram, dark glass is the game.
 - The right rear-view mirror (Z toggles) shows the side of the set and the doors, and nothing but the menus covers
   it. It grows with the window and keeps its field of view.
 - **Outside view** (V): the camera orbits the tram. Drag to turn and tilt it; the wheel or two fingers
-  zoom; a double click brings it back behind the tram.
+  zoom; a double click brings it back behind the tram. The leaves between the camera and the tram
+  are left out, so you see it in an avenue too.
 
 ### Traffic
 
@@ -333,10 +335,10 @@ overflow track is known too (the 18 at Vozovna Pankrác), it takes that one when
 and the trip and one the network covers opens the city's page; one of another built line opens its world, the rest say
 their route is not built yet. The other tabs hold the settings, kept on this device:
 
-- **Gameplay:** driving hints, autopilot, the dead-man pedal, automatic switches, obstacles, the weather, what is
-  on the rail, the light and the outdoor temperature. **Weather** is what you see; **On the rail** is what you drive on: by the
-  weather (the default), or dry, wet, wet with leaves, snow and ice in any weather. The rail and each change of it are
-  in the run's record, so Continue and a repeated run have the same one. **Light** goes by the game's clock and
+- **Gameplay:** driving hints, autopilot, the dead-man pedal, automatic switches, the end of GO on the call signal,
+  obstacles, the weather, what is on the rail, the light and the outdoor temperature. **Weather** is what you see;
+  **On the rail** is what you drive on: by the weather (the default), or dry, wet, wet with leaves, snow and ice in any
+  weather. The rail and each change of it are in the run's record, so Continue and a repeated run have the same one. **Light** goes by the game's clock and
   today's date, or the day you picked a run for (the default): in December dusk falls around four, and at about a
   quarter to five the street lamps, the windows and the Christmas lights come on; your headlights light the road
   and the rails too, the high beams (`Shift+L`) farther. To drive in daylight always, or always at night, pick day
@@ -372,16 +374,21 @@ In detail:
   first 15 seconds of driving with low traffic. Resolution and antialiasing stay the same.
 - Resolution stays at 100% by default. You can select 75%, 50% or automatic scaling when frames are slow.
   You can turn off antialiasing (the page reloads). The browser remembers both settings.
+- The drivers' signs in the city have their fixings and come in more kinds: section insulators, receivers of the radio
+  signal and signs added from photographs. The Graphics tab can turn them off; the game then shows the earlier boards.
 - The game needs a browser with WebGL 2; where there is none, the loading screen says what to try. When the browser
   takes the graphics card away during a ride (on a phone mostly for want of memory), the ride stops and a card offers
   Reload: in the city Continue then goes on with the ride, and a line game's menu is set to the same trip from the next
-  stop.
+  stop. Where the city's ride could not be saved (the browser's storage is full, say), the card tells you from what time
+  you will go on, or that the ride ends with the reload. After a wrong turn you go on from before it, and the card
+  says so.
 - **Experimental** (the menu's Graphics tab): unfinished drawing you can turn on: stop furniture, overhead line
-  supports, drivers' signs, low-floor trams and street lamps by day, with the Christmas lights on them. By day the
-  lamps and the lights show nothing yet, as the data on the lamps' types are missing; after dark the lamps always
-  stand. A line game has the stops and the supports only. A change reloads the page, and Continue brings back a ride
-  under way. The browser remembers them. An address with `gfx=` applies instead of them (`?gfx=stops,signs`; an
-  empty `?gfx=` turns on none), and a performance report says what was drawn with.
+  supports, low-floor trams and street lamps by day. The
+  lamps stand all over the city by their types, after dark without the choice too; from the first Sunday of
+  Advent to 6 January Christmas lights hang on some of their masts, by day and after dark. A line game has the
+  stops and the supports only. A change reloads the page, and Continue brings back a ride under way. The
+  browser remembers them. An address with `gfx=` applies instead of them (`?gfx=stops,supports`; an empty `?gfx=` turns
+  on none), and a performance report says what was drawn with.
 - Tram model: detailed and animated (a hybrid of "Tatra T3" by SimonStrikesBack, CC BY 4.0, and "Tatra T3"
   by Jakub Vaja (conflig), CC BY-NC 4.0, both on Sketchfab; CC BY-NC 4.0): its doors, collector, brake lamps
   and track-brake shoes follow the game, the second car of a set hangs on the coupling; detailed classic

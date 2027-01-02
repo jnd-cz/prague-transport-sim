@@ -49,7 +49,8 @@ may lie on the deck or on the street under it. Where the deck stands more than D
 `deck`) where data/truth.json's `deckPoints` says so, or where under the deck is the water or no surveyed surface
 (`open`: 792; src/terrain.js deckOver's rule for a line's own world, #1138); where the survey has a street under the
 deck too (`street`: 1,246) it keeps the ground's until the review set by rule and sample (tools/deck_points_review.py)
-calibrates a rule for it. Each decision is counted by the record's group (GROUPS).
+calibrates a rule for it. An answer that says `deck` holds under a lower deck too (#1638). Each decision is counted by
+the record's group (GROUPS).
 
 **A shelter's stop by name** (#1058): `name`, the timetable's name of its `stop` (data/city.stops.json), beside it,
 for the name on its fascia (src/platforms.js buildShelters): a tile has no line's platforms to look it up in.
@@ -364,15 +365,16 @@ class Decks:
                     self.cls0.append(a["c"])
         self.tree0 = shapely.STRtree(polys)
 
-    def over(self, x, y, gz):
+    def over(self, x, y, gz, said=None):
         """Per point: None, or (the deck's class, its height, `open` or `street`, its index in self.decks) where the highest
         deck holding the point stands more than DECK_OVER m over `gz`: `open` where under it the survey has the water or no
-        area, else `street`."""
+        area, else `street`. `said`: per point whether an answer puts it on the deck: then any height over `gz` will do
+        (a mast at Jiráskovo náměstí, (-722, -1226), 1.7 m under the upper sidewalk it stands on, #1638)."""
         import shapely
         x, y = np.asarray(x, float), np.asarray(y, float)
         out = [None] * len(x)
         cands = self.decks.candidates(x, y)
-        at = [i for i, c in enumerate(cands) if c and math.isfinite(gz[i]) and max(z for _, z in c) - gz[i] > DECK_OVER]
+        at = [i for i, c in enumerate(cands) if c and math.isfinite(gz[i]) and max(z for _, z in c) - gz[i] > (0 if said is not None and said[i] else DECK_OVER)]
         if not at:
             return out
         pi, gi = self.tree0.query(shapely.points(x[at], y[at]), predicate="within")
@@ -392,7 +394,7 @@ def on_decks(g, xy, z, decks, facts=None, log=None):
     (on, why, group)."""
     if decks is None or g["kind"] in NOT_ON_DECKS:
         return z, None
-    over = decks.over(xy[:, 0], xy[:, 1], z)
+    over = decks.over(xy[:, 0], xy[:, 1], z, [(facts or {}).get(i) == "deck" for i in g["id"]])
     if not any(over):
         return z, None
     z, on, grp = np.array(z, float), ["ground"] * len(z), GROUPS.get(g["kind"], "other")
@@ -586,18 +588,27 @@ def main():
         sys.exit(f"data/city.heights.json is of graph {heights.get('graph')}, data/tiles.json of {index.get('graph')}: python -P -E tools/rebuild.py")
     with open(os.path.join(ROOT, "data", "city.dtm.json"), encoding="utf-8") as f:
         areas = json.load(f)["areas"]
-    decks = Decks(areas)
     with open(os.path.join(ROOT, "data", "truth.json"), encoding="utf-8") as f:
-        facts = {x["id"]: x["on"] for x in json.load(f).get("deckPoints", {}).get("facts", []) if x.get("on")}
+        truth = json.load(f)
+        facts = {x["id"]: x["on"] for x in truth.get("deckPoints", {}).get("facts", []) if x.get("on")}
     import lamp_types
     import lamp_wires
+    import tile_decks
+    fitted = tile_decks.Decks(areas)
+    added = tile_decks.complete_walks(fitted, tile_decks.bridge_walks(truth))
+    profiles = tile_decks.bridge_profiles(truth, fitted)
+    del fitted
+    decks = Decks(areas + added)
     ground, walls = CityGround(index), lamp_wires.Walls(index)
-    lamps = lamp_types.of_city(features, areas=areas, walls=walls, ground=ground)   # (each street lamp's type, mast, way and wire: #1089)
+    lamp_types.of_city(features, areas=areas, walls=walls, ground=ground)   # (each street lamp's type, mast, way and wire: #1089)
+    del areas
     log = Counter()
     graph = _load("city.graph.json")
     wire = _load("city.wire.json")
     out = cut(features, ground, T, E0, N0, names, rails(heights), log, decks, facts, under_of(graph, wire),
               drawn_rails(heights, graph) if graph else None, wire_over(graph, wire) if graph and wire else None)
+    lamp_types.bridge_lamps(out, profiles)
+    lamps = lamp_types.tile_counts(out)
     air = lamp_wires.faults([r for groups in out.values() for r in lamp_wires.on_wires(groups)], walls)
     if air:
         sys.exit("wires of street lamps that hang in the air or run through a house (tools/lamp_wires.py):\n  " + "\n  ".join(air))

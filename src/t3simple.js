@@ -560,7 +560,7 @@ const SIDE_INDICATOR = { z: 3.05, h: 1.81 };
 const HEADLIGHT = { x: 0.54, h: 1.11 };
 const CORNER_LAMP = { housing: [0.98, 1.30], low: [0.99, 1.14], high: [1.17, 1.29], x: 0.93 };
 // the T3M's side display: in the upper part of the right side's second window from the front (the maintainer's photo of 8015)
-const SIDE_DISPLAY = { z: 2.29, h: 2.31, w: 1.05, hh: 0.33 };
+const SIDE_DISPLAY = { z: 2.29, h: 2.31, w: 1.05, hh: 0.18 };
 // the route box on the front cap: its corners square on a T3, rounded on a T3SUCS and round the T3M's display
 // (maintainer, 2026-11-10; 6892 and 7290: 0.49 x 0.30 m, the corners' radius 0.05 m); src/models.js draws it
 export const ROUTE_BOX = { w: 0.49, h: 0.30, r: 0.05 };

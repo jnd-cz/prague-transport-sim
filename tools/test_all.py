@@ -74,6 +74,7 @@ NEEDS = {
     "test_off_route.py": "data/tram.gtfs.zip",
     "test_skip_wait.py": "data/tram.gtfs.zip",
     "test_welcome.py": "data/tram.gtfs.zip",
+    "test_first_rides.py": "data/tram.gtfs.zip",
     "test_city_rules.py": "data/tram.gtfs.zip",
     "test_run_passengers.py": "data/tram.gtfs.zip",
     "test_run_crowd.py": "data/tram.gtfs.zip",
@@ -94,6 +95,7 @@ NEEDS = {
     "test_run_passes.py": "data/tram.gtfs.zip",
     "test_run_termini.py": "data/tram.gtfs.zip",
     "test_city_signals.py": "data/city.junctions.json",
+    "test_city_core.py": "data/city.plans.json",
     "test_city_track_signs.py": "data/city.limits.json",
 }
 

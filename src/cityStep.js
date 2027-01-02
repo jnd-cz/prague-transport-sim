@@ -21,7 +21,7 @@
 // derailment); 'level' { name } (the traffic lowered); 'taken' { ok } ("Take a ride" taken over, #1450) and 'lesson'
 // { prompt, state } ("First drive"'s prompt now, and how the lesson stands: src/lesson.js).
 // No three.js, no document, no storage and no wall clock (tools/test_city_step.py): the page gives `parts` (the frame's
-// timed parts, src/perf.js), `now` (a skipped wait's share of a frame) and `trafficClock` (a performance test's).
+// timed parts, src/perf.js) and `now` (a skipped wait's share of a frame).
 import { PANTO_FROM_FRONT } from './tram.js';
 import { Autopilot } from './autopilot.js';
 import { CAB } from './cabCommands.js';
@@ -85,8 +85,8 @@ export class CityStep {
   // a ride begins); served: a ride named by its platforms, no trip of a day its own
   constructor({ ride, tram, game, lists, junctions, trams, traffic, guide, run, line, radio, cab, events, clock, url, id, date, ways, alternative,
     touring = false, lesson = null, readLesson = null, served = false,
-    keeps = true, taping = false, parts = NO_PARTS, now = () => 0, trafficClock = () => null }) {
-    Object.assign(this, { ride, tram, game, lists, junctions, trams, traffic, guide, run, line, radio, cab, events, url, id, date, ways, alternative, touring, lesson, readLesson, served, keeps, taping, parts, now, trafficClock });
+    keeps = true, taping = false, parts = NO_PARTS, now = () => 0 }) {
+    Object.assign(this, { ride, tram, game, lists, junctions, trams, traffic, guide, run, line, radio, cab, events, url, id, date, ways, alternative, touring, lesson, readLesson, served, keeps, taping, parts, now });
     this.pilot = null;     // the autopilot driving, or null
     this.taken = false;    // "Take a ride": the player has taken over
     this.time = clock;     // the timetable's clock, s
@@ -97,6 +97,7 @@ export class CityStep {
     this.tapeH = 0;
     this.contacts = true;  // (false: Tab alone sets the switches, for the page's test)
     this.worked = [];      // (the contacts passed: { s, current }, for the page's test)
+    this.threw = 0;        // (the ride's throws by the one its contact made against the run's route, _work)
     this.lookedAt = -Infinity;
     this.aged = 0;         // s the messages have aged: the game's own steps
     // the frame's: the time owed, the s stepped in frames, when the ride was last kept; where our tram was before the last
@@ -210,8 +211,9 @@ export class CityStep {
     lists?.refresh();
     const w = this.contactAhead(), p0 = ride.s - PANTO_FROM_FRONT;
     // (the autopilot drives a run: src/autopilot.js on the ride's game, as src/run.js steps it on a line's; off the
-    // run's route it lets go)
-    if (this.pilot && !game.onRun) this._letGo();
+    // run's route it lets go; not before a switch its own contact threw the wrong way, which it has set back, once: _work, #1623)
+    if (game.putRight !== null && (!this.pilot || ride.left?.why !== 'thrown' || ride.s >= game.putRight || ride.thrown > this.threw)) game.putRight = null;
+    if (this.pilot && !game.onRun && game.putRight === null) this._letGo();
     P.begin('junctions'); this._junctions(h); P.end();
     P.begin('game');
     if (this.pilot && !game.paused && !game.finished) this.pilot.step(game, h);
@@ -232,7 +234,7 @@ export class CityStep {
     if (ev && game.sync()) this.event('route', { posts: false, track: true, turns: false });
     this.time += h;
     if (trams) { const q = ride.at(ride.s); P.begin('trams'); trams.step(this.time, q[0], q[1]); P.end(); }
-    if (traffic) { P.begin('traffic'); traffic.step(h, this.trafficClock()); P.end(); }
+    if (traffic) { P.begin('traffic'); traffic.step(h); P.end(); }
     if (this.run?.endAt && !this.stubSaid && ride.following && ride.line.s1 - ride.s < 800) { this.stubSaid = true; game.msg(t('run.stubEnd', { at: esc(this.run.endAt) }), 'warn', 12); }
     if (game.log.length !== this.logged) { this.logged = game.log.length; this._keep(); } // (the ride kept as the tram leaves each stop)
     if (this.touring && !this.taken && !this.pilot) this._taken();
@@ -263,7 +265,9 @@ export class CityStep {
     const { ride } = this, n = ride.nextSwitch(80);
     if (!n || Math.abs(n.s - w.s) > 1 || n.legs.length !== 2 || !!w.routeDiverging === current) return;
     if (this.game.radioLocked(n.sw)) return; // (a speed switch registered at its receiver is locked by radio: src/rideGame.js)
+    const was = ride.following;
     ride.throwNext(1 - n.set, 400, true); // (the contact sets its own switch alone)
+    if (this.pilot && was && ride.left?.why === 'thrown') { this.game.putRight = ride.left.at; this.threw = ride.thrown; }
   }
 
   // the route made again: its lists, the posts along it, the game's view of them and the frogs; true where something was

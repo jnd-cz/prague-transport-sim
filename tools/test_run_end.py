@@ -78,6 +78,27 @@ DRIVE = """async ([until, max]) => {
   return i;
 }""" % STEP
 
+# the same, something standing it with its collector about `short` m before the contact to coast under on a climb for 5 s, the
+# contact out of its sight until then, or it would stand further back (#1623); whether it passed it drawing current, whether the
+# ride left its run and the switch iron came out, and its end
+STOOD = """async ([short, max]) => {
+  const A = window.ride, G = A.game, T = G.tram;
+  const { Autopilot } = await import('/src/autopilot.js');
+  A.paused = true;
+  A.pilot = new Autopilot();
+  let at = null, ob = null, stood = 0, i = 0, left = false, irons = 0, out = false, from = null;
+  const contact = G.nextContact.bind(G);
+  for (; i < max && !G.ended && A.pilot; i++) {
+    const c = contact();
+    if (at === null && c?.required === 'straight' && G.profile.grade(c.contact - 5) > 0.05) { at = c.contact; G.nextContact = () => null; G.obstacles.push(ob = { type: 'parked', state: 'there', lat: 0, half: 0, s: at - short + T.s - T.panto + 5.8 }); }
+    if (ob && at - T.panto < short + 8 && T.v < 0.02 && (stood += %s) > 5) { from = at - T.panto; G.obstacles.splice(G.obstacles.indexOf(ob), 1); ob = null; G.nextContact = contact; }
+    A.step(%s);
+    left ||= A.ride.left?.why === 'thrown';
+    if (!!G.action?.driver !== out && (out = !out)) irons++;
+  }
+  return { steps: i, from, drawn: A.worked[0]?.current, left, irons, off: !!G.off, ended: G.ended, pilot: !!A.pilot };
+}""" % (STEP, STEP)
+
 STATE = """() => {
   const A = window.ride, G = A.game, q = (id) => document.getElementById(id), card = q('tripCard');
   return { paused: G.paused, derailed: G.derailed, ended: G.ended, finished: G.finished, onRun: G.onRun, v: A.tram.v, score: G.score,
@@ -208,6 +229,15 @@ def main_test(base):
         page.wait_for_function("() => window.ride.game.paused && document.getElementById('pausePanel').classList.contains('show')", timeout=10000)
         page.click("#btnToMenu")
         page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=10000)
+
+        # the last trip again, stood on the climb to Vozovna Kobylisy too close before the depot's contact to coast under it: the
+        # switch goes against the route, the autopilot has it set back with the switch iron, and the run ends as any (#1623)
+        run_page(page, base, pick["last"], pick["date"], pick["lastCall"])
+        r = page.evaluate(STOOD, [0.3, 40000])
+        print(json.dumps(r))
+        assert r["from"] is not None and r["from"] < 1, r
+        assert r["left"] and r["irons"] == 1 and not r["off"], r
+        assert r["ended"] and r["ended"]["why"] == "end", r
         browser.close()
     assert errors == [], errors
 

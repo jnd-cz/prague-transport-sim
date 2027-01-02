@@ -558,6 +558,14 @@ def main():
         page.wait_for_function("() => window.assetViewer?.facts().model")
         check("  a link opens the pack at its model", page.evaluate("() => { const m = window.assetViewer.facts().model; return [m.many.models[m.many.k].name, m.triangles]; }") == ["railing-glass--far", 42])
         page.goto("about:blank")
+        page.goto(origin + "/asset-viewer.html#pack=cars&model=estate--street")
+        page.wait_for_function("() => window.assetViewer?.facts().model?.many")
+        car = page.evaluate("() => window.assetViewer.facts().model")
+        models = car["many"]["models"]
+        check("the car pack opens the named level in metres", len(models) == 30
+              and models[car["many"]["k"]]["name"] == "estate--street"
+              and abs(car["max"][0] - car["min"][0] - 4.70) < .003, car["file"])
+        page.goto("about:blank")
         page.goto(origin + "/asset-viewer.html#model=head")
         page.wait_for_function("() => window.assetViewer")
         check("a link to a model of the visitor's own file asks for the file", "Choose the file it is in" in page.inner_text("#status") and "head" in page.inner_text("#status"), page.inner_text("#status"))

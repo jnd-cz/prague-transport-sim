@@ -41,7 +41,7 @@ export async function fetchGroundTiles(load, lineId) {
     if (!ir.ok) throw new Error(`no tiles to stream (data/tiles.json ${ir.status})`);
     const index = await ir.json(), g = index.layers.ground;
     const tiles = index.tiles.filter((t) => t.ground).map((t) => ({ name: t.name, e: t.e, n: t.n, bytes: t.ground.bytes, digest: t.ground.digest }));
-    return { layout: { tile: index.tile, origin: index.origin, unit: index.unit, classes: g.classes, draw: g.draw, area: g.area, tiles },
+    return { layout: { tile: index.tile, origin: index.origin, unit: index.unit, classes: g.classes, draw: g.draw, area: g.area, track: g.track, tiles },
       lineLayout: null, buffer: null, graph: index.graph, index };
   }
   const [jr, ir] = await Promise.all([load.get(`data/line${lineId}.ground.json`), load.get('data/tiles.json')]);
@@ -53,7 +53,7 @@ export async function fetchGroundTiles(load, lineId) {
     if (!c?.ground) throw new Error(`line ${lineId}: the city has no ground tile ${t.name} (data/tiles.json): python -P -E tools/rebuild.py`);
     return { name: t.name, e: t.e, n: t.n, bytes: c.ground.bytes, digest: c.ground.digest };
   });
-  const layout = { tile: index.tile, origin: index.origin, unit: index.unit, classes: g.classes, draw: g.draw, area: g.area, tiles };
+  const layout = { tile: index.tile, origin: index.origin, unit: index.unit, classes: g.classes, draw: g.draw, area: g.area, track: g.track, tiles };
   return { layout, lineLayout: line, buffer: null, graph: index.graph, index };
 }
 
@@ -92,7 +92,13 @@ class Pool {
     w.onmessage = ({ data }) => { const j = this.wait.get(data.id); if (!j) return; this.wait.delete(data.id); w.busy--; w.quiet = 0; j.res(data); };
     w.onerror = (e) => { e.preventDefault?.(); w.dead = true; if (w.busy) this.replace(w, e.message || 'its script did not come'); };
     w.postMessage({ init: this.init });
+    if (this.pattern) w.postMessage({ pattern: this.pattern });
     return w;
+  }
+  // the look the tiles' track pattern is laid out for from now on (src/trackPattern.js), told to each worker and to those hired later
+  lay(pattern) {
+    this.pattern = pattern;
+    for (const w of this.ws) if (!w.dead) w.postMessage({ pattern });
   }
   replace(w, why) {
     const i = this.ws.indexOf(w);
@@ -224,6 +230,7 @@ export class GroundTiles {
       if (r.coarse) this._coarse(key, r.coarse);
       if (r.meshes) {
         if (w) { w.back = performance.now(); w.work = r.times.decode + r.times.lookup + r.times.meshes; this.way.set(key, w); }
+        if (r.patterned) r.meshes.patterned = true; // (src/groundDraw.js attachGround)
         this.ready.push([key, r.meshes]);
       }
     });

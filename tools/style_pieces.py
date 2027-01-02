@@ -661,6 +661,8 @@ def cards(lines, root=ROOT, log=print):
             gone[i] = withdrawn(i, p, c, settled, style_second.look(two, rows) if settled != "ruling" else style_second.once(two, rows))
         elif why:
             c["info"] += " " + style_second.WHY[why][0].upper() + style_second.WHY[why][1:] + "."
+        if not settled and two and two.get("again"):
+            c["info"] += " " + style_second.READ_AGAIN + style_second.AGAIN[two["again"]] + "."
     asked, review = set(), os.path.join(root, "reports", "review")
     standing, back = standing_in(review), standing_in(review, settled=True)    # (what was settled and is not any more is asked again)
     unseen, dark = {i for i, q in zip(made, seen_twice) if not q[0] and q[1] == "unseen"}, []    # (asked in a set of their own, UNSEEN)
