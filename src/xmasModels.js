@@ -131,7 +131,7 @@ const DRAW = {
   },
   arc(n) {
     const k = n > 4 ? 4 : 2, one = curve([[0.42, 2.62], [0.16, 2.00], [0.06, 1.38], [0.16, 0.78], [0.46, 0.22]], k), two = curve([[0.88, 2.56], [0.40, 2.02], [0.13, 1.40], [0.34, 0.80], [0.82, 0.36]], k);
-    return { light: 'white', rope: [one, two, star(0.60, 1.46, 0.48, 0.22, 8, 90), ...[[0.50, 2.67, 0.18], [0.74, 2.14, 0.25], [0.80, 0.78, 0.25], [0.57, 0.17, 0.18]].flatMap(([x, y, r]) => spark(n, x, y, r, r * 0.5, 7, 78))], small: [beside(one, 0.07), beside(two, 0.07)] };
+    return { light: 'white', rope: [one, two, star(0.60, 1.46, 0.48, 0.22, 8, 90), ...[[0.50, 2.67, 0.18], [0.74, 2.14, 0.25], [0.80, 0.78, 0.25], [0.57, 0.17, 0.18, 90]].flatMap(([x, y, r, a = 78]) => spark(n, x, y, r, r * 0.5, 7, a))], small: [beside(one, 0.07), beside(two, 0.07)] };
   },
   trio(n) {
     const k = n > 4 ? 4 : 2, net = Array.from({ length: 30 }, (_, i) => { const a = i * 137.5 * RAD, r = 0.25 * Math.sqrt((i + 0.5) / 30); return [0.46 + r * Math.cos(a), 0.92 + r * Math.sin(a)]; });
