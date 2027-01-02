@@ -833,7 +833,8 @@ export class Traffic {
       return r;
     };
     const paths = [C.connectors, C.joins].filter(Boolean);
-    // (a path's knots, `k` [path, x, y, ix, iy, ox, oy, ...]: a way back round an island's end, #1223)
+    // (a path's knots, `k` [path, x, y, ix, iy, ox, oy, ...]: a way back round an island's end,
+    // #1223, or a way led round a kerb or an island, #1505)
     this.cityKnots = new Map(paths.map((P) => [P, new Map((P.k || []).map((k) => [k[0], k]))]));
     // (which end of each lane a path runs between: bit 1 the first lane's end at its edge's b, bit 2 the next lane's; a
     // file without the curves: by the lanes' directions)
@@ -1025,7 +1026,7 @@ export class Traffic {
 
   // the city's path from lane a to lane b (its out { to, i, list }) as a connector's path, from p0 (a's end) to p1 (b's
   // start): the file's cubic by its two handles (dm from the two ends); a file without them, tangent to both lanes a third
-  // of the chord long (the old connector's curve). A path with knots (a way back round an island's end): the cubic pieces
+  // of the chord long (the old connector's curve). A path with knots (led round an island or a kerb): the cubic pieces
   // from a's end through them to b's start, each knot's handles into it and out of it in dm, the file's two handles the
   // first piece's and the last's (src/cityOverlay.js draws them so)
   _cityConnector(a, out, p0, p1) {

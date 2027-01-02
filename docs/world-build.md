@@ -218,6 +218,10 @@ place (#729).
 For an authorized batch, the rebuild owner runs `python -I tools/snapshot.py data-publish --note "…"`,
 verifies the store and commits `data/MANIFEST.json`. Local experiments stay unpublished.
 
+Before publishing new lanes the owner runs `python -P -E tools/junction_paths.py` (4 min, a core): it fails where more
+car paths through the junctions run over a kerb, an island or a platform than in main's published file (#1505).
+`tools/test_junction_paths.py` runs the same check wherever `data/city.lanes.json` is not a published one.
+
 ## A line's route
 
 With `--then`, the route is not taken from the OSM relations (they describe the regular route, not

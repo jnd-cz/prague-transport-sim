@@ -38,6 +38,9 @@ import check_runs  # noqa: E402
 # an exclusive turn, whole or `-k` (#1336, the user: page tests failed or timed out beside a compare or a rebuild, and
 # passed alone): only the tests without a browser share the machine.
 SHARED = {"python": {"gb": 3, "cores": 2}}
+# A file that holds a data file to main's published one where it was built here, and the GB its run takes then (#1505: 7.1
+# measured; within 3 its watch ended the whole run).
+MEASURES = {"test_junction_paths.py": ("city.lanes.json", 9)}
 # 101 and 103 minutes on the development PC (#1441). Separate turn for real-time measurements.
 EXPECT = {"python": 540, "functional": 6120, "smoke": 80, "timings": 300}
 PAGE_BUDGET = 120  # Report slow files even if they pass. Never shorten their timeout.
@@ -185,6 +188,17 @@ def groups(rows, suite):
         yield "python", rows
 
 
+def share_of(group, batch=None):
+    """What a group's shared turn takes (None: its turn is not shared): more where one of the batch's files will measure data
+    built here (MEASURES)."""
+    share = SHARED.get(group)
+    needs = [MEASURES[name] for name, _, _ in batch or () if name in MEASURES] if share else []
+    if not needs:
+        return share
+    from data_reference import unpublished
+    return {**share, "gb": max([share["gb"], *(gb for data, gb in needs if unpublished(ROOT, data))])}
+
+
 def turn(group, whole, batch=None, pattern=None):
     """The heavy turn a group's batch runs in. With a page test in it (a browser test; `batch` None: the whole group's),
     alone (#1336), whole or `-k`; without one, the python group's shared turn when whole, none for a `-k` run. Inside
@@ -212,7 +226,7 @@ def turn(group, whole, batch=None, pattern=None):
     # Keep the existing daytime exception for the full functional browser run (#1019).
     kind = {"python": "test_all.py", "functional": "test_all.py --browser --functional",
             "smoke": "test_all.py --smoke", "timings": "test_all.py --timings"}[group]
-    return HeavyJob(f"test_all {group}", share=SHARED.get(group), expect=EXPECT[group], kind=kind)
+    return HeavyJob(f"test_all {group}", share=share_of(group, batch), expect=EXPECT[group], kind=kind)
 
 
 # These short modes are followed by the full test when proving the change (#1385).
@@ -300,7 +314,7 @@ def worker_count(job, rows, group, jobs):
     if free < 8 or room["gb"] < 6 or room["cores"] < 2:
         print("Keeping one Python worker: need two cores and 6 GB beyond the reserve")
         return 1
-    job.claim(gb=6, cores=2)
+    job.claim(gb=max(6, share_of("python", rows)["gb"]), cores=2)
     print("Two Python workers for independent suites", flush=True)
     return 2
 
