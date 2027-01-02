@@ -146,6 +146,8 @@ what it says of itself, and the section of the developer guides that tells more.
 - `lamp_wires.py` (-P -E): Which of the archive's lamps hang on a wire across the street, and which would stand as a column in the roadway (#1089).
 - `lane_marks.py` (-P -E): The painted lines along the city's streets, read from IPR's orthophoto (#556): what tools/carria… · docs/review.md › Loops and lanes
 - `lane_reach.py` (-P -E): Which turns the city's cars can reach from the lane they are in (#1508): counted in the lane gra… · docs/testing.md › Traffic scenes
+- `lane_ribbons.py` (-P -E): A place's lanes as ribbons of their width on the orthophoto (#1681), one build beside another:… · docs/review.md › Loops and lanes
+- `lane_trace.py` (-P -E): A trial of lanes made as the space between continuous lines (#1681): the survey's kerb and the p… · docs/review.md › Loops and lanes
 - `lane_turns.py` (-P -E, browser): The turns the cars make on a city route, without and with their lane changes before a j… · docs/testing.md › Traffic scenes
 - `layer_keys.py` (-P -E): A tile's layers keyed by tile (#1243): what a tile's objects read, kept with the layers' files it built, so… · DATA.md › Publishing
 - `line_heights.py` (-P -E): Top-of-rail heights for the game (#197): one vertical profile per track of the network… · docs/heavy-jobs.md › Choose a queue turn
