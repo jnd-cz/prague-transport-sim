@@ -14,7 +14,7 @@ The simulator uses plain ES modules and Three.js. Serve the checkout directly.
 | Ship a version or maintain the test site | [Deployment](docs/deployment.md) · [The closed alpha](docs/deployment.md#the-closed-alpha) · [Timetable archive](docs/deployment.md#timetable-archive) |
 | Understand the design and plan | [Roadmap](ROADMAP.md) · [Architecture](docs/architecture.md) · [Decisions](docs/decisions/) · [Data quirks](docs/knowledge.md) · [One game: the line game's end](docs/one-game.md) · [Where the rules came from](docs/working-rules.md) |
 | Check player documentation | [Czech](README.md) · [English](README.en.md) |
-| Write an issue, a PR, a report or a note to a session | [Plain language](docs/plain-language.md) |
+| Write an issue, a PR, a report or a note to a session | [Plain language](docs/plain-language.md) · [Forms](#forms) |
 
 ## Contents
 
@@ -25,6 +25,7 @@ The simulator uses plain ES modules and Three.js. Serve the checkout directly.
 - [Page checks and tests](#page-checks-and-tests): [Reproduce a problem](#reproduce-a-problem)
 - [Build or refresh data](#build-or-refresh-data)
 - [Prepare a PR](#prepare-a-pr): [Stacked work](#stacked-work) · [Merging](#merging)
+- [Forms](#forms): [The PR description](#the-pr-description) · [A data batch report](#a-data-batch-report) · [A hand-over note](#a-hand-over-note)
 - [Prepare a release](#prepare-a-release): [Package submissions](#package-submissions) · [Sound packs' files](#sound-packs-files)
 - [Back up the machine](#back-up-the-machine)
 - [Maintain the guides](#maintain-the-guides)
@@ -87,16 +88,30 @@ python -I tools/session.py start N
 ```
 
 Replace N with the issue number. Codex adds `--agent codex`: the label defaults to `agent:claude`.
-Run the board before creating a worktree. Check file clashes,
-dependencies, lane capacity, the rebuild owner and jobs in progress. Switch to the worktree the tool prints.
+Run the board before creating a worktree. Check file clashes, dependencies, the lane's limit,
+the holder of the `rebuild` label and jobs in progress. Switch to the worktree the tool prints.
 For existing work, `git worktree list` and `git branch --list "N-*"` locate earlier sessions.
 `session.py start` refuses an existing issue branch or worktree.
 
+Each issue belongs to a lane, and a lane takes only so many sessions at once:
+
+| Lane | Work |
+|---|---|
+| world | Sources, build, ground, track drawing and review sets. Only the holder of the `rebuild` label publishes |
+| sim | Driving, physics, traffic, walkers and rules |
+| assets | Models, sound, rendering, interface and frame time |
+| tooling | Tests, CI, queue, deployment and documentation |
+
+The board reads each lane's limit from `tools/board.py` (`LIMITS`). Use GitHub blocked-by links for dependencies.
+Use `python -I tools/board.py --questions` to see decisions waiting on the maintainer.
+Claude Code's `/issue`, `/regress` and `/housekeeping` automate parts of this workflow.
+See [housekeeping](docs/housekeeping.md) for the periodic review.
+
 ### Signing an issue
 
-The maintainer talks to sessions in their chats and must find the right one (#1473). So a session says which chat it
-is, once its worktree exists, and the overview page lists it with its issue, PR and stage and names it beside its
-PR's questions:
+The maintainer talks to sessions in their chats and must find the right one (#1473). So the overview page lists each
+chat with its issue, PR and stage, and names it beside its PR's questions. For that, a session says which chat it is,
+once its worktree exists:
 
 ```
 python -I tools/session.py claim N --title "the chat's title as its app shows it" --link LINK
@@ -107,11 +122,11 @@ python -I tools/session.py claim N --waits "the night's five-line comparison"
 - A CLI session on a host gives the command that resumes it instead: `--resume "claude --resume ID"`,
   `--resume "codex resume ID"`.
 - `--waits` says in a few words what the session waits for when it stops; `--waits ""` takes it off.
-- A session that works on several issues signs each. `--branch N-...` where an issue has two branches.
+- A session that works on several issues signs each. Where an issue has two branches, it adds `--branch N-...`.
 - The claim is a small file in the machine's sessions folder (`$TRAM_SESSIONS`, else beside the data cache), not in
   git and not on GitHub. `finish` and `merge` take it away. `python -I tools/session.py claims` prints them all.
 
-The stage is not said by the session: the overview reads it from the PR's open questions, its ready mark, the heavy
+The session does not say its stage: the overview reads it from the PR's open questions, its ready mark, the heavy
 queue and the last activity. A question leaves the maintainer's queue when its line in the PR begins "Answered" or is
 struck through.
 
@@ -124,9 +139,10 @@ python -I tools/session.py tell N "The maintainer, 2026-12-21: keep the two star
 python -I tools/session.py tell N "PR #M changes src/hud.js too: keep your edits there small." --kind fyi
 ```
 
-It posts a comment on N's open PR (on the issue where it has none), marked as a note for N's session, from the chat
-that sent it. Kinds: `answer`, `handoff`, `question`, `review` (a request for one), `job`, `fyi`. Quote the
-maintainer's words where the words matter. Never pass on a merge word: it counts only in the chat he types it in.
+The command posts a comment on N's open PR (on the issue where it has none), marked as a note for N's session, from
+the chat that sent it. The kinds are `answer`, `handoff`, `question`, `review` (a request for one), `job` and `fyi`.
+A hand-over has [its form](#a-hand-over-note). Quote the maintainer's words where the words matter.
+Never pass on a merge word: it counts only in the chat he types it in.
 
 A session that stops while something is open starts this in the background, as its last step:
 
@@ -134,24 +150,12 @@ A session that stops while something is open starts this in the background, as i
 python -I tools/session.py wait N
 ```
 
-It asks GitHub every two minutes and costs no model's turn. When a note for N arrives, or the maintainer comments on
-the issue or its PR, it prints what was said and ends, and the harness gives the session its next turn (the Claude
-desktop app and Claude Code do so when a background command ends; in a harness that does not, read the notes at the
-next start: `gh pr view M --comments`). A session is woken at most once in 30 minutes and 12 times a day. The wait
-ends with the app: after a restart, start it again. A session whose own heavy job runs in the background is woken by
-that job's end already.
-
-| Lane | Work |
-|---|---|
-| world | Sources, build, ground, track drawing and review sets. Only the rebuild holder publishes |
-| sim | Driving, physics, traffic, walkers and rules |
-| assets | Models, sound, rendering, interface and frame time |
-| tooling | Tests, CI, queue, deployment and documentation |
-
-The board reads capacity from `tools/board.py` (`LIMITS`). Use GitHub blocked-by links for dependencies.
-Use `python -I tools/board.py --questions` to see decisions waiting on the maintainer.
-Claude Code's `/issue`, `/regress` and `/housekeeping` automate parts of this workflow.
-See [housekeeping](docs/housekeeping.md) for the periodic review.
+The command asks GitHub every two minutes and costs no model's turn. When a note for N arrives, or the maintainer
+comments on the issue or its PR, it prints what was said and ends. The harness then gives the session its next turn:
+the Claude desktop app and Claude Code do so when a background command ends. In a harness that does not, read the
+notes at the next start: `gh pr view M --comments`. A session is woken at most once in 30 minutes and 12 times a day.
+The wait ends with the app: after a restart, start it again. A session whose own heavy job runs in the background is
+woken by that job's end already.
 
 ## Page checks and tests
 
@@ -211,7 +215,8 @@ For answers from the maintainer see [review cards](docs/review.md#review-finding
 
 ## Prepare a PR
 
-Run the selected checks and `git diff --check`. The lint version lives in [.github/workflows/tests.yml](.github/workflows/tests.yml).
+Run the checks that `tools/tiers.py` selects and `git diff --check`. The lint version lives in [.github/workflows/tests.yml](.github/workflows/tests.yml).
+Write the description by [its form](#the-pr-description).
 Keep the PR verdict and before/after evidence current. Describe skipped checks and remaining issue criteria.
 Use the exact issue keywords from [the branch rules](AGENTS.md#branches-and-review).
 Keep unattended work in draft with dated progress comments. See [pictures in a PR](docs/review.md#pictures-in-a-pr)
@@ -224,27 +229,93 @@ gh pr checks PR
 
 ### Stacked work
 
-Branch from the required parent and target that branch with `gh pr create --base PARENT`.
+A stacked branch, the child, is cut from another open branch, its parent, and not from main.
+Branch from the parent the work needs and target that branch with `gh pr create --base PARENT`.
 Before deleting a parent branch, move every open child to main with `gh pr edit PR --base main`.
-The session tool refuses to merge a parent with outstanding children (#745).
+`session.py merge` refuses to merge a parent with outstanding children (#745).
 
-After the parent squash lands, merge the new main into each child. Resolve conflicts against the original
-child diff and check that unrelated changes on main survive. Push normally and recheck CI.
+After the parent is squash-merged, merge the new main into each child. Resolve conflicts against the original
+child diff and check that unrelated changes on main survive. Push without force and recheck CI.
 For multiple branches of one issue, select the exact branch at merge time with `--branch N-short-name`.
 
 ### Merging
 
-Only after explicit approval, check the intended PR and its worktree. Save ignored test journals worth keeping
-outside that worktree before cleanup. Check changed and untracked files with `git status --short`.
+Start only after explicit approval ([the merge rule](AGENTS.md#branches-and-review)). Check the intended PR and its
+worktree. Before the cleanup, copy out of that worktree the ignored test journals worth keeping.
+Check changed and untracked files with `git status --short`.
 
 ```bash
 python -I tools/session.py merge N
 ```
 
-The session tool checks mergeability and reported checks, marks a draft ready, squash-merges, removes the
+The command checks mergeability and reported checks, marks a draft ready, squash-merges, removes the
 worktree and branches, and drops the agent label after the last branch. Verify the merged SHA and local
 fast-forward. If GitHub accepted the merge but cleanup stopped, confirm the merged state and inspect the
 worktree before `python -I tools/session.py finish N`. Avoid direct branch deletion (#751, #752).
+
+## Forms
+
+Three texts keep the same parts in the same order, so that a reader finds each part in its place.
+Write them in [plain language](docs/plain-language.md). The headings in quotes are written as they stand here.
+
+### The PR description
+
+The maintainer reads it on a phone and decides by it. Someone months later looks up in it what was measured.
+
+| Part, in this order | What stands there |
+|---|---|
+| The verdict | One bold paragraph that stands alone: the state of the work, the main figures before and after, what is not done or not explained, and whether a question waits |
+| `Closes #N` or `Part of #N` | Alone on its line, by [the branch rules](AGENTS.md#branches-and-review) |
+| "What is here" | Each change in a line: the rule, tool or file, and what it does now |
+| Sections of the work's own | The evidence: figures before and after by line, with the commit and the data they were measured on. Rebuilt data changes by line |
+| "Checks" | A table of each check and its result: the command, the commit and data it ran on, what passed, failed or was skipped. What was not run is a row too |
+| "Questions for the user" | Numbered, one decision each, with your recommendation and its cost. The first line of each says the whole question |
+| "Remaining" | What is left of the issue's criteria. With `Part of #N` it is required |
+
+- **Leave out** the way you got there, progress notes (they go in dated comments) and what the diff says already.
+  Keep a dead end that would cost the next session time, in a line.
+- **Put behind a folded block or a link** what only some readers need: a table per line, a log, a long list.
+- **The overview counts each list item under "Questions for the user" as an open question.** With no question,
+  write "None." as a sentence. Begin an answered question's line with "Answered".
+
+### A data batch report
+
+It is the description of the batch's PR, with parts of its own. The maintainer decides by it whether the data
+is published. The next batch's session reads in it what it inherits.
+
+| Part, in this order | What stands there |
+|---|---|
+| The verdict | Published or not, and on whose word, quoted with its date. The commit, the machine and the night of the rebuild, the snapshot of `raw/`, what is clean and what is not |
+| `Part of #N` | The batch's issue |
+| "What the batch holds" | A table of each PR and what it changes in the data, with its figures before and after. Then how many built files differ from the data before |
+| "Known defects in this data" | A table: the defect, where (line and coordinates), against the data before (better, worse, new), what mends it. Then those carried over, in a line each |
+| "Rebuild" | The machine, the command, the start, the duration and the exit code. The table of each line against its limits |
+| "Checks" | The data and commit checked and what they are compared with. Then the table of each check and its result |
+| Under "Checks" | Every move of a seedless check with its reason. Every penalty, stuck or unfinished run and every mean outside the seeds' spread with its reason |
+| "Questions for the user" | As in a PR |
+| "Remaining" | What goes to the next batch |
+
+- **Leave out** a table of seeds that are all the same as main's: one line says so.
+- **Leave out** how a move was traced. Give its reason and link the comment that holds the evidence.
+- **Leave out** what the batch's PRs say of their own rules. Name the PR.
+
+### A hand-over note
+
+A session in another chat or on another machine takes the work over. It starts without your conversation, reads
+every word as written and may act at once. Post the note as a comment on the PR it hands over. To another
+issue's session it goes [as a note](#notes-to-a-session-and-waiting-for-them) of the kind `handoff`.
+
+| Part, in this order | What stands there |
+|---|---|
+| The first line | In bold: the date and time, "Hand-over", each issue or PR with its commit, the state in one sentence, what is still open and any deadline |
+| "Checked on `<commit>`" | What was checked and how, each with its result |
+| "Not checked" | What was not run or not looked at, so that nobody takes it as done |
+| "Steps" | Numbered, one action in a step: the command as typed, each file with its bytes and SHA-256, the figures to expect, what must not be done |
+| "Only on this machine" | What exists nowhere else, its size, and whether the work needs it |
+
+- **Leave out** the story of the session and what the PR's description says already: link it.
+- **Never point to what only your chat holds**, such as "the earlier run". Name the commit, the file and the command.
+- **Never pass on a merge word.** Say that the merge waits for the maintainer's own word.
 
 ## Prepare a release
 
@@ -326,8 +397,8 @@ from the destination (a damaged local one is set aside, not removed).
 
 Keep shared rules in [AGENTS.md](AGENTS.md) and each procedure in its task reference. Link to the tool
 that defines a threshold or selection. Keep the Czech and English player guides in sync.
-The game's Help shows what stands between `<!-- help -->` and `<!-- /help -->` in them (`src/help.js`),
-which renders only the Markdown those files use.
+The game's Help shows what stands between `<!-- help -->` and `<!-- /help -->` in them.
+`src/help.js` renders only the Markdown those files use.
 Add new developer references to `tools/tools_index.py` so tool lookup and link checks cover them.
 A new or changed rule gets its row in [where the rules came from](docs/working-rules.md).
 Housekeeping reads the [known failures](docs/known-failures.md) table (`tools/repo_health.py`): keep its
