@@ -111,7 +111,7 @@ KINDS = [
                  "src/pedals.js", "src/pedalMenu.js",
                  "src/localFiles.js", "src/packagesMenu.js", "src/menu.js", "src/keys.js", "src/report.js", "src/deployState.js", "src/debugOverlay.js", "src/inspect.js",
                  "src/provenance.js", "src/buildId.js", "src/main.js", "src/compileAhead.js", "src/boot.js", "src/announceMenu.js", "src/cameras.js", "src/input.js", "src/cabCommands.js", "src/perfTest.js", "src/perfReport.js", "src/perfStrip.js",
-                 "src/vehicleMenu.js", "src/lineFiles.js", "index.html", "app.webmanifest", "assets/*",
+                 "src/vehicleMenu.js", "src/lineFiles.js", "index.html", "app.webmanifest", "assets/*", "lib/*",
                  "src/trafficView.js", "src/streetLights.js", "tools/test_street_lights.py", "src/cars.js",
                  "src/carTypes.js", "src/passengerView.js", "src/mintPeople.js", "tools/frametime.py", "tools/drawcost.py", "tools/bench/drawcost.js", "tools/shot.py",
                  # (the timetable's trams' types: tools/test_tram_models.py, tools/test_city_tram_types.py, #1520)
@@ -515,7 +515,7 @@ def quick_plan(paths, base="origin/main", root=ROOT):
     available = {t for t in os.listdir(os.path.join(root, "tools")) if re.fullmatch(r"test_\w+\.py", t)
                  and t != "test_all.py"}
     tests, reasons = set(), []
-    broad = set(found.get("unplaced", [])) | set(found.get("loading", [])) | SHARED.intersection(paths)
+    broad = set(found.get("unplaced", [])) | set(found.get("loading", [])) | SHARED.intersection(paths) | {p for p in paths if p.startswith("lib/")}
     for path in paths:
         selected = set(tests_of([path], root))
         if path.startswith("src/") and path.endswith(".js"):
@@ -529,7 +529,7 @@ def quick_plan(paths, base="origin/main", root=ROOT):
             reasons.append(f"{path} -> {', '.join(sorted(selected))}")
         elif path in found.get("tool", []):
             broad.add(path)  # a tool with no identifiable checks
-    smoke = any(p.startswith(("src/", "assets/")) or p in ("index.html", "app.webmanifest") for p in paths)
+    smoke = any(p.startswith(("src/", "assets/", "lib/")) or p in ("index.html", "app.webmanifest") for p in paths)
     if smoke:
         reasons.append("Game change -> line and city smoke drives")
     if broad:

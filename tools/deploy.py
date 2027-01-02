@@ -103,6 +103,7 @@ CONFIG = os.path.join(ROOT, "deploy.local.json")
 MANIFEST = ".deploy-manifest.json"
 # the data heavy packs, served compressed, to the smallest size (#275; docs/knowledge.md, The test host)
 PACKED_DIRS, PACKED_TYPES = ("data/", "assets/"), (".json", ".bin", ".glb", ".gltf")
+PACKED_LIB = "lib/"  # (and the scripts of three.js: they change with its version alone, #1682)
 PACKED_SUFFIX = ".brotli"  # (not .br: the host's Apache takes that for the Breton language)
 TIMETABLE_INPUTS = {"data/truth.json": "vehicleRuns", "data/city.depots.json": "stops"}
 HTACCESS = """# tools/deploy.py: every request for <name> gets <name>.brotli where present, including PHP's two JSON inputs;
@@ -188,7 +189,7 @@ def data_matches(root=ROOT):
 
 
 def packed(rel):
-    return rel.startswith(PACKED_DIRS) and rel.endswith(PACKED_TYPES)
+    return rel.startswith(PACKED_DIRS) and rel.endswith(PACKED_TYPES) or rel.startswith(PACKED_LIB) and rel.endswith(".js")
 
 
 def pack(rels):
@@ -347,7 +348,7 @@ def order(rel):
     """Data and assets first, the code after them, the page and its version last: a visitor during the
     upload gets the old page or a complete new one, apart from the files of one part."""
     top = rel.split("/")[0]
-    return ({"data": 0, "assets": 1, "reports": 2, "src": 3}.get(top, 4), rel in ("index.html", "version.json"), rel)
+    return ({"data": 0, "lib": 0, "assets": 1, "reports": 2, "src": 3}.get(top, 4), rel in ("index.html", "version.json"), rel)
 
 
 def plan(local, remote):

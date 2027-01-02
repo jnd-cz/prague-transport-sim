@@ -399,9 +399,9 @@ class DeployTest(unittest.TestCase):
         self.assertNotIn("src/old.js", json.load(open(man)))
 
     def test_the_data_heavy_packs_go_up_only_compressed(self):
-        for rel in ("data/line17.bld.bin", "data/line17.json", "data/MANIFEST.json", "assets/t3/t3.bin", "assets/t3/t3.gltf", "assets/t3h/t3h.glb"):
+        for rel in ("data/line17.bld.bin", "data/line17.json", "data/MANIFEST.json", "assets/t3/t3.bin", "assets/t3/t3.gltf", "assets/t3h/t3h.glb", "lib/three-0.188.0/build/three.core.js"):
             self.assertTrue(deploy.packed(rel), rel)
-        for rel in ("index.html", "reviews.html", "src/main.js", "README.md", "assets/t3/t3_color.jpg", "assets/t3/LICENCE.txt", "reports/review/a.json", "version.json"):
+        for rel in ("index.html", "reviews.html", "src/main.js", "README.md", "assets/t3/t3_color.jpg", "assets/t3/LICENCE.txt", "reports/review/a.json", "version.json", "lib/three-0.188.0/LICENSE", "viewer/lib/three-0.188.0/build/three.core.js"):
             self.assertFalse(deploy.packed(rel), rel)
         self.run_deploy()
         self.assertTrue(os.path.exists(os.path.join(self.server, "data", "MANIFEST.json.brotli")))

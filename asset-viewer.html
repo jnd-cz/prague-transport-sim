@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <!-- The asset viewer (#726, src/assetViewer.js): a contributor's model beside the game's own, no city loaded. The model
-     comes from the visitor's disk and stays in the page: the policy lets it ask only this site and three.js's, refuses every
+     comes from the visitor's disk and stays in the page: the policy lets it ask only this site, refuses every
      kind of content it does not name, and the importmap is index.html's (tools/test_csp.py holds both). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/three@0.188.0/ 'sha256-WuiQfPZa/J1hRZyihfkNgvJ5u5Y9YHbgZtzJJ7V768Q='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-HgbA7ta9ZbFhyZSEXoj8cT/l/Rth4oOF0LH2It6mGag='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/icon-32.png">
@@ -81,13 +81,13 @@
   <footer id="about" class="dim"><p data-say="stays"></p><p><span id="version"></span> · <a id="licence" target="_blank" rel="noopener" data-say="about.licence"></a> · <a id="source" target="_blank" rel="noopener" data-say="about.source"></a> · <a id="game" href="./" data-say="about.game"></a></p></footer>
 </div>
 <script type="importmap">
-{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/" },
+{ "imports": { "three": "./lib/three-0.188.0/build/three.module.js", "three/addons/": "./lib/three-0.188.0/examples/jsm/" },
   "integrity": {
-    "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js": "sha384-9vh2m9jxTBz7Nzrn3F+w6G9U6cEKYWz38+lP7eUnwU1v/P+0IOKINWHo2k8Q4SnX",
-    "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.core.js": "sha384-VLRUfTdVxHZhG/FAIK9aHlL1CRYMWaGD5M8ifi/oH8xU4OLsSkV+BmRK97htvynD",
-    "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/loaders/GLTFLoader.js": "sha384-K9NJDXbqsc0eNF4aM7pRZbnfuDCdqFY2ks2a5S1xPVR/vz4n+EPRhOF4K4+V352r",
-    "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/utils/BufferGeometryUtils.js": "sha384-65p+GPQcBt/f6G9qP+LWQ5IX0YnfcR8fYP/cmA/jfQZdLl4vyNHljgic0CpKDABy",
-    "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/utils/SkeletonUtils.js": "sha384-Pozn8j5+YFr3ak8Pm90ayqDrGYn/DV7vVs/YIIqzJhzeJT0LQksoS1fZQ5lfsYlw"
+    "./lib/three-0.188.0/build/three.module.js": "sha384-kpr3QEh3zBB1JNRR3Gw6ivsRaHFnU6x5SBj7N0Pu3WQQp2BBy+C6pUvpRFEmHj41",
+    "./lib/three-0.188.0/build/three.core.js": "sha384-/G9KyhRndq5peZHkugkg7ilFZtpCWJ+pcSqJV3w6O25tUsZpFYX6tZVuEXKSKZGh",
+    "./lib/three-0.188.0/examples/jsm/loaders/GLTFLoader.js": "sha384-UXZLiJgS5D1o8n73JwcBxo93Riw4ikSNav1JfKUP/bIfWIV+eg/JUYBowPW1p2Yf",
+    "./lib/three-0.188.0/examples/jsm/utils/BufferGeometryUtils.js": "sha384-AqbtnpyrEmKzlnzuLHd/b5LTrRccQTjbiE4IDPl1pShZPoT+/IOfJ3cTAo+vjIUY",
+    "./lib/three-0.188.0/examples/jsm/utils/SkeletonUtils.js": "sha384-Bw4J/3CLfB9WXm4rjQHAkEzk1Y112aQP6AEMpUqxuFp+P1RamAbknI3RKXnjixuV"
   } }
 </script>
 <script type="module" src="src/assetViewer.js"></script>

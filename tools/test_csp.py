@@ -2,8 +2,8 @@
 """The pages' Content-Security-Policy (#713): index.html (the game, its review mode and the package installer),
 overview.html, reviews.html and asset-viewer.html. Without a browser: each page has one policy before anything it loads, no inline code but
 index.html's importmap, whose sha256 the policy names (a changed map needs its hash changed), and no handler attributes;
-the importmap's three.js is the policy's version, with an integrity hash for each file it names and for each three.js
-file a module of src/ imports (#1006).
+no page's scripts come from another host; the importmap's three.js is ours (lib/, tools/three_files.py, #1682), with an integrity
+hash for each file it names and for each three.js file a module of src/ imports (#1006).
 In a browser: the game loads a line, starts a run and opens the packages' menu, review mode opens at a place, and the two
 review pages and the asset viewer load, each with no violation of its policy; a script put into the page is refused (the policy holds). Every three.js file the
 game and review mode load has a hash in the importmap, the hash of the bytes that came; a page whose hash of three.js is
@@ -28,6 +28,7 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gpu  # noqa: E402
 import serve  # noqa: E402
+import three_files  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGES = ["index.html", "overview.html", "reviews.html", "pano.html", "asset-viewer.html"]
@@ -37,7 +38,7 @@ TIGHT = {"asset-viewer.html": ("default-src 'none'", "object-src 'none'", "base-
 POLICY = re.compile(r'<meta http-equiv="Content-Security-Policy" content="([^"]*)">')
 LINE = 17
 MAP = re.compile(r'<script type="importmap">(.*?)</script>', re.S)
-CDN = "https://cdn.jsdelivr.net/npm/three@"
+HERE = "./"  # (the importmap names its files from the page's own folder)
 # (the violations as the page sees them, from its first script on)
 WATCH = """window.__csp = [];
 document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(`${e.violatedDirective} ${e.blockedURI}`));"""
@@ -104,11 +105,12 @@ class Static(unittest.TestCase):
 
 
     def test_three_hashes(self):
-        m, policy = importmap(), POLICY.search(text("index.html")).group(1)
-        base = re.search(re.escape(CDN) + r"[0-9.]+/", policy).group(0)
-        self.assertEqual(policy.count(CDN), 1)
-        for url in [*m["imports"].values(), *m["integrity"]]:
-            self.assertTrue(url.startswith(base), f"{url} is not the policy's {base}")
+        # (the files themselves against their record and each page's map)
+        self.assertEqual(three_files.problems(str(ROOT)), [])
+        m = importmap()
+        for page in three_files.HASHED:
+            scripts = re.search(r"script-src ([^;]*)", POLICY.search(text(page)).group(1))
+            self.assertNotRegex(scripts.group(1) if scripts else "", r"https?:|\*", f"{page}: a script of another host")
         for url, digest in m["integrity"].items():
             self.assertRegex(digest, r"^sha384-[A-Za-z0-9+/]{64}$", url)
         self.assertIn(m["imports"]["three"], m["integrity"])
@@ -133,7 +135,7 @@ class Static(unittest.TestCase):
         found = {}
         for f in sorted((ROOT / "src").rglob("*.js")):
             js = f.read_text(encoding="utf-8")
-            self.assertNotRegex(js, r"three@\d|jsdelivr\.net/npm/three", f"{f.name}: three.js by its address, not by the importmap")
+            self.assertNotRegex(js, r"three@\d|jsdelivr\.net|lib/three-", f"{f.name}: three.js by its address, not by the importmap")
             for spec in re.findall(r"""['"`](three/[^'"`]*)['"`]""", js):
                 found.setdefault(spec, f.name)
         self.assertGreater(len(found), 2)
@@ -161,7 +163,7 @@ class InTheBrowser(unittest.TestCase):
                     page.on("pageerror", lambda e: errors.append(str(e)))
                     page.add_init_script(WATCH)
                     got = []
-                    page.on("response", lambda r: got.append(r) if "/three@" in r.url else None)
+                    page.on("response", lambda r: got.append(r) if "/lib/three-" in r.url else None)
                     page.goto(base + url, timeout=180000)
                     page.wait_for_function(ready, timeout=240000, polling=500)
                     if then:
@@ -169,7 +171,7 @@ class InTheBrowser(unittest.TestCase):
                     page.wait_for_timeout(1500)
                     ran = page.evaluate(INJECT)
                     csp = page.evaluate("window.__csp")
-                    three.update({r.url: r.body() for r in got})
+                    three.update({r.url.replace(base + "/", HERE): r.body() for r in got})
                     page.close()
                     seen[name] = {"csp": csp, "ran": ran, "errors": errors}
 

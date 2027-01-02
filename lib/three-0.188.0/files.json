@@ -1,0 +1,43 @@
+{
+ "about": "three.js as the pages load it, minified by jsDelivr from the package's files (tools/three_files.py; #1682).",
+ "version": "0.188.0",
+ "licence": "MIT",
+ "licenceFile": "LICENSE",
+ "files": {
+  "build/three.module.js": {
+   "source": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js",
+   "bytes": 401053,
+   "sha256": "1d4bf918cd8d09f37662715827004fa131e6c32b8366904be726bfa5e60aa488",
+   "original": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+   "originalSha256": "39285d39d35cc2200d6f702a4ecdd72289ee905fdc47efee823b3b254221e25d"
+  },
+  "build/three.core.js": {
+   "source": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.core.min.js",
+   "bytes": 426080,
+   "sha256": "4c673279324ad66fa90b465758a20ff7b5741dfd5a5dc0236cdd5e21481f179f",
+   "original": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.core.js",
+   "originalSha256": "d1b39908842386771ba74ea324af1e0e9778f9c3667a95fb2e4bef07038519a7"
+  },
+  "examples/jsm/loaders/GLTFLoader.js": {
+   "source": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/loaders/GLTFLoader.min.js",
+   "bytes": 52294,
+   "sha256": "4abda987d05b5f836de001a8e0635c0c98d177c3366cf9d070652ac77000a5ca",
+   "original": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/loaders/GLTFLoader.js",
+   "originalSha256": "717f702725ebd3b22b5af22f89695b6389b4e0d9c8b5c30ac2a1031f1ed4a671"
+  },
+  "examples/jsm/utils/BufferGeometryUtils.js": {
+   "source": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/utils/BufferGeometryUtils.min.js",
+   "bytes": 16223,
+   "sha256": "962f4c72563640a4485c6392585d3db8eef0f6b57cf5d390f35bb2a1e12d3573",
+   "original": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/utils/BufferGeometryUtils.js",
+   "originalSha256": "fd5a27dce7880979e264b79395d35f123a86835a9ef5b90dc5b4db697abc40c6"
+  },
+  "examples/jsm/utils/SkeletonUtils.js": {
+   "source": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/utils/SkeletonUtils.min.js",
+   "bytes": 4743,
+   "sha256": "c6e171ababe952fcb54e09e308e688a37f56fd11d29a9e91588da12232c562a4",
+   "original": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/utils/SkeletonUtils.js",
+   "originalSha256": "b1632a703206c3d830de9fcbe515696770d04b71a15ee6b50afa6d2c3298c86f"
+  }
+ }
+}
