@@ -99,3 +99,5 @@ Keep mandatory cross-session rules here. Link to procedures, thresholds and comm
 - Keep one authoritative location per fact. Use [knowledge](docs/knowledge.md) for data quirks and
   [decisions](docs/decisions/) for rationale. Update both player guides together, Czech first.
   Regenerate the tool index after tool or documentation changes with `python -I tools/tools_index.py`.
+- Write each text for its reader, in [plain language](docs/plain-language.md) (ISO 24495-1): what they need first,
+  in words they know, so that they can act on it. Read it as that reader before you send it.

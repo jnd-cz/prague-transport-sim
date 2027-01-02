@@ -14,6 +14,7 @@ The simulator uses plain ES modules and Three.js. Serve the checkout directly.
 | Ship a version or maintain the test site | [Deployment](docs/deployment.md) · [The closed alpha](docs/deployment.md#the-closed-alpha) · [Timetable archive](docs/deployment.md#timetable-archive) |
 | Understand the design and plan | [Roadmap](ROADMAP.md) · [Architecture](docs/architecture.md) · [Decisions](docs/decisions/) · [Data quirks](docs/knowledge.md) · [One game: the line game's end](docs/one-game.md) · [Where the rules came from](docs/working-rules.md) |
 | Check player documentation | [Czech](README.md) · [English](README.en.md) |
+| Write an issue, a PR, a report or a note to a session | [Plain language](docs/plain-language.md) |
 
 ## Contents
 
