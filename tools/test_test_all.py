@@ -137,6 +137,21 @@ class Turns(unittest.TestCase):
         for group in ("python", "functional"):
             self.assertIsInstance(test_all.turn(group, False, [self.PLAIN], "geo"), contextlib.nullcontext, group)
 
+    def test_a_file_that_measures_data_built_here_takes_its_memory(self):
+        rows = [self.PLAIN, ("test_junction_paths.py", "-P -E", [])]
+        least, more = test_all.SHARED["python"]["gb"], test_all.MEASURES["test_junction_paths.py"][1]
+        for built, gb in ((True, more), (False, least), (None, least)):
+            with mock.patch("data_reference.unpublished", return_value=built):
+                self.assertEqual(test_all.turn("python", True, rows).share, {"gb": gb, "cores": 2}, built)
+                self.assertEqual(test_all.turn("python", True, [self.PLAIN]).share, test_all.SHARED["python"])
+                self.assertIsNone(test_all.turn("functional", True, [self.PAGE, *rows]).share)
+                job = mock.Mock()
+                job.room.return_value = {"gb": 20, "cores": 4}
+                pair = [(name, "-P -E", []) for name in test_all.INDEPENDENT]
+                with mock.patch("sysinfo.available_gb", return_value=20), contextlib.redirect_stdout(io.StringIO()):
+                    test_all.worker_count(job, [*pair, *rows], "python", 2)
+                job.claim.assert_called_once_with(gb=max(6, gb), cores=2)
+
     def test_the_full_run_keeps_its_day_kind(self):
         # (#1019: the full functional run runs by day whatever its time; a `-k NAME --browser` run is of that kind too)
         import baseline_store
