@@ -5,12 +5,20 @@
 
 Python's own servers keep 5 waiting. A page asks for its modules and tiles in one burst, and what the queue does not hold
 Windows refuses: the page stops with "Cannot start", and a test that waits for the menu waits to its limit.
+And who gets the code in packs under TRAM_PACKED (#1682): the game's page, and what asks on it; no other page.
 """
 import ast
+import functools
+import http.server
+import os
 from pathlib import Path
+import re
 import socket
 import sys
+import threading
 import unittest
+from unittest import mock
+import urllib.request
 
 TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
@@ -48,6 +56,29 @@ class OneServer(unittest.TestCase):
             self.assertTrue(plain(s), s)
         self.assertEqual(plain("import http.server\nimport serve\n# not a ThreadingHTTPServer(...)\n"
                                "class H(http.server.SimpleHTTPRequestHandler): pass\ns = serve.Server(a, H)"), [])
+
+
+class Packed(unittest.TestCase):
+    def test_who_gets_the_plain_modules(self):
+        for asker, want in (("", False), ("/", False), ("/?line=city", False), ("/index.html?line=17", False), ("/tools/bench/u3.js", False), ("/src/pack-game.0123456789.js", False),
+                            ("/asset-viewer.html", True), ("/README.md", True), ("/src/assetViewer.js", True), ("/lane-change-test", True)):
+            self.assertEqual(serve.plain_page("http://localhost:1" + asker if asker else ""), want, asker)
+
+    def test_the_game_has_its_packs_and_another_page_its_modules(self):
+        with mock.patch.dict(os.environ, {"TRAM_PACKED": "1"}), serve.Server(("127.0.0.1", 0), functools.partial(http.server.SimpleHTTPRequestHandler, directory=serve.ROOT)) as s:
+            threading.Thread(target=s.serve_forever, daemon=True).start()
+            url = f"http://127.0.0.1:{s.server_address[1]}"
+
+            def get(path, asker):
+                with urllib.request.urlopen(urllib.request.Request(f"{url}/{path}", headers={"Referer": url + asker})) as r:
+                    return r.read().decode()
+            page = get("", "/reviews.html")
+            start = re.search(r"src/pack-start\.\w+\.js", page)[0]
+            self.assertIn("pack-game", get(start, "/src/patient.js"))
+            self.assertIn("pack-game", get("src/patient.js", "/?line=city"))
+            with open(os.path.join(serve.ROOT, "src", "patient.js"), encoding="utf-8", newline="") as fh:
+                self.assertEqual(get("src/patient.js", "/asset-viewer.html"), fh.read())
+            s.shutdown()
 
 
 class Queue(unittest.TestCase):

@@ -4,7 +4,7 @@ python -P -E tools/test_packed_page.py [-k NAME]   (needs data/)
 The Base fixture runs sync_playwright on a free port in an exclusive browser turn.
 
 - The menu and a ride begin with no error, the code in a tenth of the requests and no module asked for beside the packs.
-- A module a test imports by its name is the one the game runs.
+- A module a test imports by its name is the one the game runs; another page (the asset viewer) has the plain modules.
 - A seed's drive among cars and walkers is that of the plain modules, every 5 s of it (tools/test_repeat.py's digest).
 - A later pack refused, or never answered: the game starts and a ride begins all the same, and the player is told that a part
   of the code is missing. The start's own pack refused: the page says that the code did not load. Held back: it says so, and
@@ -64,16 +64,15 @@ class Packed(Base):
         self.assertEqual(same, [True, True])
         self.assertEqual([f for f in self.code() if f.endswith(("missing.js", "rideGame.js"))], ["src/missing.js", "src/rideGame.js"])
 
-    def test_a_drive_is_the_plain_modules(self):
-        packed, errors = test_repeat.drive("22", 1, 1000)
-        os.environ["TRAM_PACKED"] = "0"
-        try:
-            plain, _ = test_repeat.drive("22", 1, 1000)
-        finally:
-            os.environ["TRAM_PACKED"] = "1"
-        self.assertEqual(errors, [])
-        self.assertGreater(len(packed["marks"]), 10)
-        self.assertEqual(packed, plain)
+    def test_another_page_has_the_plain_modules(self):
+        page = self.page(init="")
+        asked = []
+        page.on("request", lambda r: asked.append(r.url.removeprefix(self.url + "/").split("?")[0]))
+        page.goto(self.url + "/asset-viewer.html")
+        page.wait_for_load_state("networkidle")
+        self.assertEqual([f for f in asked if "pack-" in f], [])
+        self.assertIn("src/solids.js", asked)
+        self.assertEqual(self.errors, [])
 
     def test_a_lost_later_pack_is_said_and_the_ride_begins(self):
         for how, lose in (("refused", refuse), ("never answered", lambda r: None)):
@@ -125,7 +124,7 @@ class Packed(Base):
 
     def test_an_errors_line_leads_to_the_module(self):
         page = self.page(init="")
-        page.goto(self.url + "/README.md")
+        self.open(page, f"?line={LINE}")
         build = pack_code.hash_of(pack_code.served(pack_code.ROOT))
         # (src/patient.js fetches with an address it cannot read: the stack names the pack's line)
         stack = page.evaluate("""async () => { const { patient } = await import('/src/patient.js'), f = window.fetch;
@@ -138,6 +137,20 @@ class Packed(Base):
         self.assertTrue(m, got)
         with open(os.path.join(pack_code.ROOT, "src", "patient.js"), encoding="utf-8") as fh:
             self.assertIn("fetch(", fh.read().split("\n")[int(m[1]) - 1])
+
+
+@unittest.skipUnless(HERE and CITY, "needs data/ (python -I tools/snapshot.py data-fetch)")
+class Drive(unittest.TestCase):  # (test_repeat starts a browser of its own)
+    def test_a_drive_is_the_plain_modules(self):
+        packed, errors = test_repeat.drive("22", 1, 1000)
+        os.environ["TRAM_PACKED"] = "0"
+        try:
+            plain, _ = test_repeat.drive("22", 1, 1000)
+        finally:
+            os.environ["TRAM_PACKED"] = "1"
+        self.assertEqual(errors, [])
+        self.assertGreater(len(packed["marks"]), 10)
+        self.assertEqual(packed, plain)
 
 
 if __name__ == "__main__":

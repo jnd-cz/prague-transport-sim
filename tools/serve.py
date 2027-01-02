@@ -187,12 +187,23 @@ REVIEWS = os.path.join(ROOT, "reports", "reviews")
 REVIEW_LOCK = threading.Lock()
 
 
+def plain_page(asker):
+    """Whether who asks for a module has the plain ones, as on the host: a page that is not the game's (the asset viewer, a
+    test's own), or one of the plain modules it has. What the game's page and the benches on it ask for is the pack's."""
+    path = posixpath.normpath(unquote(asker.split("?", 1)[0].split("#", 1)[0]).split("//", 1)[-1].partition("/")[2])
+    if path in (".", "index.html") or path.startswith("src/pack-"):
+        return False
+    return path.startswith("src/") or not path.endswith((".js", ".mjs"))
+
+
 def packed_head(self, plain=http.server.SimpleHTTPRequestHandler.send_head):
     """A handler's send_head with the packs, and the page that starts them, in place of its folder's files (TRAM_PACKED)."""
     if os.environ.get("TRAM_PACKED") != "1":
         return plain(self)
     import pack_code  # (here: a server without packs needs only what it has beside it)
     path = posixpath.normpath(unquote(self.path.split("?", 1)[0].split("#", 1)[0])).lstrip("/.") or pack_code.PAGE
+    if path != pack_code.PAGE and not pack_code.NAME.match(path) and plain_page(self.headers.get("Referer") or ""):
+        return plain(self)
     body = None
     if (path == pack_code.PAGE or path.startswith("src/")) and os.path.isfile(os.path.join(self.directory, "src", "main.js")):
         with PACK_LOCK:  # (made once a folder)
