@@ -24,7 +24,7 @@ the same frame. `order="file"` takes the numbers, as the page's prototype does: 
 data/city.trackframe.json: {format, graph, unit, run, dir, ph, junction: per edge its run (run_names(): one number a run, the longer the
 lower), 1 or -1 (its s and left as drawn, or turned),
 the s of each of its points in `unit` m, and [[from, to] m] of its setts laid as a junction's; areas: the junctions' setts as whole
-areas (tools/junction_setts.py), [{p: the outline, h: [holes]}]}. The ground's build reads it (tools/track_pattern.py). The page never does.
+areas (tools/junction_setts.py, by the styles and the orthophoto's kept readings), [{p: the outline, h: [holes]}]}. The ground's build reads it (tools/track_pattern.py). The page never does.
 """
 import argparse
 import json
@@ -536,7 +536,7 @@ def main(argv=None):
         if f["graph"] != graph["build"]:
             raise SystemExit(f"data/city.{n}.json is of graph {f['graph']}, the graph is {graph['build']}")
     found = junction_setts.junctions(edge_beds.as_tracks(graph, styles["styles"])["tracks"], beds["bed"], styles["styles"],
-                                     junction_setts.streets(read("dtm")))
+                                     junction_setts.streets(read("dtm")), junction_setts.kept_readings()[0])
     areas = junction_setts.areas_of(found)
     doc = document(graph, styles["styles"], areas)
     runs = np.unique(doc["run"], return_counts=True)[1]
