@@ -43,10 +43,16 @@ Keep mandatory cross-session rules here. Link to procedures, thresholds and comm
   Use `tools/geo.py` for coordinates. Write files whole and atomically.
 - A city-wide file holds only what the city-wide simulation reads or what says where something may travel.
   What is drawn goes in its tile's ground or objects file (#1149). What stands where is the placement record's (#1150).
-- Only the holder of the `rebuild` label rebuilds all lines and publishes. Publish before committing
-  `data/MANIFEST.json`. Verify the store. Others test locally. Prove a ground rule on
+- Only the batch owner, the holder of the `rebuild` label, rebuilds all lines for publication and publishes.
+  The batch's PR names the owner's machine and session. Publish before committing `data/MANIFEST.json`.
+  Verify the store. The owner runs `ground_place.py --all --rings` and the full rebuild (#757).
+- The hold passes to another machine only by a [hand-over note](DEVELOPING.md#a-hand-over-note). Before it passes,
+  put every input the build read in a snapshot, or in the store with its hash.
+- Any other session or machine builds and tests locally and publishes nothing. Its work reaches the batch as a
+  branch, never as built files. Prove a ground rule on
   [the locality set and the rule's places](docs/world-build.md#which-places-a-ground-change-runs).
-  The batch owner runs `ground_place.py --all --rings` and the full rebuild (#757).
+- Name the machine that built a PR's data figures. Compare two builds of one machine, or say which differences
+  are the machine's (#1618).
 
 ## Running and checking
 
