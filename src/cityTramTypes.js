@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { SHAPES } from './tramShapes.js';
 import { matrixTexture, OPTICS } from './matrixSurface.js';
-import { hardware, writeSigns, tramMatrix, loadSignFont, STRIDE, LAYER, BAND, nextCall } from './passengerSigns.js';
+import { hardware, writeSigns, lettering, loadSignFont, STRIDE, LAYER, BAND, nextCall } from './passengerSigns.js';
 import { buildSteps, bonesOf, collectorPose, CODE } from './tramTypes.js';
 import { placeUnit, gearOf } from './articulated.js';
 import { signalsAt } from './lamps.js';
@@ -278,7 +278,7 @@ export class TramTypes {
 
   _display(r) {
     if (r.line == null) return;
-    if (!tramMatrix) { loadSignFont(); return; }
+    if (!lettering.matrix) { loadSignFont(); return; }
     const i = nextCall(r.calls, r.distance ?? 0);
     const changed = i !== r.stop;
     if (changed) {

@@ -463,6 +463,9 @@ FOCUS = [
     (("tools/bench/sim_messages*",), ("sim_messages",)),  # (the bench's page and worker: its test runs them, #37)
     (("tools/deploy.py", "tools/data_release.py", "tools/make_dist.py"), ("deploy", "data_release")),
     (("tools/deploy.py",), ("overview",)),   # (what a public target answers)
+    (("src/*.js",), ("pack_code",)),  # (that the packer knows all the code writes, #1682)
+    (("tools/pack_code.py", "index.html", "src/later.js", "src/missing.js", "src/boot.js", "tools/serve.py"), ("pack_code", "packed_page")),
+    (("tools/pack_code.py", "tools/make_dist.py"), ("deploy", "request_count")),
     (("tools/make_dist.py",), ("asset_viewer",)),   # (the files --viewer sends, served alone, #726)
     (("tools/timetable*.php", "src/timetablePack.js"), ("timetable_php", "timetable_pack")),
     (("tools/snapshot.py",), ("snapshot_*", "data_release")),
@@ -504,7 +507,7 @@ FOCUS = [
 SHARED = {"index.html", "src/boot.js", "src/main.js", "src/cityMain.js", "src/compileAhead.js", "src/deployState.js",
           "src/graphics.js", "src/lineFiles.js", "src/routeFile.js", "src/tileObjects.js", "src/tileNetwork.js",
           "src/timetablePack.js", "src/packageRules.json", "tools/tile_file.py", "tools/tile_files.py",
-          "tools/timetable_pack.php", "tools/timetable_pack.py", "tools/placement_record.py"}
+          "tools/timetable_pack.php", "tools/timetable_pack.py", "tools/placement_record.py", "tools/pack_code.py"}
 
 
 def quick_plan(paths, base="origin/main", root=ROOT):

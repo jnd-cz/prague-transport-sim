@@ -28,6 +28,8 @@ MANIFEST = json.dumps({"files": {"packed.bin": {"size": len(BODY), "sha256": "0"
 release = threading.Event()
 NAME = "loading.test"  # plain http at a name that is not this machine: not a secure context
 LINE_FILE = "**/data/line23.json"
+# one of the modules the page starts with, or the pack they all are in (TRAM_PACKED, tools/serve.py)
+CODE = "**/src/pack-game.*.js" if os.environ.get("TRAM_PACKED") == "1" else "**/src/report.js"
 CRC_TEXT = '{"line":"9","stops":["Anděl","Újezd"]}' * 1000  # (UTF-8 past ASCII, and longer than the CRC's table)
 SHOT = os.environ.get("TRAM_LOADING_SHOT")  # (a picture of the https message goes here, for a PR)
 
@@ -152,11 +154,11 @@ def messages(pw, check):
         check("a file the server does not have stays that", "data/line23.json did not load" in s["message"] and s["link"] is None)
         s = stopped({LINE_FILE: broken})
         check("an error in the build reaches the screen", s["title"] == "Cannot start" and "Reload the page" in s["message"] and len(s["message"]) > len("Reload the page; if it persists, report this message."))
-        s = stopped({"**/src/report.js": refused})
+        s = stopped({CODE: refused})
         check("a module that does not arrive", s["title"] == "Cannot start" and "code did not load" in s["message"])
         s = stopped({LINE_FILE: raw}, base=other, locale="cs-CZ")
         check("Czech: the file", s["title"] == "Nelze spustit" and "Soubor data/line23.json nejde přečíst" in s["message"] and "Otevřít přes https" in s["message"])
-        s = stopped({"**/src/report.js": refused}, locale="cs-CZ")
+        s = stopped({CODE: refused}, locale="cs-CZ")
         check("Czech: the module", s["title"] == "Nelze spustit" and "Kód hry se nenačetl" in s["message"])
         if os.path.exists(os.path.join(ROOT, "data/line23.network.json")):
             def other_build(route):  # (the network file as another build left it, #702)

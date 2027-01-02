@@ -4,9 +4,10 @@
     python -I tools/heavy.py --expect 3m "request count" -- python -P -E tools/request_count.py
     ... tools/request_count.py --visit menu --out reports/after.json --against reports/before.json   # before -> after
     ... tools/request_count.py --root ../another-checkout                     # that checkout's page, by this tool
+    ... tools/request_count.py --modules                                     # the code as plain modules, not in the host's packs
     ... tools/request_count.py --files src                                    # and each file of the kinds beginning so
 
-Each visit is a fresh browser (headless, its own server on a free port), counted until nothing has been asked for 4 s. The
+The page is the one the host has, its code in packs (tools/pack_code.py). Each visit is a fresh browser (headless, its own server on a free port), counted until nothing has been asked for 4 s. The
 requests are the page's and its workers'; blob: and data: addresses are none. A file of ours counts with the bytes the host
 sends, worked out from the file, for the local server compresses nothing: brotli 11 for what tools/deploy.py packs, gzip 6 for
 the text the host compresses itself, else the file's own size. A file asked for again that the browser still
@@ -28,6 +29,7 @@ import urllib.parse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
 import gpu  # noqa: E402
+import pack_code  # noqa: E402
 import serve  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -40,7 +42,7 @@ VISITS = {
 # the most requests a first visit may make beside the map's tiles, whose number goes by how long the map loads before the
 # visit ends (20 to 43 were seen): a change that needs more says why, here
 TILES = "data: tiles"
-LIMITS = {"menu": 310, "ride": 321}
+LIMITS = {"menu": 100, "ride": 105}
 # what the host compresses (tools/deploy.py: its own brotli packs, the rest text by the host's gzip)
 PACKED_DIRS, PACKED_TYPES, PACKED_LIB = ("data/", "assets/"), (".json", ".bin", ".glb", ".gltf"), "lib/"
 TEXT = (".js", ".css", ".html", ".json", ".md", ".txt", ".svg", ".webmanifest")
@@ -72,7 +74,7 @@ def rel(url, base):
 
 def host_bytes(path, data):
     """The bytes the host sends for a file of ours."""
-    if path.startswith(PACKED_DIRS) and path.endswith(PACKED_TYPES) or path.startswith(PACKED_LIB) and path.endswith(".js"):
+    if path.startswith(PACKED_DIRS) and path.endswith(PACKED_TYPES) or path.startswith(PACKED_LIB) and path.endswith(".js") or pack_code.NAME.match(path):
         import brotli
         return len(brotli.compress(data, quality=11))
     return len(gzip.compress(data, 6)) if path.endswith(TEXT) else len(data)
@@ -132,7 +134,17 @@ def visit(browser, base, name):
         context.close()
 
 
-def measure(p, root=ROOT, visits=tuple(VISITS)):
+def measure(p, root=ROOT, visits=tuple(VISITS), packed=True):
+    """count() of the page with its code in packs, as the host has it, or as modules."""
+    was = os.environ.get("TRAM_PACKED")
+    os.environ["TRAM_PACKED"] = "1" if packed else "0"  # (tools/serve.py)
+    try:
+        return count(p, root, visits, pack_code.served(os.path.abspath(root)) if packed else {})
+    finally:
+        os.environ.pop("TRAM_PACKED") if was is None else os.environ.update(TRAM_PACKED=was)
+
+
+def count(p, root, visits, made):
     """{visit: {requests, bytes, most, kinds: {kind: [requests, bytes]}, files: [[path or address, kind, bytes]], failed}}; p: Playwright."""
     server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=root))
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -146,17 +158,19 @@ def measure(p, root=ROOT, visits=tuple(VISITS)):
             browser.close()
     finally:
         server.shutdown()
-    return {name: summed(rows, most, base, sizes(root, rows, base)) for name, (rows, most) in got.items()}
+    return {name: summed(rows, most, base, sizes(root, rows, base, made)) for name, (rows, most) in got.items()}
 
 
-def sizes(root, rows, base):
-    """{path: the bytes the host sends} of the files of ours among the rows."""
+def sizes(root, rows, base, made):
+    """{path: the bytes the host sends} of the files of ours among the rows (made: those that are not the disk's)."""
     paths = sorted({rel(r["url"], base) for r in rows if r["came"] and r["url"].startswith(base + "/")})
 
     def one(path):
+        if path in made:
+            return path, host_bytes(path, made[path])
         with open(os.path.join(root, path), "rb") as fh:
             return path, host_bytes(path, fh.read())
-    there = [p for p in paths if os.path.isfile(os.path.join(root, p))]
+    there = [p for p in paths if p in made or os.path.isfile(os.path.join(root, p))]
     with concurrent.futures.ThreadPoolExecutor(4) as pool:  # (brotli 11 lets go of the interpreter's lock)
         return dict(pool.map(one, there))
 
@@ -211,6 +225,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", default=ROOT, help="the checkout whose page is counted (this one)")
     ap.add_argument("--visit", choices=sorted(VISITS), action="append", help="this visit alone")
+    ap.add_argument("--modules", action="store_true", help="the plain modules in place of the packs")
     ap.add_argument("--out", help="write what was counted into this file")
     ap.add_argument("--against", help="a file --out wrote: the table says before -> after")
     ap.add_argument("--files", metavar="KIND", help="each file of the kinds whose name begins so")
@@ -218,7 +233,7 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8")
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
-        got = measure(p, os.path.abspath(a.root), tuple(a.visit or VISITS))
+        got = measure(p, os.path.abspath(a.root), tuple(a.visit or VISITS), not a.modules)
     before = None
     if a.against:
         with open(a.against, encoding="utf-8") as fh:

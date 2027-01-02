@@ -11,6 +11,9 @@
     python tools/serve.py 8742 --timetables alpha   # a host's timetable archive at timetables/, as that host serves its
                                         # own: this machine's copy of a site's, or a folder (tools/timetable_archive.py,
                                         # #1471). Without it there is none and the page reads the pinned feed.
+
+TRAM_PACKED=1 in the environment: the page as the host has it, its code in a few packs made from the checkout when first
+asked for (tools/pack_code.py, #1682), by this and every tool's own server. A module asked for by its name is then the pack's.
 """
 import argparse
 import datetime
@@ -182,6 +185,40 @@ class NoCache(http.server.SimpleHTTPRequestHandler):
 
 REVIEWS = os.path.join(ROOT, "reports", "reviews")
 REVIEW_LOCK = threading.Lock()
+
+
+def plain_page(asker):
+    """Whether who asks for a module has the plain ones, as on the host: a page that is not the game's (the asset viewer, a
+    test's own), or one of the plain modules it has. What the game's page and the benches on it ask for is the pack's."""
+    path = posixpath.normpath(unquote(asker.split("?", 1)[0].split("#", 1)[0]).split("//", 1)[-1].partition("/")[2])
+    if path in (".", "index.html") or path.startswith("src/pack-"):
+        return False
+    return path.startswith("src/") or not path.endswith((".js", ".mjs"))
+
+
+def packed_head(self, plain=http.server.SimpleHTTPRequestHandler.send_head):
+    """A handler's send_head with the packs, and the page that starts them, in place of its folder's files (TRAM_PACKED)."""
+    if os.environ.get("TRAM_PACKED") != "1":
+        return plain(self)
+    import pack_code  # (here: a server without packs needs only what it has beside it)
+    path = posixpath.normpath(unquote(self.path.split("?", 1)[0].split("#", 1)[0])).lstrip("/.") or pack_code.PAGE
+    if path != pack_code.PAGE and not pack_code.NAME.match(path) and plain_page(self.headers.get("Referer") or ""):
+        return plain(self)
+    body = None
+    if (path == pack_code.PAGE or path.startswith("src/")) and os.path.isfile(os.path.join(self.directory, "src", "main.js")):
+        with PACK_LOCK:  # (made once a folder)
+            body = pack_code.served(os.path.abspath(self.directory)).get(path)
+    if body is None:
+        return plain(self)
+    self.send_response(200)
+    self.send_header("Content-Type", self.guess_type(path))
+    self.send_header("Content-Length", str(len(body)))
+    self.end_headers()
+    return io.BytesIO(body)
+
+
+PACK_LOCK = threading.Lock()
+http.server.SimpleHTTPRequestHandler.send_head = packed_head  # (for every handler a tool makes for its own server)
 
 
 class Server(http.server.ThreadingHTTPServer):

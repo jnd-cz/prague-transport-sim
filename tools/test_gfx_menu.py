@@ -27,6 +27,8 @@ import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 import menu_ui  # noqa: E402
 import serve  # noqa: E402
 
+os.environ["TRAM_PACKED"] = "0"  # (which module a tick fetches: in packs they come together, #1682)
+
 MENU = "() => window.menu?.open && !document.getElementById('menu').classList.contains('hidden') && document.getElementById('loading').classList.contains('hidden')"
 FOUR = ["stops", "supports", "tramtypes", "lamps"]
 PLATES = "signPlates.js"  # (the drivers' signs, the default: src/gfx.js nosigns)

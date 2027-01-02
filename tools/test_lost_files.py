@@ -21,6 +21,8 @@ import gpu  # noqa: E402
 import serve  # noqa: E402
 
 LINE = "17"
+PACKED = os.environ.get("TRAM_PACKED") == "1"  # (the code in packs, tools/serve.py: no module is lost alone)
+ALONE = "a module alone is lost; in packs: tools/test_packed_page.py"
 HERE = os.path.exists(os.path.join(serve.ROOT, "data", f"line{LINE}.json"))
 QUICK = "window.patience = { quiet: 2, pauses: [0.2, 0.4], again: [1, 2] };"
 MENU = "() => !document.getElementById('menu').classList.contains('hidden')"

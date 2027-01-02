@@ -129,8 +129,8 @@ export async function fullZip() {
   const title = withTransfer('C', worker.headIcons.get('tram')), next = withTransfer('A', worker.signIcons.get('a'));
   check(title === 'C [R]' && next === 'A [B]', 'worker returns both transfer columns');
   await loadSignFont();
-  const { tramMatrix } = await import('/src/passengerSigns.js');
-  const panel = (dest) => tramMatrix({ family: 'bustec', role: 'front', width: 144, height: 19, line: '9', dest });
+  const { lettering } = await import('/src/passengerSigns.js');
+  const panel = (dest) => lettering.matrix({ family: 'bustec', role: 'front', width: 144, height: 19, line: '9', dest });
   for (const name of [title, next]) {
     const plain = panel(name[0]);
     check(panel(name).some((dot, i) => dot !== plain[i]), 'transfer changes the rendered face');

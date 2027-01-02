@@ -58,12 +58,12 @@ MEASURE = r"""async () => {
   const roofBox = (geo) => { const P = geo.attributes.position; let top = 0; for (let i = 0; i < P.count; i++) if (P.getZ(i) < -1.2 && P.getZ(i) > -4.1 && Math.abs(P.getX(i)) < 0.7) top = Math.max(top, P.getY(i)); return top; };
   const px = (mat, x = 12, y = 64) => Array.from(mat.map.image.getContext('2d').getImageData(x, y, 1, 1).data);
   const signs = await import('/src/passengerSigns.js');
-  if (signs.tramMatrix) throw new Error('printed T3 plate loaded the LED font');
+  if (signs.lettering.matrix) throw new Error('printed T3 plate loaded the LED font');
   const t3m = models.makeT3({ line: '17', cars: 2, vehicle: 't3simple', run: '801', variant: 'T3M' });
   const t3 = models.makeT3({ line: '17', cars: 2, vehicle: 't3simple', run: '801', variant: 'T3' });
   const rbOf = (set) => set.userData.mats.rbMat;
   await rbOf(t3m).map.userData.ready;
-  if (!signs.tramMatrix) throw new Error('T3M sign did not load the LED font');
+  if (!signs.lettering.matrix) throw new Error('T3M sign did not load the LED font');
   out.variants = { suc: m.userData.variant, m: t3m.userData.variant, t3: t3.userData.variant, sucRoof: roofBox(parts.geometry), mRoof: roofBox(named(t3m.userData.cars[0], 'parts').geometry),
     t3Roof: roofBox(named(t3.userData.cars[0], 'parts').geometry), sucDisplay: px(rbOf(m)), mDisplay: px(rbOf(t3m)), t3Display: px(rbOf(t3)),
     // the route box's corner: square on a T3, clear outside the rounded corners of the others (tested away)

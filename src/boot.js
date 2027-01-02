@@ -20,7 +20,9 @@ function noCode() {
 // A script that is never answered raises no error, and the page stood at 0 % for good (#1590). The browser cannot be told to
 // ask for it again, so the player is told: past STILL s in which nothing new arrived and none of the game's code ran
 // (src/loading.js sets window.loadingBegan). Scripts that come after all start the game, over these words
-const STILL = window.patience?.boot ?? 30; // s
+// On the host the code is one large file (tools/pack_code.py, #1682), which counts as new only when it is whole: data-code,
+// its kB, gives a connection of 10 kB/s the time for it
+const STILL = window.patience?.boot ?? 30 + (document.currentScript?.dataset.code ?? 0) / 10; // s
 let arrived = -1, still = 0;
 const bootClock = setInterval(() => {
   if (window.loadingBegan) { clearInterval(bootClock); return; }
@@ -30,7 +32,8 @@ const bootClock = setInterval(() => {
   clearInterval(bootClock);
   noCode();
 }, 1000);
-// (a script's error does not bubble: caught on the way down, for the game's own module, src/main.js, or one it imports)
+// (a script's error does not bubble: caught on the way down, for the game's own module, src/main.js or the pack that starts
+// it on the host, or one it imports)
 document.addEventListener('error', (e) => {
-  if (e.target instanceof HTMLScriptElement && e.target.src.endsWith('/src/main.js')) noCode();
+  if (e.target instanceof HTMLScriptElement && /\/src\/(main|pack-start\.\w+)\.js$/.test(e.target.src)) noCode();
 }, true);
