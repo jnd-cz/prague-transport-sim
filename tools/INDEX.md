@@ -16,7 +16,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `baseline_store.py` (-I): Main's regression baseline in the data store, and the machine's heavy-job lock (#157). Stdlib on… · docs/heavy-jobs.md › Scheduling
 - `bed_surface.py` (-P -E): The track beds' surface as the page lays it (src/world.js bedRows, the beds' edges… · docs/world-build.md › Street surface and beds
 - `bed_troughs.py` (-P -E): The troughs beside the track beds, for the maintainer to review (#548). · docs/review.md › Review findings files
-- `board.py` (-I): Who works where, what clashes, what waits: the work in flight from git, GitHub a… · DEVELOPING.md › Notes to a session, and waiting for them
+- `board.py` (-I): Who works where, what clashes, what waits: the work in flight from git, GitHub and the heavy-job queue (#2… · DEVELOPING.md › Start an issue
 - `board_reading.py` (-P -E): Which tram platforms have a PID departure board, read from the orthophoto by its shadow (#1572).
 - `boxed.py` (-P -E): A file's list of records read by box (#715 stage C: the city's survey inputs cut once, read per tile).
 - `bridge_poles_review.py` (-P -E): The overhead line's supports on the bridges, for the maintainer's review (#1174): a card a window along each bridge's
@@ -105,7 +105,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `fork_review.py` (-P -E): Switch tips where the drawn track has trouble, for the review page (#237):
 - `frametime.py` (-P -E, browser): The frame time and the draw calls with each tram model (tools/bench/frametime.js… · docs/heavy-jobs.md › Choose a queue turn
 - `gate_feet_review.py` (-P -E): The poles the maintainer placed at a gate that the build would move over 1 m, or leave out, for their review (#1234): a
-- `geo.py` (-P -E): The one coordinate conversion of the world (docs/decisions/2026-10-29-city-frame-and-tiles.md, #7). · AGENTS.md › Data
+- `geo.py` (-P -E): The one coordinate conversion of the world (docs/decisions/2026-10-29-city-frame-and-tiles.md, #7… · docs/world-build.md › docs/world-build
 - `geo_cells.py` (-I): A fixed lattice of cells over the city frame (#326): the feature services' answers are asked and named per cell, so
 - `geoportal.py` (-P -E): Import Geoportál Praha (IPR Praha) open data for a built line: LOD2 3D buildings, retaining · DATA.md › Publishing
 - `gpkg.py` (-P -E): Minimal GeoPackage reader (no GDAL): layers, attributes and geometries decoded from the
@@ -258,7 +258,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `ti_review.py` (-P -E): What the public TI map service's supports really are, by sample (#277; the maintainer, 2026-12-05: "Newly found
 - `ti_scan.py` (-P -E): The public TI map service's supports kept while it is served (#277; the maintainer, 2026-12-04: the TI files are no
 - `ti_supports.py` (-P -E): What the current DTM's public technical infrastructure says stands at the archive's poles (#277): DPP's overhead
-- `tiers.py` (-I): Which checks a change needs (AGENTS.md, Running and checking; #727): the tier table, once, in code.… · DEVELOPING.md › Build or refresh data
+- `tiers.py` (-I): Which checks a change needs (AGENTS.md, Running and checking; #727): the tier table, once, in code. Reads wh… · DEVELOPING.md › Prepare a PR
 - `ties.py` (-P -E): Ties broken by place (#812). An STRtree's hits come in the order of its traversal, not of its geometries, and
 - `tile_bridges.py` (-P -E): A bridge model cut for the city's tiles, in the build (#1059, #13, #71): the trams' space taken out of it along
 - `tile_canopies.py` (-P -E): What stands under a roof on posts: its posts, and the metro staircase with its low wall and… · docs/world-build.md › Tile layers
