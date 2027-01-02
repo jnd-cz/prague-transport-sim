@@ -70,6 +70,22 @@ class Field(unittest.TestCase):
         self.assertEqual((v0[30], v1[0], v2[0]), (170, 170, 170))
         self.assertEqual((v2[3], v2[7], v2[8], v0[20], v1[10]), (mm(9 / 15), mm(1 / 15), 0, 170, 170))
 
+    def test_a_paved_legs_last_metre_of_bed_is_no_end_of_the_through_tracks(self):
+        # the same leg (2), paved from 1.4 m past the node (#1545, Motol, line 9 s 3056): the through track keeps its bed
+        through = [[0.0, 60.0, "ballast", ""]]
+        paved = L.field([0, 1, 1], [1, 2, 3], [60.0] * 3, [through, through, [[0.0, 60.0, "embedded", ""]]], OFF, passes=[0, 1, 1, 0, 0, 1, 2, 0])
+        leg = [[0.0, 1.4, "ballast", ""], [1.4, 60.0, "embedded", ""]]
+        self.assertEqual(L.field([0, 1, 1], [1, 2, 3], [60.0] * 3, [through, through, leg], OFF, passes=[0, 1, 1, 0, 0, 1, 2, 0]), paved)
+        # (the leg drawn towards the node)
+        v = L.field([0, 1, 3], [1, 2, 1], [60.0] * 3, [through, through, [[0.0, 58.6, "embedded", ""], [58.6, 60.0, "ballast", ""]]], OFF,
+                    passes=[0, 1, 1, 0, 0, 1, 2, 1])
+        self.assertEqual((v[0], v[1], v[2][30], v[2][22]), (paved[0], paved[1], 170, 0))
+        # a leg with 3 m of bed is a bed that ends there, and so is a stub where no other lifted track goes on
+        v = L.field([0, 1, 1], [1, 2, 3], [60.0] * 3, [through, through, [[0.0, 3.0, "ballast", ""]]], OFF, passes=[0, 1, 1, 0, 0, 1, 2, 0])
+        self.assertEqual((v[0][30], v[2][0]), (mm(3 / 15),) * 2)
+        v = L.field([0, 1], [1, 2], [60.0] * 2, [through, [[0.0, 1.4, "ballast", ""]]], OFF, passes=[0, 1, 1, 0])
+        self.assertEqual((v[0][30], v[1][0]), (mm(1.4 / 15),) * 2)
+
     def test_two_lifted_legs_into_a_paved_stem_end_at_the_switch(self):
         # legs 0 and 1 (ballast) run into the paved stem 2 at node 1: no tram passes from one leg onto the other, so the
         # lifted track does not go on there and the bed comes up to the rails inside each leg, as a line's does

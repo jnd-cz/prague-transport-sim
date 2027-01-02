@@ -20,7 +20,8 @@ Where a region ends:
   track running into a paved junction). The bed comes up to the rails inside the lifted edge, as a line's does;
 - not at a track's dead end, and not at a node the lifted track runs through while another track there is not lifted
   (a paved leg leaving ballast track at a switch, a paved track crossing it). There the through track keeps its bed,
-  and the other track's first RAMP m lie in it: the node's lift tapers along them (`spill`). Brought up to the rails
+  and the other track's first RAMP m lie in it: the node's lift tapers along them (`spill`). A leg whose paving ends
+  under SLIVER m before the node is such a leg too (`stubs`). Brought up to the rails
   at the node instead, the through track's bed rose by its whole offset at every such switch (six places on lines 9
   and 17); kept on the through track alone, it stepped by the offset along the leg (24 passes).
 
@@ -30,7 +31,7 @@ there on the ground), and where its route takes such a leg (the line's bed came 
 """
 import heapq
 
-from track_styles import LIFT_STEP, RAMP
+from track_styles import LIFT_STEP, RAMP, SLIVER
 
 TOUCH = 0.15   # m: a section's end this near an edge's end reaches its node (the sections are written to 0.1 m)
 JOIN = 0.05    # m: two sections of one offset this near on an edge are one stretch
@@ -84,6 +85,36 @@ def _nearest(start, link, reach=INF):
     return dist
 
 
+def reached(runs, a, b, length):
+    """{node: [(edge, stretch, end), ...]}: the lifted stretches that reach each node."""
+    at = {}
+    for e, rs in enumerate(runs):
+        for i, (lo, hi) in enumerate(rs):
+            if lo <= TOUCH:
+                at.setdefault(a[e], []).append((e, i, 0))
+            if hi >= length[e] - TOUCH:
+                at.setdefault(b[e], []).append((e, i, 1))
+    return at
+
+
+def goes_on(ends, run_on):
+    """Whether a tram passes from one of `ends` ([(edge, end)]) onto another (`run_on`; None: from any onto any)."""
+    return len(ends) > 1 and (run_on is None or any(frozenset((p, q)) in run_on for k, p in enumerate(ends) for q in ends[k + 1:]))
+
+
+def stubs(at, runs, length, run_on):
+    """The stretches that are only what a paved leg's section left of the bed at a switch: {(edge, stretch)}, under SLIVER
+    m long, at a node the lifted track runs through without them. The leg lies in the through track's bed (`spill`), as
+    one paved up to the node does: taken as the bed's end, 1 m from the node, it brought the through track's bed up to
+    the rails (#1545: at Motol, line 9 s 3056, and Vozovna Hloubětín, a leg's exact piece ends 1.2-1.4 m before the switch)."""
+    out = set()
+    for ends in at.values():
+        short = {(e, i) for e, i, _ in ends if runs[e][i][1] - runs[e][i][0] < min(SLIVER, length[e] - 2 * TOUCH)}
+        if short and goes_on([(e, end) for e, i, end in ends if (e, i) not in short], run_on):
+            out |= short
+    return out
+
+
 def field(a, b, length, styles, off, passes=None, step=LIFT_STEP, ramp=RAMP):
     """The lift of every edge, every `step` m from its first node (the last sample at its end), in mm; None where an
     edge is lifted nowhere. a, b: each edge's nodes; length: its metres; styles: its sections; off: {style: metres};
@@ -108,22 +139,13 @@ def field(a, b, length, styles, off, passes=None, step=LIFT_STEP, ramp=RAMP):
 
     for d in sorted({v for v in off.values() if v}):
         runs = [stretches(styles[e], length[e], off, d) for e in range(n)]
+        at = reached(runs, a, b, length)
+        for e, i in sorted(stubs(at, runs, length, run_on), reverse=True):
+            del runs[e][i]
         # the stretches that reach each node, and the nodes the lifted track runs through
-        at = {}
-        for e in range(n):
-            for i, (lo, hi) in enumerate(runs[e]):
-                if lo <= TOUCH:
-                    at.setdefault(a[e], []).append((e, i, 0))
-                if hi >= length[e] - TOUCH:
-                    at.setdefault(b[e], []).append((e, i, 1))
-        through = set()
-        for node, ends in at.items():
-            if len(ends) < 2:
-                continue
-            pairs = [(e, end) for e, _, end in ends]
-            if len(ends) == deg[node] or run_on is None or any(
-                    frozenset((p, q)) in run_on for k, p in enumerate(pairs) for q in pairs[k + 1:]):
-                through.add(node)
+        at = reached(runs, a, b, length)
+        through = {node for node, ends in at.items() if len(ends) >= 2 and (
+            len(ends) == deg[node] or goes_on([(e, end) for e, _, end in ends], run_on))}
         # a stretch's end is a vertex: the node's where the lifted track runs through it, else its own; its distance to
         # the region's nearest end is 0 where the region ends there
         vert, ends_at = {}, {}

@@ -348,6 +348,33 @@ class Exact(unittest.TestCase):
                                             "ends": [[ll(400, 0), ll(420, 0)], [ll(400, 40), ll(420, 40)]]}]
         self.assertEqual([spans_of([x])[0] for x in T.sections(data, truth, None) if x["source"] == "piece"], [(400, 420, "setts")])
 
+    @unittest.skipUnless(geo.have_grid(), geo.NO_GRID)
+    def test_a_section_of_the_pieces_style_is_drawn_up_to_it(self):
+        # (#1545: 1 m of the default panels between a ballast piece and the lidar's ballast, line 9 at Olšanské náměstí)
+        ll = lambda x: [float(v) for v in geo.Frame().ll(x, 0.0)]  # noqa: E731
+        data = {"line": "x", "path": [[0.0, 0.0], [600.0, 0.0]], "stops": [{"name": "A", "s": 0.0}, {"name": "B", "s": 600.0}]}
+        lidar = [{"s0": 0.0, "s1": 100.0, "style": "ballast", "source": "lidar"}, {"s0": 121.0, "s1": 200.0, "style": "ballast", "source": "lidar"},
+                 {"s0": 223.0, "s1": 300.0, "style": "ballast", "source": "lidar"}, {"s0": 321.0, "s1": 400.0, "style": "grass", "source": "list"}]
+        piece = lambda i, a, b: {"id": i, "style": "ballast", "between": [ll(a), ll(b)]}  # noqa: E731
+        got = T.exact(lidar, data, {"trackPieces": {"answers": [piece("a", 101.5, 120), piece("b", 210, 220), piece("c", 310, 320)]}})
+        self.assertEqual([(round(x["s0"], 1), round(x["s1"], 1), x["source"]) for x in got],
+                         [(0, 101.5, "lidar"), (101.5, 120, "piece"), (120, 200, "lidar"),    # (1.5 and 1 m: closed, the piece as marked)
+                          (210, 220, "piece"), (223, 300, "lidar"),                          # (3 m: left open)
+                          (310, 320, "piece"), (321, 400, "list")])                          # (1 m to another style: left open)
+        # (and so is what a piece left of a third section: 1.5 m of setts before the ballast; 3 m of it stays)
+        secs = [{"s0": 0.0, "s1": 101.5, "style": "setts", "source": "scheme"}, {"s0": 101.5, "s1": 200.0, "style": "ballast", "source": "lidar"},
+                {"s0": 200.0, "s1": 303.0, "style": "setts", "source": "scheme"}, {"s0": 303.0, "s1": 400.0, "style": "ballast", "source": "lidar"}]
+        end = T.exact(secs, data, {"trackPieces": {"answers": [piece("a", 80, 100), piece("b", 280, 300)]}})
+        self.assertEqual([(round(x["s0"], 1), round(x["s1"], 1), x["style"], x["source"]) for x in end],
+                         [(0, 80, "setts", "scheme"), (80, 100, "ballast", "piece"), (100, 200, "ballast", "lidar"), (200, 280, "setts", "scheme"),
+                          (280, 300, "ballast", "piece"), (300, 303, "setts", "scheme"), (303, 400, "ballast", "lidar")])
+        # (two remainders side by side between two pieces: one goes, no gap is left)
+        secs = [{"s0": 0.0, "s1": 101.0, "style": "setts", "source": "scheme"}, {"s0": 101.0, "s1": 200.0, "style": "ballast", "source": "lidar"}]
+        two = T.exact(secs, data, {"trackPieces": {"answers": [piece("a", 80, 100), {**piece("b", 102, 120), "style": "setts"}]}})
+        self.assertEqual([(round(x["s0"], 1), round(x["s1"], 1), x["style"]) for x in two],
+                         [(0, 80, "setts"), (80, 100, "ballast"), (100, 102, "ballast"), (102, 120, "setts"), (120, 200, "ballast")])
+        self.assertEqual([[round(v, 2) for v in x] for x in T.lifted(got, {"ballast": 0.17})][:2], [[0, 200, 0.17], [210, 220, 0.17]])
+
 
 class Photo(unittest.TestCase):
     """#1114: what the orthophoto's readings laid on the city's edges, along a line's route."""

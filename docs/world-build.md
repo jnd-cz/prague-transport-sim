@@ -386,7 +386,9 @@ graph 0ffcad51, 2,404 edges:
   line's lift too (`track_styles.lifted`, #1112: the bed came up to the rails and down again over 30 m between them, at
   line 9's s 26526, line 22's s 3714 and 17472, and wherever the scheme's ballast met the lidar's): a switch where
   another leg's paving lies nearer than a ramp (line 9 at s 3356; line 17 at s 7426, 7582, 9050), a route taking a
-  paved leg onto grassed track (line 23 at s 814), and the styles' own differences above. `--written` keeps the
+  paved leg onto grassed track (line 23 at s 814), and the styles' own differences above. A leg whose exact piece ends
+  under 2 m before a switch is no end of the through track's bed, and under 2 m between a piece and a section of its
+  own style is no surface (`edge_lift.stubs`, `track_styles.exact`, #1545). `--written` keeps the
   written sections and works the lift out again (25 s).
 - `python -P -E tools/edge_structures.py` (47 s) writes `data/city.decks.json`: 9.9 km of spans, 9.3 km on a deck,
   1.3 km of walled ramps, 162 roads under the track. Every span and deck of the five lines has its pair within 0.5 m;
