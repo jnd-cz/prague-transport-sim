@@ -756,6 +756,8 @@ def main(argv=None):
         return 0
     if not a.steps or not set(a.what.split(",")) <= set(WHAT):
         ap.error(f"name a step; --what takes {', '.join(WHAT)}")
+    if not re.fullmatch(r"other-machine[\w-]*", a.folder):    # (it is emptied first)
+        ap.error("--folder takes a name that begins with other-machine")
     from baseline_store import HeavyJob, seconds
     out = os.path.join(ROOT, "reports", a.folder)
     seeds = a.seeds.split(",")
