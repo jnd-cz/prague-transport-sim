@@ -65,7 +65,7 @@ Keep mandatory cross-session rules here. Link to procedures, thresholds and comm
   turns. Page tests need a timeout and an exclusive turn, including filtered runs. Never bypass the queue.
 - Start the tool or `heavy.py` directly in a monitored background session. Never detach (`Start-Process`,
   `start`, `nohup … &`). While the job runs, run `python -I tools/heavy.py --alerts` alongside and restart it
-  after each line it prints. A running job pins its checkout: other work goes in another worktree. Unless the user
+  after each line it prints. A running job pins its checkout: other work goes in another worktree. Unless the maintainer
   authorizes daytime work, all-line rebuilds, all-line seeded comparisons and checkpoints wait for 23:00–07:00 local time.
 - Put scratch output under `reports/`. Turn repeatable measurements into checks.
 
@@ -80,7 +80,7 @@ Keep mandatory cross-session rules here. Link to procedures, thresholds and comm
   both the PR and issue. CI checks the title's `(#N)` and the keyword (`tools/pr_text.py`). It refuses any other
   closing word (`close #N`, `fixes #N`): GitHub would close that issue on the merge (#1027).
   A ground rule's issue closes on the proof at its places. The batch tracks the rule's rebuild.
-- Merge only on the user's word via `python -I tools/session.py merge N`. Otherwise report readiness and wait.
+- Merge only on the maintainer's word via `python -I tools/session.py merge N`. Otherwise report readiness and wait.
   Close or park drafts idle for 48 h, within what [unattended runs](#unattended-runs) may do.
 - Keep security details private in a draft advisory. Use a plain public title and omit details from public history.
 

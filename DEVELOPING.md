@@ -401,6 +401,8 @@ The game's Help shows what stands between `<!-- help -->` and `<!-- /help -->` i
 `src/help.js` renders only the Markdown those files use.
 Add new developer references to `tools/tools_index.py` so tool lookup and link checks cover them.
 A new or changed rule gets its row in [where the rules came from](docs/working-rules.md).
+When you change an older document, correct the part you touch to [plain language](docs/plain-language.md).
+Do not rewrite a document you are not changing.
 Housekeeping reads the [known failures](docs/known-failures.md) table (`tools/repo_health.py`): keep its
 last column an issue number.
 
