@@ -193,6 +193,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `review_sets.py` (-I): The review directory's index (#288): every review set in reports/review/, the issue that wait… · docs/review.md › The review directory
 - `reviews.py` (-I): Review verdicts (#136): one file per review, {"meta": {...}, "items": {finding id: record}}.
 - `ride_log.py` (-P -E): A ride's steady drive and brake steps from a phone's accelerometer and its GPS track, against the model's (#1016).
+- `ride_repeat.py` (-P -E, browser): Whether a recorded ride repeats in other browsers and on other machines, and… · docs/testing.md › A ride in other browsers
 - `rides_limits.py` (-P -E, browser): The game's speed limits against the GPS rides in raw/reference/rides/… · docs/testing.md › The limits against real rides
 - `road_tunnels.py` (-P -E): The height of the roads in tunnels (#1244), for the tiles' `network` layer (tools/tile_network.py roads).
 - `roadway_stops.py` (-P -E): The stops where one gets off onto the carriageway (#894), held against OSM: which of them, and which of the others, to look at.
@@ -381,6 +382,9 @@ what it says of itself, and the section of the developer guides that tells more.
 - `placeWatch.js` (page): Dev helper (not part of the game): one place watched over a run (#1338). Every `every` s of the g… · docs/testing.md › Traffic scenes
 - `placement_record.py` (-P -E): The placement record's numbers (#1150, docs/decisions/2026-12-09-placement-record.md): what stands where today,
 - `redruns.js` (page): Dev check (not part of the game): drive a whole line headless with the autopilot and count the
+- `ride_repeat.html` (page): A recorded ride, played again
+- `ride_repeat.js` (page): A ride recorded and played again, with a sum of the simulation's state at each step (#1676): tools/ride_repeat.py's page
+- `ride_repeat_open.js` (page): tools/bench/ride_repeat.html's start (#1676), run before anything of the game: what a tool sets before the page loads
 - `scenes.js` (page): Traffic scenes (#566): small street networks built in code and driven on the traffic core (src/traffi… · docs/testing.md › Traffic scenes
 - `shared_section.js` (page): Dev check (not part of the game): the day's timetable trams round a shared section (a track two directions share,
 - `shared_section.py` (-P -E, browser): The day's timetable trams round a shared section (Letenská's interlace… · docs/review.md › A track two directions share

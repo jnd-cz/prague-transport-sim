@@ -39,7 +39,7 @@ In a second round, the same day:
 - **Nobody registers with another service to talk about the game.** The site starts with the basics of its own:
   feedback notes from the website, comments, messages.
 - **The site is primarily Czech.** Most visitors will be Czech.
-- **The replay's two forms** are agreed. Whether a ride repeats on other devices and platforms is to be looked into soon.
+- **The replay's two forms** are agreed. Whether a ride repeats on other devices and platforms is to be looked into soon (#1676).
 - **SQLite, if it carries many players and later multiplayer features.** The host was asked by a page on the test
   site, and it does (*The host asked*): so SQLite it is, by this condition.
 - **The book comes beside the gates** (#1668's question on when; its first slice is #1675).
@@ -301,25 +301,33 @@ No clock of the player's machine is in it.
 The plain form answers the maintainer's worry from the other side. Recording the traffic does not help once the code
 changes. Recording only what our own tram did needs none of the old code.
 
-**What is not known: whether a ride repeats on another machine.** The test above runs in one browser, Chromium, on one
-machine, and it settles the traffic's tiles itself at fixed steps. Uneven frames are covered by it. Another browser,
-another processor and a player's own page are not. The replay carries the summary it ended with and a short sum of the
-state for each second, so a replay that did not repeat says so by itself, and says from when.
+**Whether a ride repeats in another browser: no** (#1676, 1 January 2027, `tools/ride_repeat.py`). On one x86-64 PC,
+Chromium 161 repeats a recorded ride exactly, set up as a Czech phone too. Firefox 162 and WebKit 27.2 part in the first
+second, at first by the last digit of a walker's or a car's place. Of ten 16-minute plays there at Medium, nine were never
+apart to be seen. In one (Firefox) something was over a metre apart by second 555, and our tram ended 197 m from the
+recording. With the results of the maths functions rounded to 32 bits the three agree exactly, that ride in Firefox too,
+so those functions' last digits are the cause.
+
+Not known: an ARM phone and a second PC. Nor is a player's own page covered: the test and the tool settle the traffic's
+tiles themselves at fixed steps (row 3). The replay carries the summary it ended with and a short sum of the state for each
+second, so a replay that did not repeat says so by itself, and says from when. In another engine a sum of the numbers' own
+bits says so from the first second, long before anything can be seen. For a viewer a coarser comparison (our tram's place and
+the points) is needed beside it.
 
 **What is missing, in the order it can be done** (the maintainer's question of 1 January 2027; #37's stages are in
 [its design](2026-12-20-simulation-worker.md)):
 
 | | what | today | part of |
 |---|---|---|---|
-| 1 | **The measurement.** The test's tape played in Firefox and WebKit, on an ARM phone and on a second PC, with the state's sum compared each second | not done. The tape and the comparison exist | a tool; no change to the game |
+| 1 | **The measurement.** The test's tape played in Firefox and WebKit, on an ARM phone and on a second PC, with the state's sum compared each second | done for three browsers on one PC: Chromium repeats, Firefox and WebKit do not. The phone and the second PC are left | #1676, a tool; no change to the game |
 | 2 | **The ride's whole start at the replay's head:** the release, the ride's address, the seed, the weather and the temperature (the page can ask a weather service for today's), the traffic's level, the controls, the vehicle and any package that changes the drive, how the switches lay | the seed is kept (`game.runSeed`). The switches outlive a ride on the page, and the cab's held keys are on no tape (the design's notes on stage 2) | the design has the Worker's core take the switches with the ride's start (stage 4); the rest is new |
 | 3 | **The step free of the page's loading.** On a player's page the traffic's tiles come as their files arrive, so which footways and lanes a step has depends on the network (`src/networkFeed.js`: the checks settle them at fixed steps, the page does not). Heights are read from the ground tiles the drawing holds | not done | #37 stage 3: the core loads its own tiles and reads the paths' stored heights |
 | 4 | **A tape on a player's ride,** in a compact form. Today a tape ends at 50,000 entries, some 10 MB as text, and a gamepad's pedals write one entry each frame | not done | new, and small once 2 and 3 hold |
-| 5 | **If the measurement finds browsers apart:** own versions of a few functions. The language leaves the last digit of a sine, cosine, arc tangent, exponential, logarithm and `Math.hypot` to each browser, and the twelve modules of the step that were looked at use them in 49 places, 36 of them in `src/traffic.js` | unknown until measured | new, only if needed |
+| 5 | **Own versions of the maths functions whose last digit is the browser's:** eight of them (`Math.hypot`, `atan2`, `sin`, `cos`, `exp`, `expm1`, `log`, `acos`) at some 134 places in the simulation's modules, `hypot` at 90 of them. `src/hypot.js` has `hypot` in plain arithmetic already | needed (#1676). Until then an exact replay can be promised only in the engine it was driven in | new. It moves every seeded baseline once |
 | 6 | **The core without a browser** (in Node), so the project's machine checks a ride by driving its tape again | #1364 showed the classes run there unchanged. Not on main | #37's list for later |
 
-The Worker itself (#37 stages 4 and 5) is not needed for replays. Stage 3 is, for row 3. Row 1 costs little and tells
-whether row 5 exists, so it comes first. The beta's gate 5 (#1459, #339) already asks for code in versioned folders and
+The Worker itself (#37 stages 4 and 5) is not needed for replays. Stage 3 is, for row 3. Row 1 came first
+because it tells whether row 5 is needed: it is. The beta's gate 5 (#1459, #339) already asks for code in versioned folders and
 data named by content, which is also what the archive of old releases below needs.
 
 **Old releases.**
