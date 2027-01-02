@@ -215,6 +215,11 @@ The curves drawn in steps (the `steppedCurves` check) were reviewed in #368: `sm
 `stepped_places`, the check's rule) frees DI's vertices within 10 m of the place. The set's writer went with its last
 place (#729).
 
+Before a batch is published, run `python -P -E tools/other_machine.py --build` (about 40 s, it only reads). It
+compares the build with the published data and names each file as the same, differing by the machine alone (line
+ends, last digits, the order of records) or differing in content. What it calls content is a change of the sources
+or the tools, or a fault of #1618's kind that has no rule yet.
+
 For an authorized batch, the rebuild owner runs `python -I tools/snapshot.py data-publish --note "…"`,
 verifies the store and commits `data/MANIFEST.json`. Local experiments stay unpublished.
 

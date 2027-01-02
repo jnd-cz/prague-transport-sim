@@ -4903,12 +4903,23 @@ D 1/2, the exam sets and the training manual (docs/research/prazsketramvaje/READ
   a grid where its shape is symmetric. A length is `ties.hypot` (a product, a sum and a root, which IEEE 754 rounds one
   way), a square a product and not a number's `**`, which is C's `pow`. A value midway between two steps of its rounding
   goes through `ties.whole`. `tools/other_machine.py` runs a step on a machine made to differ so; its `--versions` prints
-  a hash of what each library answers here, to hold against another machine's.
+  a hash of what each library answers here, to hold against another machine's. Its `--build` tells which of a build's
+  differences from the published data are the machine's alone.
+- **GEOS lists the parts of a shape in the machine's order** (#1618). Two tracks crossed at two points 0.2 m apart, the
+  rail heights took the first as the pin, and the laptop (Linux) got the other one first: 52 heights on 13 edges, up to
+  20 mm on edge 252, because the one pin lay 11 cm outside a turnout's zone (radius limit 500 m) and the other inside it
+  (1,000 m). No last bit was behind it: eight suspects were tried and ruled out before the order. What an
+  intersection, a union or a difference gives in several parts has to be sorted by the rule that reads it, for example
+  along the track (`line_heights.junctions`). `other_machine.py --what parts` gives the parts in another order.
+- **Python writes text with the system's line ends** unless told (#1618): `lines.json` and the five `line*.validate.json`
+  were CRLF from Windows and LF from Linux. `tools/atomic.py` `replacing` writes LF everywhere, and
+  `tools/test_atomic.py` holds that a build step writes its text through it.
 - **Ties that look like none** (#1618). In a regular ring the vertex right across lies half the outline away both ways:
   the last bit of the summed lengths said left or right, and a tree pit of six sides gave a sidewalk's corner 218.31 m
   on one machine and 218.20 on the other. Two changes of a junction path's curve, (2, 1.4) and (2.8, 1), are the same
   change, and a logarithm's last bit chose between them on 112 of 107,761 paths. Round before comparing, then let the
-  given order decide. Where OSM's node is itself the bend, both segments touch it and 1 mm says which one counts:
+  given order decide. Two DI paths that leave a switch together turn alike, and `atan2`'s last bit chose which one
+  goes on as the track, at two places of the city. Where OSM's node is itself the bend, both segments touch it and 1 mm says which one counts:
   a signalled crossing on a bend of its street lost the walkers' heads on its carriageway (node 244214244), and half a
   weir's bend had its water on the wrong side. Read the direction a little before and after the node, not at it.
   Every point beyond a wall's corner is as near to both of the wall's edges: C's `hypot` chose the edge a sidewalk's

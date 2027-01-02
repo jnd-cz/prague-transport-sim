@@ -740,6 +740,7 @@ def main(argv=None):
     ap.add_argument("--seeds", default="1", help="other machines to try, comma separated numbers (%(default)s)")
     ap.add_argument("--share", default="5,1", help="GB,cores each run takes in the heavy queue (%(default)s)")
     ap.add_argument("--expect", default=None, help="its time for the queue, e.g. 5m")
+    ap.add_argument("--folder", default=os.path.basename(OUT), help="the runs' folder in reports/ (%(default)s): another for each of several at once")
     ap.add_argument("--versions", action="store_true", help="this machine's libraries, processor and BLAS, and a hash of what each answers")
     ap.add_argument("--build", nargs="?", const=ROOT, metavar="CHECKOUT", help="a checkout's data/ against the published (default: this one)")
     ap.add_argument("--against", help="with --build: a git revision whose manifest to take, or a checkout or data folder (default: the checkout's own manifest)")
@@ -756,24 +757,25 @@ def main(argv=None):
     if not a.steps or not set(a.what.split(",")) <= set(WHAT):
         ap.error(f"name a step; --what takes {', '.join(WHAT)}")
     from baseline_store import HeavyJob, seconds
+    out = os.path.join(ROOT, "reports", a.folder)
     seeds = a.seeds.split(",")
     gb, cores = (float(v) * (1 + len(seeds)) for v in a.share.split(","))    # (the runs go side by side)
     with HeavyJob("other machine: " + " + ".join(shlex.split(s)[0][:-3] for s in a.steps), share={"gb": gb, "cores": int(cores)},
                   expect=seconds(a.expect) if a.expect else None):
-        shutil.rmtree(OUT, ignore_errors=True)
+        shutil.rmtree(out, ignore_errors=True)
         before, bad = files(os.path.join(ROOT, "data")), 0
-        exe = python(os.path.join(OUT, "python"))
+        exe = python(os.path.join(out, "python"))
         with concurrent.futures.ThreadPoolExecutor(1 + len(seeds)) as ex:
-            own, *got = ex.map(lambda n: run(exe, os.path.join(OUT, n), a.steps, "" if n == "own" else f"{a.what}:{n}",
-                                             os.path.join(OUT, n + "-cache")), ["own", *seeds])
+            own, *got = ex.map(lambda n: run(exe, os.path.join(out, n), a.steps, "" if n == "own" else f"{a.what}:{n}",
+                                             os.path.join(out, n + "-cache")), ["own", *seeds])
         if None in got:
             own = None
         for f in own or ():
-            with open(os.path.join(OUT, "own", "data", f), "rb") as g:
+            with open(os.path.join(out, "own", "data", f), "rb") as g:
                 print(f"here    data/{f}: {hashlib.sha256(g.read()).hexdigest()[:16]}", flush=True)
         for seed, g in zip(seeds, got) if own is not None else ():
             for f in sorted({*own, *g}):
-                how = differs(os.path.join(OUT, "own", "data", f), os.path.join(OUT, seed, "data", f))
+                how = differs(os.path.join(out, "own", "data", f), os.path.join(out, seed, "data", f))
                 bad += bool(how)
                 print(f"seed {seed}  data/{f}: {how or 'the same'}", flush=True)
         if files(os.path.join(ROOT, "data")) != before:
